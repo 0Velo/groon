@@ -38,6 +38,16 @@ export interface SignalItem {
 
 export type FeedItem = ChatItem | SignalItem
 
+export interface FeedComment {
+  id: string
+  itemId: string
+  author: string
+  authorAvatar?: string
+  authorIsAdmin?: boolean
+  text: string
+  createdAt: number
+}
+
 export interface Ticker {
   instId: string
   last: number
