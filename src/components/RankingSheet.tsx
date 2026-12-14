@@ -1,0 +1,179 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Trophy } from 'lucide-react'
+import type { FeedItem, SignalItem } from '../lib/types'
+import { cn, fmtPnl } from '../lib/format'
+import { pnlPct } from '../lib/signal'
+import { supabase } from '../lib/supabase'
+import { useMarket } from '../hooks/useMarket'
+import { Sheet } from './Sheet'
+import { Segmented } from './Segmented'
+import { Avatar } from './Avatar'
+import { AdminBadge } from './AdminBadge'
+import type { ProfileTarget } from './ProfileDetailSheet'
+
+type Period = 'all' | 'week' | 'month'
+type Mode = 'all' | 'closed'
+
+interface RankRow {
+  author: string
+  avatarUrl: string | null
+  isAdmin: boolean
+  total: number
+  count: number
+  closedCount: number
+  wins: number
+}
+
+interface RankingSheetProps {
+  open: boolean
+  items: FeedItem[]
+  name: string
+  onClose: () => void
+  onOpenProfile?: (target: ProfileTarget) => void
+}
+
+export function RankingSheet({ open, items, name, onClose, onOpenProfile }: RankingSheetProps) {
+  const { prices, ensureTicker } = useMarket()
+  const [period, setPeriod] = useState<Period>('all')
+  const [mode, setMode] = useState<Mode>('all')
+  const [remote, setRemote] = useState<SignalItem[] | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  // Server: up to 1000 recent signals so ranking is not limited to loaded feed.
+  useEffect(() => {
+    if (!open || !supabase) return
+    let alive = true
+    setLoading(true)
+    void supabase
+      .from('feed_items')
+      .select('id, author, author_avatar, author_is_admin, inst_id, side, entry, tp, sl, leverage, note, status, close_price, close_reason, closed_at, created_at')
+      .eq('kind', 'signal')
+      .order('created_at', { ascending: false })
+      .limit(1000)
+      .then(({ data, error }) => {
+        if (!alive) return
+        setLoading(false)
+        if (error || !data) return
+        setRemote((data as Record<string, unknown>[]).map((r) => ({
+          id: String(r.id), kind: 'signal' as const, author: String(r.author),
+          authorAvatar: (r.author_avatar as string | null) ?? undefined,
+          authorIsAdmin: r.author_is_admin === true,
+          instId: String(r.inst_id), side: r.side === 'short' ? 'short' as const : 'long' as const,
+          entry: Number(r.entry), tp: Number(r.tp), sl: Number(r.sl),
+          leverage: Number(r.leverage), note: String(r.note ?? ''),
+          createdAt: new Date(String(r.created_at)).getTime(),
+          status: r.status === 'closed' ? 'closed' as const : 'open' as const,
+          closePrice: r.close_price == null ? undefined : Number(r.close_price),
+          closeReason: r.close_reason === 'tp' || r.close_reason === 'sl' || r.close_reason === 'manual' ? r.close_reason : undefined,
+          closedAt: r.closed_at ? new Date(String(r.closed_at)).getTime() : undefined,
+        })))
+      })
+    return () => { alive = false }
+  }, [open])
+
+  const signals = useMemo<SignalItem[]>(() => {
+    const local = items.filter((i): i is SignalItem => i.kind === 'signal')
+    if (!remote) return local
+    const byId = new Map(remote.map((s) => [s.id, s]))
+    for (const s of local) byId.set(s.id, s) // freshest local copy wins
+    return [...byId.values()]
+  }, [items, remote])
+
+  // Live prices for open positions in ranking.
+  useEffect(() => {
+    if (!open) return
+    for (const s of signals) if (s.status !== 'closed') ensureTicker(s.instId)
+  }, [open, signals, ensureTicker])
+
+  const rows = useMemo<RankRow[]>(() => {
+    const since = period === 'week' ? Date.now() - 7 * 864e5 : period === 'month' ? Date.now() - 30 * 864e5 : 0
+    const map = new Map<string, RankRow>()
+    for (const s of signals) {
+      if (s.createdAt < since) continue
+      const closed = s.status === 'closed'
+      if (mode === 'closed' && !closed) continue
+      const pnl = pnlPct(s, closed ? s.closePrice : prices[s.instId]?.last)
+      if (pnl === null) continue
+      const row = map.get(s.author) ?? {
+        author: s.author, avatarUrl: s.authorAvatar ?? null,
+        isAdmin: s.authorIsAdmin === true, total: 0, count: 0, closedCount: 0, wins: 0,
+      }
+      row.total += pnl
+      row.count += 1
+      if (closed) { row.closedCount += 1; if (pnl > 0) row.wins += 1 }
+      if (!row.avatarUrl && s.authorAvatar) row.avatarUrl = s.authorAvatar
+      if (s.authorIsAdmin) row.isAdmin = true
+      map.set(s.author, row)
+    }
+    return [...map.values()].sort((a, b) => b.total - a.total)
+  }, [signals, period, mode, prices])
+
+  const podium = rows.slice(0, 3)
+  const rest = rows.slice(3)
+
+  const rowEl = (row: RankRow, rank: number) => {
+    const mine = row.author === name
+    const winRate = row.closedCount ? Math.round((row.wins / row.closedCount) * 100) : null
+    return (
+      <button
+        type="button" key={row.author} className={cn('rank-row', mine && 'is-mine')}
+        onClick={() => onOpenProfile?.({ author: row.author, avatarUrl: row.avatarUrl, isAdmin: row.isAdmin, mine })}
+      >
+        <span className={cn('rank-num num', rank <= 3 && `rank-num--${rank}`)}>{rank}</span>
+        <Avatar name={mine ? '나' : row.author} size={32} mine={mine} photo={row.avatarUrl} />
+        <span className="rank-main">
+          <span className="rank-name">{mine ? '나' : row.author}{row.isAdmin ? <AdminBadge /> : null}</span>
+          <span className="rank-sub num">타점 {row.count} · 종료 {row.closedCount}{winRate !== null ? ` · 승률 ${winRate}%` : ''}</span>
+        </span>
+        <span className={cn('rank-total num', row.total > 0 ? 'up' : row.total < 0 ? 'down' : '')}>{fmtPnl(row.total)}</span>
+      </button>
+    )
+  }
+
+  return (
+    <Sheet open={open} title="랭킹" onClose={onClose} layer={60}>
+      <div className="rank-controls">
+        <Segmented
+          label="랭킹 기간" size="sm" value={period} onChange={setPeriod}
+          options={[{ value: 'all', label: '전체' }, { value: 'week', label: '주간' }, { value: 'month', label: '월간' }]}
+        />
+        <Segmented
+          label="랭킹 기준" size="sm" value={mode} onChange={setMode}
+          options={[{ value: 'all', label: '진행 포함' }, { value: 'closed', label: '종료만' }]}
+        />
+      </div>
+      {loading && rows.length === 0 ? (
+        <p className="comments-empty">불러오는 중…</p>
+      ) : rows.length === 0 ? (
+        <p className="comments-empty"><Trophy size={18} aria-hidden="true" /> 아직 랭킹에 오를 타점이 없어요.</p>
+      ) : (
+        <>
+          <div className="rank-podium">
+            {[podium[1], podium[0], podium[2]].map((row, i) => {
+              if (!row) return <span key={`empty-${i}`} className="rank-podium-slot" />
+              const rank = row === podium[0] ? 1 : row === podium[1] ? 2 : 3
+              const mine = row.author === name
+              return (
+                <button
+                  type="button" key={row.author}
+                  className={cn('rank-podium-slot', `rank-podium--${rank}`)}
+                  onClick={() => onOpenProfile?.({ author: row.author, avatarUrl: row.avatarUrl, isAdmin: row.isAdmin, mine })}
+                >
+                  <Avatar name={mine ? '나' : row.author} size={rank === 1 ? 52 : 42} mine={mine} photo={row.avatarUrl} />
+                  <span className="rank-podium-name">{mine ? '나' : row.author}</span>
+                  <span className={cn('rank-podium-total num', row.total > 0 ? 'up' : row.total < 0 ? 'down' : '')}>{fmtPnl(row.total)}</span>
+                  <span className={cn('rank-podium-bar', `rank-podium-bar--${rank}`)}>{rank}</span>
+                </button>
+              )
+            })}
+          </div>
+          <div className="rank-list">
+            {podium.map((row, i) => rowEl(row, i + 1))}
+            {rest.map((row, i) => rowEl(row, i + 4))}
+          </div>
+          <p className="rank-note">총 수익률은 타점별 레버리지 반영 수익률 합산이에요. 진행 포함은 현재가 기준입니다.</p>
+        </>
+      )}
+    </Sheet>
+  )
+}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUp, ImagePlus, Settings2, X } from 'lucide-react'
+import { ArrowUp, ImagePlus, Settings2, Trophy, X } from 'lucide-react'
 import targetIcon from '../assets/icons/target.png'
 import type { FeedItem, SignalItem, SocketStatus } from '../lib/types'
 import { cn } from '../lib/format'
@@ -16,6 +16,9 @@ import { fetchProfileMap, type PublicProfile } from '../lib/avatarRemote'
 import type { ProfileTarget } from './ProfileDetailSheet'
 import { SignalManageSheet } from './SignalManageSheet'
 import type { CloseReason } from '../hooks/useFeed'
+import { useSocial } from '../hooks/useSocial'
+import { CommentsSheet } from './CommentsSheet'
+import { RankingSheet } from './RankingSheet'
 
 type Filter = 'all' | 'chat' | 'signal'
 
@@ -74,6 +77,15 @@ export function FeedScreen({
   const [preparingImage, setPreparingImage] = useState(false)
   const [sending, setSending] = useState(false)
   const [profileMap, setProfileMap] = useState<Record<string, PublicProfile>>({})
+  const [commentItem, setCommentItem] = useState<FeedItem | null>(null)
+  const [rankingOpen, setRankingOpen] = useState(false)
+  const social = useSocial(items.map((i) => i.id), name, photo, isAdmin)
+  const requireAuth = () => {
+    if (authed) return false
+    if (onRequireLogin?.()) return true
+    onLogin()
+    return true
+  }
   const fileRef = useRef<HTMLInputElement | null>(null)
   const listRef = useRef<HTMLDivElement | null>(null)
   const stickRef = useRef(true)
@@ -180,6 +192,9 @@ export function FeedScreen({
           <LiveBadge status={status} />
         </div>
         <div className="feed-actions">
+          <button type="button" className="icon-btn rank-btn" onClick={() => setRankingOpen(true)} aria-label="랭킹">
+            <Trophy size={18} strokeWidth={1.9} />
+          </button>
           {desktop ? (
             <button type="button" className="icon-btn" onClick={onSettings} aria-label="설정">
               <Settings2 size={18} strokeWidth={1.9} />
@@ -283,6 +298,11 @@ export function FeedScreen({
                     : undefined
                 }
                 onDelete={isAdmin && onDeleteItem ? () => setPendingDelete(item) : undefined}
+                likeCount={social.likes[item.id]?.count ?? 0}
+                liked={social.likes[item.id]?.mine ?? false}
+                commentCount={social.commentCounts[item.id] ?? 0}
+                onLike={() => { if (!requireAuth()) void social.toggleLike(item.id) }}
+                onComments={() => setCommentItem(item)}
               />
             ) : (
               <SignalCard
@@ -297,6 +317,11 @@ export function FeedScreen({
                 onManage={mine && authed && onUpdateSignalLevels ? () => setManageSignal(item) : undefined}
                 onOpen={onOpenSignal}
                 onDelete={isAdmin && onDeleteItem ? () => setPendingDelete(item) : undefined}
+                likeCount={social.likes[item.id]?.count ?? 0}
+                liked={social.likes[item.id]?.mine ?? false}
+                commentCount={social.commentCounts[item.id] ?? 0}
+                onLike={() => { if (!requireAuth()) void social.toggleLike(item.id) }}
+                onComments={() => setCommentItem(item)}
               />
             )
           })
@@ -331,6 +356,24 @@ export function FeedScreen({
         </div>
       ) : null}
 
+      <CommentsSheet
+        item={commentItem}
+        name={name}
+        authed={authed}
+        isAdmin={isAdmin}
+        onClose={() => setCommentItem(null)}
+        onRequireLogin={() => { requireAuth() }}
+        loadComments={social.loadComments}
+        addComment={social.addComment}
+        deleteComment={social.deleteComment}
+      />
+      <RankingSheet
+        open={rankingOpen}
+        items={items}
+        name={name}
+        onClose={() => setRankingOpen(false)}
+        onOpenProfile={(target) => { setRankingOpen(false); onOpenProfile?.(target) }}
+      />
       <SignalManageSheet
         signal={manageSignal}
         price={manageSignal ? prices[manageSignal.instId] : undefined}

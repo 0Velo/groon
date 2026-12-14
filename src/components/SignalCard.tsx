@@ -6,6 +6,7 @@ import { pnlPct } from '../lib/signal'
 import { AdminBadge } from './AdminBadge'
 import { Avatar } from './Avatar'
 import { useAnimatedNumber } from '../hooks/useAnimatedNumber'
+import { SocialBar } from './SocialBar'
 
 interface SignalCardProps {
   signal: SignalItem
@@ -20,9 +21,14 @@ interface SignalCardProps {
   onOpen: (signal: SignalItem) => void
   /** Admin only: request deletion (parent confirms). */
   onDelete?: () => void
+  likeCount?: number
+  liked?: boolean
+  commentCount?: number
+  onLike?: () => void
+  onComments?: () => void
 }
 
-export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdmin = false, onOpenProfile, onManage, onOpen, onDelete }: SignalCardProps) {
+export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdmin = false, onOpenProfile, onManage, onOpen, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments }: SignalCardProps) {
   const closed = signal.status === 'closed'
   const live = price?.last
   // Closed positions freeze PnL at the close price.
@@ -198,6 +204,9 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
           </span>
         </span>
       </span>
+      {onLike && onComments ? (
+        <SocialBar asSpan likeCount={likeCount} liked={liked} commentCount={commentCount} onLike={onLike} onComments={onComments} className="social-bar--card" />
+      ) : null}
     </button>
   )
 }

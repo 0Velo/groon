@@ -1,4 +1,5 @@
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Trash2 } from 'lucide-react'
+import { SocialBar } from './SocialBar'
 import type { ChatItem, SignalItem } from '../lib/types'
 import { fmtPnl, fmtPrice, timeAgo } from '../lib/format'
 import { baseOf } from '../lib/symbols'
@@ -15,6 +16,12 @@ interface CloseCardProps {
   authorIsAdmin?: boolean
   onOpenProfile?: () => void
   onOpen?: () => void
+  onDelete?: () => void
+  likeCount?: number
+  liked?: boolean
+  commentCount?: number
+  onLike?: () => void
+  onComments?: () => void
 }
 
 const REASON_LABEL = { tp: '익절', sl: '손절', manual: '수동 종료' } as const
@@ -28,7 +35,7 @@ function parseAnnouncement(text: string) {
 }
 
 /** Position-close announcement as a card in signal-card design language. */
-export function CloseCard({ item, signal, mine, now, photo = null, authorIsAdmin = false, onOpenProfile, onOpen }: CloseCardProps) {
+export function CloseCard({ item, signal, mine, now, photo = null, authorIsAdmin = false, onOpenProfile, onOpen, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments }: CloseCardProps) {
   const parsed = signal ? null : parseAnnouncement(item.text)
   const symbol = signal ? baseOf(signal.instId) : parsed?.symbol ?? ''
   const sideLabel = signal ? (signal.side === 'long' ? '롱' : '숏') : parsed?.sideLabel ?? ''
@@ -70,7 +77,17 @@ export function CloseCard({ item, signal, mine, now, photo = null, authorIsAdmin
           {authorIsAdmin ? <AdminBadge /> : null}
         </button>
         <span className="sig-time">{timeAgo(item.createdAt, now)}</span>
-        <span className={`close-pnl num ${tone}`}>{pnlText}</span>
+        <span className="close-head-right">
+          <span className={`close-pnl num ${tone}`}>{pnlText}</span>
+          {onDelete ? (
+            <button
+              type="button" className="chat-delete close-card-delete" aria-label="종료 공지 삭제" title="삭제"
+              onClick={(event) => { event.stopPropagation(); onDelete() }}
+            >
+              <Trash2 size={13} strokeWidth={1.9} />
+            </button>
+          ) : null}
+        </span>
       </div>
       <div className="sig-main">
         <span className="close-label">포지션 종료</span>
@@ -86,6 +103,9 @@ export function CloseCard({ item, signal, mine, now, photo = null, authorIsAdmin
           <span className={tone}>{fmtPrice(signal.closePrice)}</span>
           <span className="close-prices-note">진입 → 종료가</span>
         </div>
+      ) : null}
+      {onLike && onComments ? (
+        <SocialBar likeCount={likeCount} liked={liked} commentCount={commentCount} onLike={onLike} onComments={onComments} className="social-bar--card" />
       ) : null}
     </article>
   )

@@ -5,6 +5,7 @@ import { timeAgo } from '../lib/format'
 import { AdminBadge } from './AdminBadge'
 import { Avatar } from './Avatar'
 import { CloseCard } from './CloseCard'
+import { SocialBar } from './SocialBar'
 
 interface ChatRowProps {
   item: ChatItem
@@ -22,9 +23,14 @@ interface ChatRowProps {
   onOpenReply?: () => void
   /** Admin only: request deletion (parent confirms). */
   onDelete?: () => void
+  likeCount?: number
+  liked?: boolean
+  commentCount?: number
+  onLike?: () => void
+  onComments?: () => void
 }
 
-export function ChatRow({ item, mine, now, photo = null, grouped = false, authorIsAdmin = false, onOpenProfile, replySignal = null, onOpenReply, onDelete }: ChatRowProps) {
+export function ChatRow({ item, mine, now, photo = null, grouped = false, authorIsAdmin = false, onOpenProfile, replySignal = null, onOpenReply, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments }: ChatRowProps) {
   const [viewerOpen, setViewerOpen] = useState(false)
 
   useEffect(() => {
@@ -49,12 +55,10 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
           authorIsAdmin={authorIsAdmin}
           onOpenProfile={onOpenProfile}
           onOpen={onOpenReply}
+          onDelete={onDelete}
+          likeCount={likeCount} liked={liked} commentCount={commentCount}
+          onLike={onLike} onComments={onComments}
         />
-        {onDelete ? (
-          <button type="button" className="chat-delete close-card-delete" aria-label="종료 공지 삭제" title="삭제" onClick={onDelete}>
-            <Trash2 size={13} strokeWidth={1.9} />
-          </button>
-        ) : null}
       </div>
     )
   }
@@ -110,6 +114,9 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
           >
             <img className="chat-image" src={item.imageUrl} alt="채팅 사진" loading="lazy" />
           </button>
+        ) : null}
+        {onLike && onComments ? (
+          <SocialBar likeCount={likeCount} liked={liked} commentCount={commentCount} onLike={onLike} onComments={onComments} className="social-bar--chat" />
         ) : null}
         {viewerOpen && item.imageUrl ? (
           <div className="image-viewer" role="dialog" aria-modal="true" aria-label="사진">
