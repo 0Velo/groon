@@ -2970,3 +2970,61 @@ body { overscroll-behavior: none; }
 .tf-row .tf-chip.is-active { background: var(--surface-3); color: var(--text); font-weight: 750; }
 .quote-row .quote { min-width: 0; }
 .quote-change { white-space: nowrap; }
+
+/* v0.4.0: likes / comments / ranking; CloseCard header right (PnL + trash, no overlap) */
+.close-head-right { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.close-pnl { margin-left: 0; }
+.close-card-delete { position: static; margin: -4px -6px -4px 0; flex: none; }
+.sig-head { align-items: center; }
+.social-bar { display: flex; align-items: center; gap: 4px; }
+.social-bar--card { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line-soft); }
+.social-bar--chat { margin-top: 3px; margin-left: -7px; }
+.social-btn {
+  display: inline-flex; align-items: center; gap: 5px; flex: none;
+  min-height: 28px; padding: 0 8px; border-radius: 999px;
+  color: var(--text-3); font-size: 12px; font-weight: 650;
+  transition: color .15s ease, background .15s ease, transform .12s ease;
+}
+.social-btn:hover, .social-btn:focus-visible { color: var(--text); background: var(--surface-2); }
+.social-btn:active { transform: scale(.92); }
+.social-btn.is-liked { color: #ff375f; }
+.rank-btn { color: rgba(245,197,66,.9); }
+.comments-list { display: flex; flex-direction: column; gap: 14px; min-height: 120px; }
+.comments-empty { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 28px 0; color: var(--text-3); font-size: 13.5px; text-align: center; }
+.comment-row { display: flex; gap: 9px; align-items: flex-start; animation: rowIn .22s var(--ease-out); }
+.comment-body { flex: 1; min-width: 0; }
+.comment-meta { display: flex; align-items: center; gap: 6px; }
+.comment-name { font-size: 13px; font-weight: 650; }
+.comment-time { font-size: 11px; color: var(--text-3); }
+.comment-delete { margin-left: auto; display: inline-flex; padding: 4px; color: var(--text-3); opacity: .55; }
+.comment-delete:hover, .comment-delete:focus-visible { color: var(--red); opacity: 1; }
+.comment-text { margin-top: 2px; font-size: 14.5px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.comment-composer { display: flex; gap: 8px; align-items: center; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.comment-composer .composer-input { flex: 1; min-width: 0; }
+.rank-controls { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.rank-podium { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 16px; }
+.rank-podium-slot {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 12px 6px 0; border-radius: 16px 16px 0 0; background: var(--surface-2);
+}
+.rank-podium-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; }
+.rank-podium-total { font-size: 15px; font-weight: 800; }
+.rank-podium-total.up, .rank-total.up { color: var(--green); }
+.rank-podium-total.down, .rank-total.down { color: var(--red); }
+.rank-podium-bar { width: 100%; margin-top: 8px; padding: 7px 0; text-align: center; font-weight: 800; color: var(--text-2); background: var(--surface-3); border-radius: 8px 8px 0 0; }
+.rank-podium-bar--1 { padding: 16px 0; color: #f5c542; }
+.rank-podium-bar--2 { padding: 11px 0; }
+.rank-list { display: flex; flex-direction: column; }
+.rank-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  padding: 9px 8px; border-radius: 12px; transition: background .15s ease;
+}
+.rank-row:hover, .rank-row:focus-visible { background: var(--surface-2); }
+.rank-row.is-mine { background: rgba(245,197,66,.07); }
+.rank-num { width: 22px; flex: none; text-align: center; font-weight: 800; color: var(--text-3); }
+.rank-num--1 { color: #f5c542; } .rank-num--2 { color: #d6d6da; } .rank-num--3 { color: #d08a4e; }
+.rank-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.rank-name { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-sub { font-size: 11.5px; color: var(--text-3); }
+.rank-total { flex: none; font-size: 15px; font-weight: 800; }
+.rank-note { margin-top: 14px; font-size: 11.5px; line-height: 1.5; color: var(--text-3); }
