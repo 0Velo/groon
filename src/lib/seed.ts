@@ -5,6 +5,9 @@ import { newId } from './store'
 
 const MIN = 60_000
 
+/** Authors whose posts the "팔로우한 트레이더만" feed filter keeps. */
+export const FOLLOWED_AUTHORS = ['차트보는놈', '김선물', '스캘퍼K']
+
 function priceOf(prices: Record<string, Ticker>, instId: string): number {
   return prices[instId]?.last ?? fallbackPrice(instId)
 }

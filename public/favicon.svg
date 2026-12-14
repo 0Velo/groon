@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Tcapp">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="차트메이트">
   <rect width="64" height="64" rx="14" fill="#000000" />
   <line x1="22" y1="18" x2="22" y2="47" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" />
   <rect x="16" y="27" width="12" height="13" rx="2" fill="#FFFFFF" />

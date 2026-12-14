@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUp } from 'lucide-react'
+import { ArrowUp, Settings2 } from 'lucide-react'
 import targetIcon from '../assets/icons/target.png'
 import type { FeedItem, SignalItem, SocketStatus } from '../lib/types'
 import { cn } from '../lib/format'
+import { FOLLOWED_AUTHORS } from '../lib/seed'
 import { useMarket } from '../hooks/useMarket'
 import { useNow } from '../hooks/useUi'
 import { Avatar } from './Avatar'
@@ -16,22 +17,32 @@ type Filter = 'all' | 'chat' | 'signal'
 interface FeedScreenProps {
   items: FeedItem[]
   name: string
+  authed: boolean
+  photo: string | null
+  desktop: boolean
   status: SocketStatus
   hidden: boolean
+  followingOnly: boolean
   onOpenSignal: (signal: SignalItem) => void
   onShareSignal: () => void
-  onProfile: () => void
+  onSettings: () => void
+  onLogin: () => void
   onSendChat: (text: string) => void
 }
 
 export function FeedScreen({
   items,
   name,
+  authed,
+  photo,
+  desktop,
   status,
   hidden,
+  followingOnly,
   onOpenSignal,
   onShareSignal,
-  onProfile,
+  onSettings,
+  onLogin,
   onSendChat,
 }: FeedScreenProps) {
   const { prices } = useMarket()
@@ -41,7 +52,12 @@ export function FeedScreen({
   const listRef = useRef<HTMLDivElement | null>(null)
   const stickRef = useRef(true)
 
-  const shown = useMemo(() => (filter === 'all' ? items : items.filter((item) => item.kind === filter)), [items, filter])
+  const shown = useMemo(() => {
+    const base = followingOnly
+      ? items.filter((item) => item.author === name || FOLLOWED_AUTHORS.includes(item.author))
+      : items
+    return filter === 'all' ? base : base.filter((item) => item.kind === filter)
+  }, [items, filter, followingOnly, name])
 
   const pinToBottom = () => {
     const list = listRef.current
@@ -86,12 +102,25 @@ export function FeedScreen({
     <section className={cn('pane feed-pane', hidden && 'is-hidden')} aria-hidden={hidden || undefined}>
       <header className="feed-head">
         <div className="feed-title">
-          <h1 className="brand">Tcapp</h1>
+          <h1 className="brand">ChartMate</h1>
           <LiveBadge status={status} />
         </div>
-        <button type="button" className="avatar-btn" onClick={onProfile} aria-label="내 프로필">
-          <Avatar name={name} size={30} mine />
-        </button>
+        <div className="feed-actions">
+          {desktop ? (
+            <button type="button" className="icon-btn" onClick={onSettings} aria-label="설정">
+              <Settings2 size={18} strokeWidth={1.9} />
+            </button>
+          ) : null}
+          {authed ? (
+            <button type="button" className="avatar-btn" onClick={onSettings} aria-label="내 프로필">
+              <Avatar name={name} size={30} mine photo={photo} />
+            </button>
+          ) : (
+            <button type="button" className="login-pill" onClick={onLogin}>
+              로그인
+            </button>
+          )}
+        </div>
       </header>
 
       <div className="feed-filter">
@@ -109,11 +138,13 @@ export function FeedScreen({
 
       <div className="feed-list" ref={listRef} onScroll={handleScroll}>
         {shown.length === 0 ? (
-          <p className="feed-empty">아직 글이 없습니다</p>
+          <p className="feed-empty">
+            {followingOnly ? '팔로우한 트레이더의 글이 없습니다' : '아직 글이 없습니다'}
+          </p>
         ) : (
           shown.map((item) =>
             item.kind === 'chat' ? (
-              <ChatRow key={item.id} item={item} mine={item.author === name} now={now} />
+              <ChatRow key={item.id} item={item} mine={item.author === name} now={now} photo={photo} />
             ) : (
               <SignalCard
                 key={item.id}
@@ -121,6 +152,7 @@ export function FeedScreen({
                 price={prices[item.instId]}
                 mine={item.author === name}
                 now={now}
+                photo={photo}
                 onOpen={onOpenSignal}
               />
             ),

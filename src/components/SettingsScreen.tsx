@@ -1,0 +1,269 @@
+import { useEffect, useId, useState } from 'react'
+import { ChevronRight, ExternalLink, User } from 'lucide-react'
+import pkg from '../../package.json'
+import type { Session } from '../lib/auth'
+import { haptic, tone } from '../lib/feedback'
+import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
+import type { Settings } from '../lib/settings'
+import { TIMEFRAMES } from '../lib/symbols'
+import type { TimeframeKey } from '../lib/types'
+import { Avatar } from './Avatar'
+import { Segmented } from './Segmented'
+import { Toggle } from './Toggle'
+
+const DISCORD_URL = 'https://discord.gg/bitback'
+const APP_VERSION = `v${pkg.version} (Mono Black)`
+
+type ToggleKey = 'showEma' | 'showRsi' | 'showLevels' | 'haptics' | 'sound' | 'followingOnly'
+
+interface SettingsScreenProps {
+  variant: 'pane' | 'sheet'
+  hidden?: boolean
+  session: Session | null
+  photo: string | null
+  settings: Settings
+  onUpdate: (patch: Partial<Settings>) => void
+  onOpenAuth: (mode: 'signin' | 'signup') => void
+  onSignOut: () => void
+  onEditProfile: () => void
+  onClearFeed: () => void
+  onTogglePush: (on: boolean) => void
+}
+
+export function SettingsScreen({
+  variant,
+  hidden,
+  session,
+  photo,
+  settings,
+  onUpdate,
+  onOpenAuth,
+  onSignOut,
+  onEditProfile,
+  onClearFeed,
+  onTogglePush,
+}: SettingsScreenProps) {
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const confirmId = useId()
+
+  useEffect(() => {
+    if (!confirmOpen) return
+    pushLayer(confirmId)
+    return () => popLayer(confirmId)
+  }, [confirmOpen, confirmId])
+
+  useEffect(() => {
+    if (!confirmOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && isTopLayer(confirmId)) setConfirmOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [confirmOpen, confirmId])
+
+  const toggle = (key: ToggleKey, value: boolean) => {
+    onUpdate({ [key]: value } as Partial<Settings>)
+    if (key === 'haptics' ? value : settings.haptics) haptic()
+    if (settings.sound) tone(value ? 'on' : 'off')
+  }
+
+  const changeTimeframe = (timeframe: TimeframeKey) => {
+    onUpdate({ timeframe })
+    if (settings.haptics) haptic()
+    if (settings.sound) tone('tap')
+  }
+
+  return (
+    <section
+      className={
+        variant === 'pane'
+          ? `pane settings-pane${hidden ? ' is-hidden' : ''}`
+          : 'settings-sheet'
+      }
+      aria-hidden={variant === 'pane' && hidden ? true : undefined}
+    >
+      {variant === 'pane' ? (
+        <header className="settings-head">
+          <h1 className="settings-title">설정</h1>
+        </header>
+      ) : null}
+
+      <div className="settings-scroll">
+        <div className="settings-account">
+          {session ? (
+            <button type="button" className="account-photo" onClick={onEditProfile} aria-label="프로필 사진 변경">
+              <Avatar name={session.nickname} size={52} mine photo={photo} />
+            </button>
+          ) : (
+            <span className="account-avatar" aria-hidden="true">
+              <User size={24} strokeWidth={1.8} />
+            </span>
+          )}
+          <div className="account-text">
+            <p className="account-name">{session ? session.nickname : '로그인하지 않았습니다'}</p>
+            <p className="account-mail">{session ? session.email : '로그인하면 닉네임과 설정이 이 기기에 남습니다'}</p>
+          </div>
+          {session ? <span className="account-badge">로그인됨</span> : null}
+        </div>
+
+        <div className="settings-group settings-group--account">
+          {session ? (
+            <>
+              <SettingsRow label="프로필 수정" chevron onClick={onEditProfile} />
+              <SettingsRow label="로그아웃" chevron onClick={onSignOut} />
+            </>
+          ) : (
+            <SettingsRow label="로그인 / 회원가입" chevron emphasis onClick={() => onOpenAuth('signin')} />
+          )}
+        </div>
+
+        <SettingsSection title="화면 및 차트">
+          <div className="settings-row">
+            <span className="settings-row-label">기본 타임프레임</span>
+            <Segmented
+              label="기본 타임프레임"
+              size="sm"
+              options={TIMEFRAMES.map((item) => ({ value: item.key, label: item.label }))}
+              value={settings.timeframe}
+              onChange={changeTimeframe}
+            />
+          </div>
+          <ToggleRow
+            label="EMA 20 · 200"
+            hint="차트에 이동평균선 표시"
+            checked={settings.showEma}
+            onChange={(value) => toggle('showEma', value)}
+          />
+          <ToggleRow
+            label="RSI 14"
+            hint="과매수·과매도 아래 패널"
+            checked={settings.showRsi}
+            onChange={(value) => toggle('showRsi', value)}
+          />
+          <ToggleRow
+            label="24시간 지지·저항"
+            hint="고점·저점 점선 표시"
+            checked={settings.showLevels}
+            onChange={(value) => toggle('showLevels', value)}
+          />
+          <ToggleRow
+            label="햅틱 피드백"
+            hint="탭할 때 짧은 진동"
+            checked={settings.haptics}
+            onChange={(value) => toggle('haptics', value)}
+          />
+          <ToggleRow
+            label="사운드 피드백"
+            hint="스위치 조작음"
+            checked={settings.sound}
+            onChange={(value) => toggle('sound', value)}
+          />
+        </SettingsSection>
+
+        <SettingsSection title="커뮤니티 및 알림">
+          <ToggleRow
+            label="타점 알림 받기"
+            hint="새 타점이 올라오면 알림"
+            checked={settings.signalPush}
+            onChange={onTogglePush}
+          />
+          <ToggleRow
+            label="팔로우한 트레이더만"
+            hint="피드에서 팔로우한 글만 보기"
+            checked={settings.followingOnly}
+            onChange={(value) => toggle('followingOnly', value)}
+          />
+        </SettingsSection>
+
+        <SettingsSection title="앱 정보">
+          <div className="settings-row">
+            <span className="settings-row-label">버전</span>
+            <span className="settings-row-value num">{APP_VERSION}</span>
+          </div>
+          <a className="settings-row settings-row--link" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">
+            <span className="settings-row-label">비트백 디스코드</span>
+            <ExternalLink size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
+          </a>
+          <button type="button" className="settings-row settings-row--link" onClick={() => setConfirmOpen(true)}>
+            <span className="settings-row-label settings-row-label--danger">캐시 데이터 삭제</span>
+          </button>
+        </SettingsSection>
+
+        <p className="settings-foot">차트메이트 · OKX 무기한 시세 · 이 기기에만 저장됨</p>
+      </div>
+
+      {confirmOpen ? (
+        <div className="confirm-root">
+          <div className="confirm-backdrop" onClick={() => setConfirmOpen(false)} aria-hidden="true" />
+          <div className="confirm-card" role="alertdialog" aria-modal="true" aria-label="캐시 데이터 삭제">
+            <h3 className="confirm-title">캐시 데이터 삭제</h3>
+            <p className="confirm-text">
+              이 기기에 저장된 피드 기록을 지우고 처음 상태로 되돌립니다. 계정과 설정은 그대로 남습니다.
+            </p>
+            <div className="confirm-actions">
+              <button type="button" className="confirm-btn" onClick={() => setConfirmOpen(false)}>
+                취소
+              </button>
+              <button
+                type="button"
+                className="confirm-btn confirm-btn--danger"
+                onClick={() => {
+                  setConfirmOpen(false)
+                  onClearFeed()
+                }}
+              >
+                삭제
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  )
+}
+
+function SettingsSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="settings-section">
+      <h2 className="settings-section-title">{title}</h2>
+      <div className="settings-group">{children}</div>
+    </div>
+  )
+}
+
+interface SettingsRowProps {
+  label: string
+  chevron?: boolean
+  emphasis?: boolean
+  onClick: () => void
+}
+
+function SettingsRow({ label, chevron, emphasis, onClick }: SettingsRowProps) {
+  return (
+    <button type="button" className="settings-row settings-row--link" onClick={onClick}>
+      <span className={emphasis ? 'settings-row-label settings-row-label--emphasis' : 'settings-row-label'}>
+        {label}
+      </span>
+      {chevron ? <ChevronRight size={17} strokeWidth={2} className="settings-row-chev" aria-hidden="true" /> : null}
+    </button>
+  )
+}
+
+interface ToggleRowProps {
+  label: string
+  hint?: string
+  checked: boolean
+  onChange: (value: boolean) => void
+}
+
+function ToggleRow({ label, hint, checked, onChange }: ToggleRowProps) {
+  return (
+    <div className="settings-row">
+      <span className="settings-row-text">
+        <span className="settings-row-label">{label}</span>
+        {hint ? <span className="settings-row-hint">{hint}</span> : null}
+      </span>
+      <Toggle checked={checked} onChange={onChange} label={label} />
+    </div>
+  )
+}

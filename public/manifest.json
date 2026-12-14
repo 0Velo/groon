@@ -1,13 +1,16 @@
 {
-  "name": "Tcapp",
-  "short_name": "Tcapp",
-  "description": "코인 트레이더 커뮤니티 — 실시간 채팅, 타점 공유, OKX 실시간 차트",
+  "name": "차트메이트",
+  "short_name": "차트메이트",
+  "description": "차트메이트 — 코인 트레이더 커뮤니티. 실시간 채팅, 타점 공유, OKX 실시간 차트",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "portrait-primary",
   "background_color": "#000000",
   "theme_color": "#000000",

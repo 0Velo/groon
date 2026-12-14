@@ -9,10 +9,11 @@ interface SignalCardProps {
   price: Ticker | undefined
   mine: boolean
   now: number
+  photo?: string | null
   onOpen: (signal: SignalItem) => void
 }
 
-export function SignalCard({ signal, price, mine, now, onOpen }: SignalCardProps) {
+export function SignalCard({ signal, price, mine, now, photo = null, onOpen }: SignalCardProps) {
   const live = price?.last
   const pnl = pnlPct(signal, live)
   const tone = pnl === null ? 'flat' : pnl > 0.05 ? 'up' : pnl < -0.05 ? 'down' : 'flat'
@@ -29,7 +30,7 @@ export function SignalCard({ signal, price, mine, now, onOpen }: SignalCardProps
       aria-label={`${baseOf(signal.instId)} ${signal.side === 'long' ? '롱' : '숏'} 타점을 차트로 열기`}
     >
       <span className="sig-head">
-        <Avatar name={mine ? '나' : signal.author} size={24} mine={mine} />
+        <Avatar name={mine ? '나' : signal.author} size={24} mine={mine} photo={mine ? photo : null} />
         <span className="sig-author">{mine ? '나' : signal.author}</span>
         <span className="sig-time">{timeAgo(signal.createdAt, now)}</span>
         <span className={cn('sig-pnl num', tone)}>{fmtPnl(pnl)}</span>

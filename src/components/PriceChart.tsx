@@ -20,11 +20,23 @@ interface PriceChartProps {
   instId: string
   timeframe: TimeframeKey
   signal: SignalItem | null
+  showEma: boolean
+  showRsi: boolean
+  showLevels: boolean
 }
 
 const PRICE_SCALE_WIDTH = 80
 
-export function PriceChart({ candles, analysis, instId, timeframe, signal }: PriceChartProps) {
+export function PriceChart({
+  candles,
+  analysis,
+  instId,
+  timeframe,
+  signal,
+  showEma,
+  showRsi,
+  showLevels,
+}: PriceChartProps) {
   const mainHostRef = useRef<HTMLDivElement | null>(null)
   const rsiHostRef = useRef<HTMLDivElement | null>(null)
   const chartRef = useRef<IChartApi | null>(null)
@@ -243,6 +255,15 @@ export function PriceChart({ candles, analysis, instId, timeframe, signal }: Pri
   }, [candles, analysis])
 
   useEffect(() => {
+    ema20Ref.current?.applyOptions({ visible: showEma })
+    ema200Ref.current?.applyOptions({ visible: showEma })
+  }, [showEma])
+
+  useEffect(() => {
+    rsiRef.current?.applyOptions({ visible: showRsi })
+  }, [showRsi])
+
+  useEffect(() => {
     const chart = chartRef.current
     const rsiChart = rsiChartRef.current
     if (!chart || !rsiChart || candles.length < 40) return
@@ -262,6 +283,7 @@ export function PriceChart({ candles, analysis, instId, timeframe, signal }: Pri
     if (!series) return
     for (const line of levelLinesRef.current) series.removePriceLine(line)
     levelLinesRef.current = []
+    if (!showLevels) return
     if (high === null || low === null) return
     levelLinesRef.current = [
       series.createPriceLine({
@@ -281,7 +303,7 @@ export function PriceChart({ candles, analysis, instId, timeframe, signal }: Pri
         title: '',
       }),
     ]
-  }, [high, low])
+  }, [high, low, showLevels])
 
   useEffect(() => {
     const series = candleRef.current
@@ -343,10 +365,12 @@ export function PriceChart({ candles, analysis, instId, timeframe, signal }: Pri
   return (
     <div className="chart-stack">
       <div className="chart-main" ref={mainHostRef} />
-      <div className="rsi-host" ref={rsiHostRef}>
-        <span className="rsi-tag">
-          RSI 14{analysis.rsiValue === null ? '' : ` · ${Math.round(analysis.rsiValue)}`}
-        </span>
+      <div className={showRsi ? 'rsi-host' : 'rsi-host is-hidden'} ref={rsiHostRef}>
+        {showRsi ? (
+          <span className="rsi-tag">
+            RSI 14{analysis.rsiValue === null ? '' : ` · ${Math.round(analysis.rsiValue)}`}
+          </span>
+        ) : null}
       </div>
     </div>
   )

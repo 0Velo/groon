@@ -16,6 +16,9 @@ interface ChartScreenProps {
   timeframe: TimeframeKey
   signal: SignalItem | null
   hidden: boolean
+  showEma: boolean
+  showRsi: boolean
+  showLevels: boolean
   onSymbol: (instId: string) => void
   onTimeframe: (timeframe: TimeframeKey) => void
   onClearSignal: () => void
@@ -26,6 +29,9 @@ export function ChartScreen({
   timeframe,
   signal,
   hidden,
+  showEma,
+  showRsi,
+  showLevels,
   onSymbol,
   onTimeframe,
   onClearSignal,
@@ -117,23 +123,44 @@ export function ChartScreen({
 
       <div className="chart-body">
         <div className="legend">
-          <span className="legend-item">
-            <i className="legend-dot ema20" />
-            EMA20
-          </span>
-          <span className="legend-item">
-            <i className="legend-dot ema200" />
-            EMA200
-          </span>
-          <span className="legend-item">
-            <i className="legend-dash" />
-            24h 고점·저점
-          </span>
+          {showEma ? (
+            <>
+              <span className="legend-item">
+                <i className="legend-dot ema20" />
+                EMA20
+              </span>
+              <span className="legend-item">
+                <i className="legend-dot ema200" />
+                EMA200
+              </span>
+            </>
+          ) : null}
+          {showRsi ? (
+            <span className="legend-item">
+              <i className="legend-dot rsi" />
+              RSI 14
+            </span>
+          ) : null}
+          {showLevels ? (
+            <span className="legend-item">
+              <i className="legend-dash" />
+              24h 고점·저점
+            </span>
+          ) : null}
         </div>
 
         <div className="chart-area">
           {state !== 'error' && !hidden ? (
-            <PriceChart candles={candles} analysis={analysis} instId={instId} timeframe={timeframe} signal={signal} />
+            <PriceChart
+              candles={candles}
+              analysis={analysis}
+              instId={instId}
+              timeframe={timeframe}
+              signal={signal}
+              showEma={showEma}
+              showRsi={showRsi}
+              showLevels={showLevels}
+            />
           ) : null}
           {state === 'loading' ? <div className="chart-notice">시세 불러오는 중</div> : null}
           {state === 'error' ? (

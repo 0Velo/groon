@@ -6,12 +6,13 @@ interface ChatRowProps {
   item: ChatItem
   mine: boolean
   now: number
+  photo?: string | null
 }
 
-export function ChatRow({ item, mine, now }: ChatRowProps) {
+export function ChatRow({ item, mine, now, photo = null }: ChatRowProps) {
   return (
     <article className="chat-row">
-      <Avatar name={item.author} size={34} mine={mine} />
+      <Avatar name={item.author} size={34} mine={mine} photo={mine ? photo : null} />
       <div className="chat-body">
         <div className="chat-meta">
           <span className="chat-name">{mine ? '나' : item.author}</span>

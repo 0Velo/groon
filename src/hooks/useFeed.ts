@@ -12,6 +12,8 @@ interface FeedState {
   sendChat: (text: string) => void
   shareSignal: (draft: SignalDraft) => void
   rename: (name: string) => void
+  /** Clears the stored feed and rebuilds the first-run seed. */
+  resetFeed: () => void
 }
 
 export function useFeed(prices: Record<string, Ticker>): FeedState {
@@ -95,8 +97,15 @@ export function useFeed(prices: Record<string, Ticker>): FeedState {
     setName(trimmed)
   }, [])
 
+  const resetFeed = useCallback(() => {
+    const seed = buildSeed(pricesRef.current)
+    writeFeed(seed)
+    setItems(seed)
+    persistRef.current = true
+  }, [])
+
   return useMemo(
-    () => ({ items, name, ready, sendChat, shareSignal, rename }),
-    [items, name, ready, sendChat, shareSignal, rename],
+    () => ({ items, name, ready, sendChat, shareSignal, rename, resetFeed }),
+    [items, name, ready, sendChat, shareSignal, rename, resetFeed],
   )
 }
