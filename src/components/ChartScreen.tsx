@@ -1,0 +1,157 @@
+import { useMemo } from 'react'
+import { RotateCw, X } from 'lucide-react'
+import type { SignalItem, TimeframeKey } from '../lib/types'
+import { SYMBOLS, TIMEFRAMES, baseOf, fallbackPrice } from '../lib/symbols'
+import { analyze } from '../lib/indicators'
+import { useCandles } from '../hooks/useCandles'
+import { useMarket } from '../hooks/useMarket'
+import { cn, fmtPct, fmtPnl, fmtPrice, precisionFor } from '../lib/format'
+import { pnlPct } from '../lib/signal'
+import { LiveBadge } from './LiveBadge'
+import { PriceChart } from './PriceChart'
+import { Segmented } from './Segmented'
+
+interface ChartScreenProps {
+  instId: string
+  timeframe: TimeframeKey
+  signal: SignalItem | null
+  hidden: boolean
+  onSymbol: (instId: string) => void
+  onTimeframe: (timeframe: TimeframeKey) => void
+  onClearSignal: () => void
+}
+
+export function ChartScreen({
+  instId,
+  timeframe,
+  signal,
+  hidden,
+  onSymbol,
+  onTimeframe,
+  onClearSignal,
+}: ChartScreenProps) {
+  const { prices, status } = useMarket()
+  const { candles, state, retry } = useCandles(instId, timeframe)
+  const analysis = useMemo(() => analyze(candles), [candles])
+
+  const ticker = prices[instId]
+  const price = ticker?.last
+  const precision = precisionFor(price ?? fallbackPrice(instId))
+
+  const lastClose = candles.length ? candles[candles.length - 1].close : null
+  const ema20Last = analysis.ema20.length ? analysis.ema20[analysis.ema20.length - 1].value : null
+  const emaPosition = lastClose !== null && ema20Last !== null ? (lastClose >= ema20Last ? '위' : '아래') : null
+  const levelText = analysis.levels
+    ? `24h ${fmtPrice(analysis.levels.low, precision)} – ${fmtPrice(analysis.levels.high, precision)}`
+    : '24h 범위 계산 중'
+  const subText = [emaPosition ? `EMA20 ${emaPosition}` : null, levelText].filter(Boolean).join(' · ')
+
+  const changeTone = !ticker ? 'flat' : ticker.changePct > 0 ? 'up' : ticker.changePct < 0 ? 'down' : 'flat'
+  const signalPnl = signal ? pnlPct(signal, price) : null
+  const tfLabel = TIMEFRAMES.find((t) => t.key === timeframe)?.label ?? timeframe
+
+  return (
+    <section className={cn('pane chart-pane', hidden && 'is-hidden')} aria-hidden={hidden || undefined}>
+      <header className="chart-head">
+        <div className="chips" role="group" aria-label="종목 선택">
+          {SYMBOLS.map((symbol) => (
+            <button
+              key={symbol.instId}
+              type="button"
+              className={cn('chip', symbol.instId === instId && 'is-active')}
+              aria-pressed={symbol.instId === instId}
+              onClick={() => onSymbol(symbol.instId)}
+            >
+              {symbol.base}
+            </button>
+          ))}
+        </div>
+
+        <div className="quote-row">
+          <div className="quote">
+            <span className="quote-price num">{price === undefined ? '—' : fmtPrice(price, precision)}</span>
+            <span className={cn('quote-change num', changeTone)}>{ticker ? fmtPct(ticker.changePct) : '—'}</span>
+          </div>
+          <Segmented
+            label="타임프레임"
+            size="sm"
+            options={TIMEFRAMES.map((item) => ({ value: item.key, label: item.label }))}
+            value={timeframe}
+            onChange={onTimeframe}
+          />
+        </div>
+
+        <div className="summary">
+          <p className="summary-main">
+            <span className={cn('trend-dot', analysis.trend)} aria-hidden="true" />
+            {state === 'ready'
+              ? analysis.summary
+              : state === 'loading'
+                ? '시세 불러오는 중'
+                : '시세를 불러오지 못했습니다'}
+          </p>
+          <p className="summary-sub num">{state === 'ready' ? subText : 'OKX 무기한 실시간 시세'}</p>
+        </div>
+
+        {signal ? (
+          <div className="signal-banner">
+            <div className="signal-banner-row">
+              <span className={cn('side-pill', signal.side)}>{signal.side === 'long' ? '롱' : '숏'}</span>
+              <span className="signal-banner-title">
+                <b className="sig-symbol">{baseOf(signal.instId)}</b>
+                <span className="num"> {signal.leverage}x · 진입 {fmtPrice(signal.entry, precision)}</span>
+              </span>
+              <span className={cn('signal-banner-pnl num', signalPnl === null ? 'flat' : signalPnl > 0 ? 'up' : signalPnl < 0 ? 'down' : 'flat')}>
+                {fmtPnl(signalPnl)}
+              </span>
+              <button type="button" className="icon-btn icon-btn--sm" onClick={onClearSignal} aria-label="타점 닫기">
+                <X size={15} strokeWidth={2} />
+              </button>
+            </div>
+            <div className="signal-banner-sub num">
+              목표 {fmtPrice(signal.tp, precision)} · 손절 {fmtPrice(signal.sl, precision)}
+            </div>
+          </div>
+        ) : null}
+      </header>
+
+      <div className="chart-body">
+        <div className="legend">
+          <span className="legend-item">
+            <i className="legend-dot ema20" />
+            EMA20
+          </span>
+          <span className="legend-item">
+            <i className="legend-dot ema200" />
+            EMA200
+          </span>
+          <span className="legend-item">
+            <i className="legend-dash" />
+            24h 고점·저점
+          </span>
+        </div>
+
+        <div className="chart-area">
+          {state !== 'error' && !hidden ? (
+            <PriceChart candles={candles} analysis={analysis} instId={instId} timeframe={timeframe} signal={signal} />
+          ) : null}
+          {state === 'loading' ? <div className="chart-notice">시세 불러오는 중</div> : null}
+          {state === 'error' ? (
+            <div className="chart-notice chart-notice--error">
+              <p>시세를 불러오지 못했습니다</p>
+              <button type="button" className="ghost-btn" onClick={retry}>
+                <RotateCw size={14} strokeWidth={2} />
+                다시 시도
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="chart-foot">
+          <span className="chart-source">OKX 무기한 · {tfLabel}</span>
+          <LiveBadge status={status} />
+        </div>
+      </div>
+    </section>
+  )
+}

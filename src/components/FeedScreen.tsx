@@ -1,0 +1,151 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowUp, Crosshair } from 'lucide-react'
+import type { FeedItem, SignalItem, SocketStatus } from '../lib/types'
+import { cn } from '../lib/format'
+import { useMarket } from '../hooks/useMarket'
+import { useNow } from '../hooks/useUi'
+import { Avatar } from './Avatar'
+import { ChatRow } from './ChatRow'
+import { LiveBadge } from './LiveBadge'
+import { Segmented } from './Segmented'
+import { SignalCard } from './SignalCard'
+
+type Filter = 'all' | 'chat' | 'signal'
+
+interface FeedScreenProps {
+  items: FeedItem[]
+  name: string
+  status: SocketStatus
+  hidden: boolean
+  onOpenSignal: (signal: SignalItem) => void
+  onShareSignal: () => void
+  onProfile: () => void
+  onSendChat: (text: string) => void
+}
+
+export function FeedScreen({
+  items,
+  name,
+  status,
+  hidden,
+  onOpenSignal,
+  onShareSignal,
+  onProfile,
+  onSendChat,
+}: FeedScreenProps) {
+  const { prices } = useMarket()
+  const now = useNow()
+  const [filter, setFilter] = useState<Filter>('all')
+  const [text, setText] = useState('')
+  const listRef = useRef<HTMLDivElement | null>(null)
+  const stickRef = useRef(true)
+
+  const shown = useMemo(() => (filter === 'all' ? items : items.filter((item) => item.kind === filter)), [items, filter])
+
+  const pinToBottom = () => {
+    const list = listRef.current
+    if (list && stickRef.current) list.scrollTop = list.scrollHeight
+  }
+
+  useEffect(() => {
+    pinToBottom()
+    // Web fonts land after the first paint and change row heights.
+    const timer = window.setTimeout(pinToBottom, 150)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown.length, filter])
+
+  useEffect(() => {
+    let alive = true
+    document.fonts?.ready.then(() => {
+      if (alive) pinToBottom()
+    })
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const handleScroll = () => {
+    const list = listRef.current
+    if (!list) return
+    stickRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 96
+  }
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault()
+    const trimmed = text.trim()
+    if (!trimmed) return
+    onSendChat(trimmed)
+    setText('')
+    stickRef.current = true
+  }
+
+  return (
+    <section className={cn('pane feed-pane', hidden && 'is-hidden')} aria-hidden={hidden || undefined}>
+      <header className="feed-head">
+        <div className="feed-title">
+          <h1 className="brand">Tcapp</h1>
+          <LiveBadge status={status} />
+        </div>
+        <button type="button" className="avatar-btn" onClick={onProfile} aria-label="내 프로필">
+          <Avatar name={name} size={30} mine />
+        </button>
+      </header>
+
+      <div className="feed-filter">
+        <Segmented
+          label="피드 필터"
+          options={[
+            { value: 'all', label: '전체' },
+            { value: 'chat', label: '채팅' },
+            { value: 'signal', label: '타점' },
+          ]}
+          value={filter}
+          onChange={setFilter}
+        />
+      </div>
+
+      <div className="feed-list" ref={listRef} onScroll={handleScroll}>
+        {shown.length === 0 ? (
+          <p className="feed-empty">아직 글이 없습니다</p>
+        ) : (
+          shown.map((item) =>
+            item.kind === 'chat' ? (
+              <ChatRow key={item.id} item={item} mine={item.author === name} now={now} />
+            ) : (
+              <SignalCard
+                key={item.id}
+                signal={item}
+                price={prices[item.instId]}
+                mine={item.author === name}
+                now={now}
+                onOpen={onOpenSignal}
+              />
+            ),
+          )
+        )}
+      </div>
+
+      <form className="composer" onSubmit={submit}>
+        <button type="button" className="share-btn" onClick={onShareSignal}>
+          <Crosshair size={15} strokeWidth={2} aria-hidden="true" />
+          타점 공유
+        </button>
+        <input
+          className="composer-input"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder="메시지"
+          aria-label="메시지"
+          enterKeyHint="send"
+          maxLength={280}
+          autoComplete="off"
+        />
+        <button type="submit" className="send-btn" disabled={!text.trim()} aria-label="보내기">
+          <ArrowUp size={17} strokeWidth={2.4} aria-hidden="true" />
+        </button>
+      </form>
+    </section>
+  )
+}
