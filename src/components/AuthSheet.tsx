@@ -23,7 +23,8 @@ interface FieldErrors {
 }
 
 const AUTH_MESSAGE: Record<AuthError, string> = {
-  EMAIL_TAKEN: '이미 가입된 이메일입니다. 로그인해 주세요.',
+  EMAIL_TAKEN: '이미 가입된 이메일이에요. 로그인해 주세요.',
+  NICKNAME_TAKEN: '이미 사용 중인 닉네임이에요.',
   NO_ACCOUNT: '가입된 계정이 없습니다. 회원가입으로 만들어 주세요.',
   BAD_PASSWORD: '비밀번호가 맞지 않습니다.',
   INVALID_CREDENTIALS: '이메일 또는 비밀번호가 맞지 않습니다. 처음이면 회원가입해 주세요.',

@@ -54,6 +54,12 @@ export function PriceChart({
     const rsiHost = rsiHostRef.current
     if (!mainHost || !rsiHost) return
 
+    // iOS Safari fires gesturestart for pinch and would zoom the whole
+    // page; swallow it on the chart so Lightweight Charts gets the pinch.
+    const preventGesture = (event: Event) => event.preventDefault()
+    mainHost.addEventListener('gesturestart', preventGesture)
+    rsiHost.addEventListener('gesturestart', preventGesture)
+
     const chart = createChart(mainHost, {
       autoSize: true,
       layout: {
@@ -95,6 +101,8 @@ export function PriceChart({
       },
       localization: { locale: 'ko-KR' },
       handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      // Pinch/wheel zoom scales the chart time axis, never the page.
+      handleScale: { pinch: true, mouseWheel: true, axisPressedMouseMove: { time: true, price: true } },
       kineticScroll: { touch: true, mouse: false },
     })
 
@@ -204,6 +212,8 @@ export function PriceChart({
     rsiRef.current = rsi
 
     return () => {
+      mainHost.removeEventListener('gesturestart', preventGesture)
+      rsiHost.removeEventListener('gesturestart', preventGesture)
       chart.remove()
       rsiChart.remove()
       chartRef.current = null

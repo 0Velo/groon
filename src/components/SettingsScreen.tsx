@@ -5,10 +5,10 @@ import type { Session } from '../lib/auth'
 import { haptic, tone } from '../lib/feedback'
 import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
 import type { Settings } from '../lib/settings'
-import { TIMEFRAMES } from '../lib/symbols'
+import { MAX_VISIBLE_TIMEFRAMES, MIN_VISIBLE_TIMEFRAMES, TIMEFRAMES } from '../lib/symbols'
 import type { TimeframeKey } from '../lib/types'
+import { AdminBadge } from './AdminBadge'
 import { Avatar } from './Avatar'
-import { Segmented } from './Segmented'
 import { Toggle } from './Toggle'
 
 const DISCORD_URL = 'https://discord.gg/bitback'
@@ -32,6 +32,7 @@ interface SettingsScreenProps {
   /** Admin only: show the admin panel entry. */
   isAdmin?: boolean
   onOpenAdmin?: () => void
+  onOpenProfile?: () => void
 }
 
 export function SettingsScreen({
@@ -48,6 +49,7 @@ export function SettingsScreen({
   onTogglePush,
   isAdmin = false,
   onOpenAdmin,
+  onOpenProfile,
 }: SettingsScreenProps) {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const confirmId = useId()
@@ -71,6 +73,20 @@ export function SettingsScreen({
     onUpdate({ [key]: value } as Partial<Settings>)
     if (key === 'haptics' ? value : settings.haptics) haptic()
     if (settings.sound) tone(value ? 'on' : 'off')
+  }
+
+  const toggleVisibleTimeframe = (key: TimeframeKey) => {
+    const current = settings.visibleTimeframes
+    const next = current.includes(key)
+      ? current.filter((item) => item !== key)
+      : TIMEFRAMES.map((item) => item.key).filter((item) => item === key || current.includes(item))
+    if (next.length < MIN_VISIBLE_TIMEFRAMES || next.length > MAX_VISIBLE_TIMEFRAMES) return
+    onUpdate({
+      visibleTimeframes: next,
+      timeframe: next.includes(settings.timeframe) ? settings.timeframe : next[0],
+    })
+    if (settings.haptics) haptic()
+    if (settings.sound) tone('tap')
   }
 
   const changeTimeframe = (timeframe: TimeframeKey) => {
@@ -106,15 +122,19 @@ export function SettingsScreen({
             </span>
           )}
           <div className="account-text">
-            <p className="account-name">{session ? session.nickname : '로그인하지 않았습니다'}</p>
+            <p className="account-name">
+              {session ? session.nickname : '로그인하지 않았습니다'}
+              {session && isAdmin ? <AdminBadge /> : null}
+            </p>
             <p className="account-mail">{session ? session.email : '로그인하면 닉네임과 설정이 이 기기에 남습니다'}</p>
           </div>
-          {session ? <span className="account-badge">{isAdmin ? '어드민' : '로그인됨'}</span> : null}
+          {session && !isAdmin ? <span className="account-badge">로그인됨</span> : null}
         </div>
 
         <div className="settings-group settings-group--account">
           {session ? (
             <>
+              {onOpenProfile ? <SettingsRow label="내 프로필 보기" chevron onClick={onOpenProfile} /> : null}
               <SettingsRow label="프로필 수정" chevron onClick={onEditProfile} />
               {isAdmin && onOpenAdmin ? (
                 <SettingsRow label="어드민 패널 (회원·피드 전체)" chevron emphasis onClick={onOpenAdmin} />
@@ -127,15 +147,50 @@ export function SettingsScreen({
         </div>
 
         <SettingsSection title="화면 및 차트">
-          <div className="settings-row">
+          <div className="settings-row settings-row--stack">
+            <span className="settings-row-text">
+              <span className="settings-row-label">차트 타임프레임</span>
+              <span className="settings-row-hint">
+                차트에 보일 타임프레임 {settings.visibleTimeframes.length}개 선택됨 ({MIN_VISIBLE_TIMEFRAMES}~
+                {MAX_VISIBLE_TIMEFRAMES}개)
+              </span>
+            </span>
+            <div className="tf-toggle-grid" role="group" aria-label="표시할 타임프레임">
+              {TIMEFRAMES.map((item) => {
+                const on = settings.visibleTimeframes.includes(item.key)
+                const locked =
+                  (on && settings.visibleTimeframes.length <= MIN_VISIBLE_TIMEFRAMES) ||
+                  (!on && settings.visibleTimeframes.length >= MAX_VISIBLE_TIMEFRAMES)
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className={on ? 'tf-toggle is-on' : 'tf-toggle'}
+                    aria-pressed={on}
+                    disabled={locked}
+                    onClick={() => toggleVisibleTimeframe(item.key)}
+                  >
+                    {item.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <div className="settings-row settings-row--stack">
             <span className="settings-row-label">기본 타임프레임</span>
-            <Segmented
-              label="기본 타임프레임"
-              size="sm"
-              options={TIMEFRAMES.map((item) => ({ value: item.key, label: item.label }))}
-              value={settings.timeframe}
-              onChange={changeTimeframe}
-            />
+            <div className="tf-toggle-grid" role="group" aria-label="기본 타임프레임">
+              {TIMEFRAMES.filter((item) => settings.visibleTimeframes.includes(item.key)).map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={settings.timeframe === item.key ? 'tf-toggle is-on' : 'tf-toggle'}
+                  aria-pressed={settings.timeframe === item.key}
+                  onClick={() => changeTimeframe(item.key)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
           <ToggleRow
             label="EMA 20 · 200"

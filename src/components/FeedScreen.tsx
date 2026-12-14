@@ -12,6 +12,11 @@ import { LiveBadge } from './LiveBadge'
 import { Segmented } from './Segmented'
 import { SignalCard } from './SignalCard'
 import { prepareChatImage, type PreparedImage } from '../lib/image'
+import { fetchProfileMap, type PublicProfile } from '../lib/avatarRemote'
+import { Crown } from 'lucide-react'
+import type { ProfileTarget } from './ProfileDetailSheet'
+import { SignalManageSheet } from './SignalManageSheet'
+import type { CloseReason } from '../hooks/useFeed'
 
 type Filter = 'all' | 'chat' | 'signal'
 
@@ -34,6 +39,9 @@ interface FeedScreenProps {
   /** Admin only: show delete buttons on every item. */
   isAdmin?: boolean
   onDeleteItem?: (id: string) => void
+  onOpenProfile?: (target: ProfileTarget) => void
+  onUpdateSignalLevels?: (id: string, tp: number, sl: number) => Promise<boolean>
+  onCloseSignal?: (id: string, closePrice: number, reason: CloseReason) => Promise<boolean>
 }
 
 export function FeedScreen({
@@ -53,15 +61,20 @@ export function FeedScreen({
   onRequireLogin,
   isAdmin = false,
   onDeleteItem,
+  onOpenProfile,
+  onUpdateSignalLevels,
+  onCloseSignal,
 }: FeedScreenProps) {
   const { prices } = useMarket()
   const now = useNow()
   const [filter, setFilter] = useState<Filter>('all')
   const [text, setText] = useState('')
   const [pendingDelete, setPendingDelete] = useState<FeedItem | null>(null)
+  const [manageSignal, setManageSignal] = useState<SignalItem | null>(null)
   const [pendingImage, setPendingImage] = useState<PreparedImage | null>(null)
   const [preparingImage, setPreparingImage] = useState(false)
   const [sending, setSending] = useState(false)
+  const [profileMap, setProfileMap] = useState<Record<string, PublicProfile>>({})
   const fileRef = useRef<HTMLInputElement | null>(null)
   const listRef = useRef<HTMLDivElement | null>(null)
   const stickRef = useRef(true)
@@ -74,6 +87,17 @@ export function FeedScreen({
       : items
     return filter === 'all' ? base : base.filter((item) => item.kind === filter)
   }, [items, filter, followingOnly, name])
+
+  // Other users' profile photos (guests included) via public_profiles view.
+  const authorKey = useMemo(() => [...new Set(items.map((i) => i.author))].sort().join(','), [items])
+  useEffect(() => {
+    if (!authorKey) return
+    let alive = true
+    void fetchProfileMap(authorKey.split(',')).then((map) => {
+      if (alive && Object.keys(map).length) setProfileMap((prev) => ({ ...prev, ...map }))
+    })
+    return () => { alive = false }
+  }, [authorKey])
 
   const pinToBottom = (smooth = false) => {
     const list = listRef.current
@@ -163,8 +187,22 @@ export function FeedScreen({
             </button>
           ) : null}
           {authed ? (
-            <button type="button" className="avatar-btn" onClick={onSettings} aria-label="내 프로필">
+            <button
+              type="button"
+              className="avatar-btn"
+              onClick={() =>
+                onOpenProfile
+                  ? onOpenProfile({ author: name, avatarUrl: photo, isAdmin, mine: true })
+                  : onSettings()
+              }
+              aria-label="내 프로필"
+            >
               <Avatar name={name} size={30} mine photo={photo} />
+              {isAdmin ? (
+                <span className="avatar-crown" aria-hidden="true">
+                  <Crown size={10} strokeWidth={2.6} />
+                </span>
+              ) : null}
             </button>
           ) : (
             <button type="button" className="login-pill" onClick={onLogin}>
@@ -205,14 +243,39 @@ export function FeedScreen({
               prev?.kind === 'chat' &&
               prev.author === item.author &&
               item.createdAt - prev.createdAt < 5 * 60 * 1000
+            const pub = profileMap[item.author]
+            const mine = item.author === name
+            const authorPhoto = mine ? photo : item.authorAvatar ?? pub?.avatarUrl ?? null
+            const authorIsAdmin = item.authorIsAdmin === true || pub?.isAdmin === true || (mine && isAdmin)
+            const openProfile = () =>
+              onOpenProfile?.({
+                author: item.author,
+                avatarUrl: authorPhoto,
+                isAdmin: authorIsAdmin,
+                joinedAt: pub?.joinedAt ?? null,
+                mine,
+              })
             return item.kind === 'chat' ? (
               <ChatRow
                 key={item.id}
                 item={item}
-                mine={item.author === name}
+                mine={mine}
                 now={now}
-                photo={photo}
+                photo={authorPhoto}
                 grouped={grouped}
+                authorIsAdmin={authorIsAdmin}
+                onOpenProfile={openProfile}
+                onOpenReply={
+                  item.replyTo
+                    ? () => {
+                        const original = items.find(
+                          (candidate): candidate is SignalItem =>
+                            candidate.kind === 'signal' && candidate.id === item.replyTo,
+                        )
+                        if (original) onOpenSignal(original)
+                      }
+                    : undefined
+                }
                 onDelete={isAdmin && onDeleteItem ? () => setPendingDelete(item) : undefined}
               />
             ) : (
@@ -220,9 +283,12 @@ export function FeedScreen({
                 key={item.id}
                 signal={item}
                 price={prices[item.instId]}
-                mine={item.author === name}
+                mine={mine}
                 now={now}
-                photo={photo}
+                photo={authorPhoto}
+                authorIsAdmin={authorIsAdmin}
+                onOpenProfile={openProfile}
+                onManage={mine && authed && onUpdateSignalLevels ? () => setManageSignal(item) : undefined}
                 onOpen={onOpenSignal}
                 onDelete={isAdmin && onDeleteItem ? () => setPendingDelete(item) : undefined}
               />
@@ -258,6 +324,16 @@ export function FeedScreen({
           </div>
         </div>
       ) : null}
+
+      <SignalManageSheet
+        signal={manageSignal}
+        price={manageSignal ? prices[manageSignal.instId] : undefined}
+        onClose={() => setManageSignal(null)}
+        onSaveLevels={async (id, tp, sl) => (onUpdateSignalLevels ? onUpdateSignalLevels(id, tp, sl) : false)}
+        onClosePosition={async (id, closePrice, reason) =>
+          onCloseSignal ? onCloseSignal(id, closePrice, reason) : false
+        }
+      />
 
       <form className="composer" onSubmit={submit}>
         {pendingImage ? (

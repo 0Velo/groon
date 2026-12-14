@@ -10,11 +10,12 @@ import { pnlPct } from '../lib/signal'
 import { CoinPicker } from './CoinPicker'
 import { LiveBadge } from './LiveBadge'
 import { PriceChart } from './PriceChart'
-import { Segmented } from './Segmented'
+import { Sheet } from './Sheet'
 
 interface ChartScreenProps {
   instId: string
   timeframe: TimeframeKey
+  visibleTimeframes: TimeframeKey[]
   signal: SignalItem | null
   hidden: boolean
   showEma: boolean
@@ -28,6 +29,7 @@ interface ChartScreenProps {
 export function ChartScreen({
   instId,
   timeframe,
+  visibleTimeframes,
   signal,
   hidden,
   showEma,
@@ -39,6 +41,7 @@ export function ChartScreen({
 }: ChartScreenProps) {
   const { prices, status, ensureTicker } = useMarket()
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [tfOpen, setTfOpen] = useState(false)
 
   useEffect(() => {
     ensureTicker(instId)
@@ -92,13 +95,28 @@ export function ChartScreen({
             <span className="quote-price num">{price === undefined ? '—' : fmtPrice(price, precision)}</span>
             <span className={cn('quote-change num', changeTone)}>{ticker ? fmtPct(ticker.changePct) : '—'}</span>
           </div>
-          <Segmented
-            label="타임프레임"
-            size="sm"
-            options={TIMEFRAMES.map((item) => ({ value: item.key, label: item.label }))}
-            value={timeframe}
-            onChange={onTimeframe}
-          />
+          <div className="tf-bar" role="tablist" aria-label="타임프레임">
+            {TIMEFRAMES.filter((item) => visibleTimeframes.includes(item.key)).map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                role="tab"
+                aria-selected={item.key === timeframe}
+                className={cn('tf-chip', item.key === timeframe && 'is-active')}
+                onClick={() => onTimeframe(item.key)}
+              >
+                {item.label}
+              </button>
+            ))}
+            {!visibleTimeframes.includes(timeframe) ? (
+              <button type="button" className="tf-chip is-active" aria-selected="true">
+                {tfLabel}
+              </button>
+            ) : null}
+            <button type="button" className="tf-chip tf-chip--more" onClick={() => setTfOpen(true)}>
+              전체
+            </button>
+          </div>
         </div>
 
         <div className="summary">
@@ -199,6 +217,22 @@ export function ChartScreen({
           <LiveBadge status={status} />
         </div>
       </div>
+      <Sheet open={tfOpen} title="타임프레임" onClose={() => setTfOpen(false)}>
+        <div className="tf-grid">
+          {TIMEFRAMES.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              className={cn('tf-grid-item', item.key === timeframe && 'is-active')}
+              aria-pressed={item.key === timeframe}
+              onClick={() => { onTimeframe(item.key); setTfOpen(false) }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <p className="sheet-hint">차트에 보일 타임프레임은 설정에서 3~8개까지 고를 수 있어요.</p>
+      </Sheet>
       <CoinPicker open={pickerOpen} selected={instId} onClose={() => setPickerOpen(false)} onPick={onSymbol} />
     </section>
   )

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ImagePlus, Trash2 } from 'lucide-react'
+import { AdminBadge } from './AdminBadge'
 import { Avatar } from './Avatar'
 import { Sheet } from './Sheet'
 
@@ -7,9 +8,11 @@ interface ProfileSheetProps {
   open: boolean
   name: string
   authed: boolean
+  isAdmin?: boolean
   photo: string | null
   onClose: () => void
-  onSave: (name: string) => void
+  /** Resolves an error message to display, or null on success. */
+  onSave: (name: string) => Promise<string | null>
   onPickPhoto: (file: File) => void
   onRemovePhoto: () => void
 }
@@ -18,6 +21,7 @@ export function ProfileSheet({
   open,
   name,
   authed,
+  isAdmin = false,
   photo,
   onClose,
   onSave,
@@ -25,11 +29,26 @@ export function ProfileSheet({
   onRemovePhoto,
 }: ProfileSheetProps) {
   const [value, setValue] = useState(name)
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
   const fileRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
-    if (open) setValue(name)
+    if (open) {
+      setValue(name)
+      setError(null)
+    }
   }, [open, name])
+
+  const save = async () => {
+    if (!trimmed || saving) return
+    setSaving(true)
+    try {
+      setError(await onSave(trimmed))
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const trimmed = value.trim()
 
@@ -40,13 +59,14 @@ export function ProfileSheet({
       layer={55}
       onClose={onClose}
       footer={
-        <button type="button" className="primary-btn" disabled={!trimmed} onClick={() => onSave(trimmed)}>
-          저장
+        <button type="button" className="primary-btn" disabled={!trimmed || saving} onClick={() => void save()}>
+          {saving ? '저장 중…' : '저장'}
         </button>
       }
     >
       <div className="profile-preview">
         <Avatar name={trimmed || '?'} size={84} mine photo={authed ? photo : null} />
+        {isAdmin ? <AdminBadge /> : null}
       </div>
 
       {authed ? (
@@ -86,10 +106,18 @@ export function ProfileSheet({
           autoComplete="off"
           maxLength={authed ? 12 : 16}
           value={value}
-          onChange={(event) => setValue(event.target.value)}
+          onChange={(event) => {
+            setValue(event.target.value)
+            setError(null)
+          }}
           placeholder="닉네임"
         />
       </div>
+      {error ? (
+        <p className="auth-form-error" role="alert">
+          {error}
+        </p>
+      ) : null}
       <p className="sheet-hint">
         {authed
           ? '닉네임과 사진은 계정과 이 기기에 함께 저장되고, OKX 계정과는 연결되지 않습니다.'

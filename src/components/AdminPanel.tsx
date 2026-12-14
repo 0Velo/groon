@@ -4,6 +4,7 @@ import { ADMIN_EMAIL, fetchFeedCounts, fetchMembers, type MemberProfile } from '
 import { listLocalMembers } from '../lib/auth'
 import { isSupabaseConfigured } from '../lib/supabase'
 import type { FeedItem } from '../lib/types'
+import { AdminBadge } from './AdminBadge'
 import { Sheet } from './Sheet'
 
 interface AdminPanelProps {
@@ -123,13 +124,16 @@ export function AdminPanel({ open, items, onClose, onDeleteItem }: AdminPanelPro
             members.map((member) => (
               <div className="settings-row" key={member.id}>
                 <span className="settings-row-text">
-                  <span className="settings-row-label">{member.nickname}</span>
+                  <span className="settings-row-label settings-row-label--inline">
+                    {member.nickname}
+                    {member.email.toLowerCase() === ADMIN_EMAIL ? <AdminBadge compact /> : null}
+                  </span>
                   <span className="settings-row-hint">{member.email}</span>
                   <span className="settings-row-hint">
                     가입 {fmtDate(member.createdAt)} · 최근 접속 {fmtDate(member.lastSeenAt)}
                   </span>
                 </span>
-                {member.email.toLowerCase() === ADMIN_EMAIL ? <span className="account-badge">어드민</span> : null}
+                {member.email.toLowerCase() === ADMIN_EMAIL ? <AdminBadge /> : null}
               </div>
             ))
           )}
@@ -147,8 +151,10 @@ export function AdminPanel({ open, items, onClose, onDeleteItem }: AdminPanelPro
             newestFirst.map((item) => (
               <div className="settings-row" key={item.id}>
                 <span className="settings-row-text">
-                  <span className="settings-row-label">
-                    {item.author} · {item.kind === 'chat' ? '채팅' : '타점'}
+                  <span className="settings-row-label settings-row-label--inline">
+                    {item.author}
+                    {item.authorIsAdmin ? <AdminBadge compact /> : null}
+                    <span>· {item.kind === 'chat' ? '채팅' : '타점'}</span>
                   </span>
                   <span className="settings-row-hint">{itemLabel(item)}</span>
                   <span className="settings-row-hint">{fmtDate(item.createdAt)}</span>

@@ -1,0 +1,292 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { FeedItem, SignalItem } from '../lib/types'
+import { fetchPublicProfile } from '../lib/avatarRemote'
+import { supabase } from '../lib/supabase'
+import { baseOf } from '../lib/symbols'
+import { fmtPct, fmtPnl, timeAgo } from '../lib/format'
+import { pnlPct } from '../lib/signal'
+import { useMarket } from '../hooks/useMarket'
+import { useNow } from '../hooks/useUi'
+import { AdminBadge } from './AdminBadge'
+import { Avatar } from './Avatar'
+import { Sheet } from './Sheet'
+
+export interface ProfileTarget {
+  author: string
+  avatarUrl?: string | null
+  isAdmin?: boolean
+  joinedAt?: number | null
+  mine?: boolean
+}
+
+interface ProfileDetailSheetProps {
+  target: ProfileTarget | null
+  /** Local feed items, used in local mode / as instant fallback. */
+  items: FeedItem[]
+  onClose: () => void
+  onOpenSignal: (signal: SignalItem) => void
+  onEditProfile?: () => void
+}
+
+interface SignalRow {
+  id: string
+  author: string
+  author_avatar: string | null
+  author_is_admin?: boolean | null
+  inst_id: string
+  side: 'long' | 'short'
+  entry: number | string
+  tp: number | string
+  sl: number | string
+  leverage: number
+  note: string | null
+  status?: string | null
+  close_price?: number | string | null
+  close_reason?: string | null
+  closed_at?: string | null
+  created_at: string
+}
+
+function rowToSignal(row: SignalRow): SignalItem | null {
+  const createdAt = new Date(row.created_at).getTime()
+  const signal: SignalItem = {
+    id: row.id,
+    kind: 'signal',
+    author: row.author,
+    authorAvatar: row.author_avatar ?? undefined,
+    authorIsAdmin: row.author_is_admin === true,
+    instId: row.inst_id,
+    side: row.side,
+    entry: Number(row.entry),
+    tp: Number(row.tp),
+    sl: Number(row.sl),
+    leverage: Number(row.leverage),
+    note: row.note ?? '',
+    createdAt,
+    status: row.status === 'closed' ? 'closed' : 'open',
+    closePrice: row.close_price == null ? undefined : Number(row.close_price),
+    closeReason:
+      row.close_reason === 'tp' || row.close_reason === 'sl' || row.close_reason === 'manual'
+        ? row.close_reason
+        : undefined,
+    closedAt: row.closed_at ? new Date(row.closed_at).getTime() : undefined,
+  }
+  if (!signal.instId || Number.isNaN(createdAt)) return null
+  if (![signal.entry, signal.tp, signal.sl, signal.leverage].every((v) => Number.isFinite(v))) return null
+  return signal
+}
+
+function fmtJoined(ms: number | null): string | null {
+  if (!ms || Number.isNaN(ms)) return null
+  return new Date(ms).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })
+}
+
+/**
+ * Profile detail: avatar/nickname/ADMIN badge, join date, and stats over
+ * the author's signals (latest 200) at live prices. Guests can open it.
+ */
+export function ProfileDetailSheet({ target, items, onClose, onOpenSignal, onEditProfile }: ProfileDetailSheetProps) {
+  const { prices, ensureTicker } = useMarket()
+  const now = useNow()
+  const [signals, setSignals] = useState<SignalItem[]>([])
+  const [loading, setLoading] = useState(false)
+  const [profile, setProfile] = useState<ProfileTarget | null>(null)
+
+  const author = target?.author ?? null
+
+  useEffect(() => {
+    if (!target) {
+      setProfile(null)
+      setSignals([])
+      return
+    }
+    setProfile(target)
+    // Instant stats from whatever is already loaded, then the full fetch.
+    setSignals(
+      items
+        .filter((item): item is SignalItem => item.kind === 'signal' && item.author === target.author)
+        .sort((a, b) => b.createdAt - a.createdAt),
+    )
+    let alive = true
+    void fetchPublicProfile(target.author).then((pub) => {
+      if (!alive || !pub) return
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              avatarUrl: prev.avatarUrl ?? pub.avatarUrl,
+              isAdmin: prev.isAdmin || pub.isAdmin,
+              joinedAt: prev.joinedAt ?? pub.joinedAt,
+            }
+          : prev,
+      )
+    })
+    if (!supabase) return () => { alive = false }
+    setLoading(true)
+    void supabase
+      .from('feed_items')
+      .select('*')
+      .eq('kind', 'signal')
+      .eq('author', target.author)
+      .order('created_at', { ascending: false })
+      .limit(200)
+      .then(({ data, error }) => {
+        if (!alive) return
+        setLoading(false)
+        if (error || !data) return
+        const loaded = (data as SignalRow[])
+          .map(rowToSignal)
+          .filter((signal): signal is SignalItem => signal !== null)
+        setSignals(loaded)
+      })
+    return () => { alive = false }
+    // items is only the instant fallback; refetching on every tick would loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [author])
+
+  useEffect(() => {
+    for (const signal of signals) ensureTicker(signal.instId)
+  }, [signals, ensureTicker])
+
+  const stats = useMemo(() => {
+    // Closed signals count at their frozen close price, open at live.
+    const pnls = signals
+      .map((signal) =>
+        pnlPct(signal, signal.status === 'closed' ? signal.closePrice : prices[signal.instId]?.last),
+      )
+      .filter((value): value is number => value !== null)
+    const closedSignals = signals.filter((signal) => signal.status === 'closed')
+    const closedPnls = closedSignals
+      .map((signal) => pnlPct(signal, signal.closePrice))
+      .filter((value): value is number => value !== null)
+    const winRate = closedPnls.length
+      ? Math.round((closedPnls.filter((value) => value > 0).length / closedPnls.length) * 100)
+      : null
+    const total = pnls.reduce((sum, value) => sum + value, 0)
+    const longs = signals.filter((signal) => signal.side === 'long').length
+    const open = signals.filter((signal) => {
+      if (signal.status === 'closed') return false
+      const live = prices[signal.instId]?.last
+      if (live === undefined) return true
+      return signal.side === 'long' ? live > signal.sl && live < signal.tp : live < signal.sl && live > signal.tp
+    }).length
+    return {
+      count: signals.length,
+      priced: pnls.length,
+      total,
+      avg: pnls.length ? total / pnls.length : null,
+      best: pnls.length ? Math.max(...pnls) : null,
+      worst: pnls.length ? Math.min(...pnls) : null,
+      longPct: signals.length ? Math.round((longs / signals.length) * 100) : null,
+      open,
+      closed: closedSignals.length,
+      winRate,
+    }
+  }, [signals, prices])
+
+  if (!target) return null
+  const shown = profile ?? target
+  const joined = fmtJoined(shown.joinedAt ?? null)
+  const tone = (value: number | null) => (value === null || Math.abs(value) < 0.05 ? '' : value > 0 ? ' up' : ' down')
+
+  return (
+    <Sheet open title="프로필" layer={58} onClose={onClose}>
+      <div className="profile-detail-head">
+        <Avatar name={shown.author} size={72} mine={shown.mine} photo={shown.avatarUrl ?? null} />
+        <div className="profile-detail-name-row">
+          <span className="profile-detail-name">{shown.mine ? `${shown.author} (나)` : shown.author}</span>
+          {shown.isAdmin ? <AdminBadge /> : null}
+        </div>
+        {joined ? <p className="profile-detail-joined">{joined} 가입</p> : null}
+        {shown.mine && onEditProfile ? (
+          <button type="button" className="ghost-btn" onClick={onEditProfile}>
+            프로필 수정
+          </button>
+        ) : null}
+      </div>
+
+      <div className="profile-stats">
+        <div className="profile-stat profile-stat--wide">
+          <span className="profile-stat-label">총 수익률</span>
+          <span className={`profile-stat-value num${tone(stats.priced ? stats.total : null)}`}>
+            {stats.priced ? fmtPct(stats.total, 1) : '—'}
+          </span>
+        </div>
+        <div className="profile-stat">
+          <span className="profile-stat-label">타점 수</span>
+          <span className="profile-stat-value num">{stats.count}개</span>
+        </div>
+        <div className="profile-stat">
+          <span className="profile-stat-label">평균 수익률</span>
+          <span className={`profile-stat-value num${tone(stats.avg)}`}>
+            {stats.avg === null ? '—' : fmtPct(stats.avg, 1)}
+          </span>
+        </div>
+        <div className="profile-stat">
+          <span className="profile-stat-label">최고</span>
+          <span className={`profile-stat-value num${tone(stats.best)}`}>
+            {stats.best === null ? '—' : fmtPct(stats.best, 1)}
+          </span>
+        </div>
+        <div className="profile-stat">
+          <span className="profile-stat-label">최악</span>
+          <span className={`profile-stat-value num${tone(stats.worst)}`}>
+            {stats.worst === null ? '—' : fmtPct(stats.worst, 1)}
+          </span>
+        </div>
+        <div className="profile-stat">
+          <span className="profile-stat-label">롱 / 숏</span>
+          <span className="profile-stat-value num">
+            {stats.longPct === null ? '—' : `${stats.longPct}% / ${100 - stats.longPct}%`}
+          </span>
+        </div>
+        <div className="profile-stat">
+          <span className="profile-stat-label">진행 중 / 종료</span>
+          <span className="profile-stat-value num">
+            {stats.open} / {stats.closed}
+          </span>
+        </div>
+        <div className="profile-stat">
+          <span className="profile-stat-label">승률 (종료 기준)</span>
+          <span className="profile-stat-value num">{stats.winRate === null ? '—' : `${stats.winRate}%`}</span>
+        </div>
+      </div>
+      <p className="sheet-hint">
+        최근 타점 최대 200개, 레버리지 반영. 진행 중 타점은 현재가 기준, 종료된 타점은 종료가 기준 최종
+        수익률입니다.
+      </p>
+
+      <h3 className="profile-recent-title">최근 타점</h3>
+      {loading && signals.length === 0 ? (
+        <p className="sheet-hint">불러오는 중…</p>
+      ) : signals.length === 0 ? (
+        <p className="sheet-hint">아직 공유한 타점이 없습니다.</p>
+      ) : (
+        <div className="profile-recent">
+          {signals.slice(0, 10).map((signal) => {
+            const pnl = pnlPct(
+              signal,
+              signal.status === 'closed' ? signal.closePrice : prices[signal.instId]?.last,
+            )
+            return (
+              <button
+                key={signal.id}
+                type="button"
+                className="profile-recent-row"
+                onClick={() => onOpenSignal(signal)}
+                aria-label={`${baseOf(signal.instId)} 타점을 차트로 열기`}
+              >
+                <span className="profile-recent-symbol">{baseOf(signal.instId)}</span>
+                <span className={`side-pill ${signal.side}`}>{signal.side === 'long' ? '롱' : '숏'}</span>
+                <span className="profile-recent-lev num">{signal.leverage}x</span>
+                {signal.status === 'closed' ? <span className="closed-badge">종료</span> : null}
+                <span className="profile-recent-time">{timeAgo(signal.createdAt, now)}</span>
+                <span className={`profile-recent-pnl num${tone(pnl)}`}>{fmtPnl(pnl)}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </Sheet>
+  )
+}
