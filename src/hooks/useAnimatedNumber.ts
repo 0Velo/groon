@@ -5,9 +5,9 @@ import { useEffect, useRef, useState } from 'react'
  * toward the latest one instead of snapping on every tick. Instant under
  * prefers-reduced-motion, and on first mount.
  */
-export function useAnimatedNumber(value: number | null, durationMs = 450): number | null {
-  const [display, setDisplay] = useState<number | null>(value)
-  const fromRef = useRef<number | null>(value)
+export function useAnimatedNumber(value: number | null, durationMs = 450, fromZero = false): number | null {
+  const [display, setDisplay] = useState<number | null>(fromZero && value !== null ? 0 : value)
+  const fromRef = useRef<number | null>(fromZero && value !== null ? 0 : value)
   const rafRef = useRef<number>(0)
 
   useEffect(() => {
