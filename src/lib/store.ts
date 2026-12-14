@@ -12,10 +12,14 @@ export function newId(): string {
 
 function isFeedItem(value: unknown): value is FeedItem {
   if (!value || typeof value !== 'object') return false
-  const item = value as Partial<FeedItem> & { kind?: string; text?: string }
+  const item = value as Partial<FeedItem> & { kind?: string; text?: string; imageUrl?: unknown }
   if (typeof item.id !== 'string' || typeof item.author !== 'string') return false
   if (typeof item.createdAt !== 'number') return false
-  if (item.kind === 'chat') return typeof item.text === 'string'
+  if (item.kind === 'chat')
+    return (
+      typeof item.text === 'string' &&
+      (item.imageUrl === undefined || typeof item.imageUrl === 'string')
+    )
   if (item.kind === 'signal') {
     return (
       typeof item.instId === 'string' &&
