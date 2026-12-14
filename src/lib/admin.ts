@@ -55,6 +55,9 @@ export async function syncOwnProfile(user: User, nickname: string): Promise<Sync
         id: user.id,
         email: user.email,
         nickname,
+        ...(typeof user.user_metadata?.avatar_url === 'string' && user.user_metadata.avatar_url
+          ? { avatar_url: user.user_metadata.avatar_url }
+          : {}),
         last_seen_at: new Date(now).toISOString(),
       },
       { onConflict: 'id' },
