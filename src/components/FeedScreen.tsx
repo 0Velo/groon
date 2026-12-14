@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUp, ImagePlus, Settings2, Trophy, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ImagePlus, Settings2, Trophy, X } from 'lucide-react'
 import targetIcon from '../assets/icons/target.png'
 import type { FeedItem, SignalItem, SocketStatus } from '../lib/types'
 import { cn } from '../lib/format'
@@ -79,6 +79,7 @@ export function FeedScreen({
   const [profileMap, setProfileMap] = useState<Record<string, PublicProfile>>({})
   const [commentItem, setCommentItem] = useState<FeedItem | null>(null)
   const [rankingOpen, setRankingOpen] = useState(false)
+  const [newBelow, setNewBelow] = useState(false)
   const social = useSocial(items.map((i) => i.id), name, photo, isAdmin)
   const requireAuth = () => {
     if (authed) return false
@@ -91,6 +92,7 @@ export function FeedScreen({
   const stickRef = useRef(true)
   const prevCountRef = useRef(0)
   const prevFilterRef = useRef<Filter>('all')
+  const prevIdsRef = useRef<Set<string>>(new Set())
 
   const shown = useMemo(() => {
     const base = followingOnly
@@ -110,25 +112,67 @@ export function FeedScreen({
     return () => { alive = false }
   }, [authorKey])
 
-  const pinToBottom = (smooth = false) => {
+  const pinToBottom = (smooth = false, force = false) => {
     const list = listRef.current
-    if (!list || !stickRef.current) return
+    if (!list || (!force && !stickRef.current)) return
     if (smooth) list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' })
     else list.scrollTop = list.scrollHeight
   }
 
+  // Cards animate in and social bars mount after first paint, so a single
+  // scroll can land short of the real bottom. Re-pin after layout settles.
+  const pinAfterLayout = (smooth = false) => {
+    stickRef.current = true
+    setNewBelow(false)
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => pinToBottom(smooth, true))
+    })
+    window.setTimeout(() => pinToBottom(false, true), 380)
+  }
+
+  // Latest item is at the BOTTOM (chronological feed). A new signal must
+  // never land unseen: own posts force-scroll (and leave the chat filter),
+  // other people's posts scroll only if already near the bottom, otherwise
+  // a "새 글" button appears.
   useEffect(() => {
-    // First load and filter switches jump instantly; a new message glides.
-    const isNewMessage = prevCountRef.current > 0 && shown.length > prevCountRef.current && prevFilterRef.current === filter
-    pinToBottom(isNewMessage)
+    const prevIds = prevIdsRef.current
+    const fresh = prevIds.size ? items.filter((item) => !prevIds.has(item.id)) : []
+    const isFirstLoad = prevIds.size === 0 && items.length > 0
+    prevIdsRef.current = new Set(items.map((item) => item.id))
+    if (isFirstLoad) {
+      pinAfterLayout(false)
+      return
+    }
+    if (!fresh.length) return
+    const ownFresh = fresh.some((item) => item.author === name)
+    if (ownFresh) {
+      // Sharing a signal while on the 채팅 filter hid the new card entirely.
+      if (filter !== 'all' && fresh.some((item) => item.kind !== filter)) setFilter('all')
+      pinAfterLayout(true)
+    } else if (stickRef.current) {
+      pinAfterLayout(true)
+    } else {
+      setNewBelow(true)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items])
+
+  useEffect(() => {
+    // Filter switches jump to the latest item instantly.
+    if (prevFilterRef.current !== filter) {
+      prevFilterRef.current = filter
+      pinAfterLayout(false)
+    }
     prevCountRef.current = shown.length
-    prevFilterRef.current = filter
-    if (isNewMessage) return
-    // Web fonts land after the first paint and change row heights.
-    const timer = window.setTimeout(() => pinToBottom(false), 150)
-    return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown.length, filter])
+
+  useEffect(() => {
+    // Returning to the chat tab: pane was display:none, scrollHeight was 0,
+    // so any earlier pin was lost. Re-pin to the latest item.
+    if (!hidden) pinAfterLayout(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hidden])
 
   useEffect(() => {
     let alive = true
@@ -145,6 +189,7 @@ export function FeedScreen({
     const list = listRef.current
     if (!list) return
     stickRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 96
+    if (stickRef.current) setNewBelow(false)
   }
 
   const pickImage = async (file: File | undefined) => {
@@ -383,6 +428,17 @@ export function FeedScreen({
           onCloseSignal ? onCloseSignal(id, closePrice, reason) : false
         }
       />
+
+      {newBelow ? (
+        <button
+          type="button"
+          className="new-below-btn"
+          onClick={() => pinAfterLayout(true)}
+        >
+          <ArrowDown size={14} strokeWidth={2.4} aria-hidden="true" />
+          새 글 보기
+        </button>
+      ) : null}
 
       <form className="composer" onSubmit={submit}>
         {pendingImage ? (
