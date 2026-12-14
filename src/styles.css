@@ -1,4 +1,4 @@
-/* Tcapp — Apple HIG dark / OLED black design tokens */
+/* Tcapp — Apple HIG dark / OLED black design tokens (monochrome) */
 :root {
   --bg: #000000;
   --surface: #1c1c1e;
@@ -9,10 +9,14 @@
   --text: #ffffff;
   --text-2: #8e8e93;
   --text-3: #636366;
-  --blue: #0a84ff;
+  /* Accent is white; green/red are the only hues left, for price direction. */
+  --accent: #ffffff;
+  --accent-ink: #000000;
+  --accent-press: #e5e5ea;
+  --ring: rgba(255, 255, 255, 0.35);
+  --hairline: rgba(255, 255, 255, 0.14);
   --green: #30d158;
   --red: #ff453a;
-  --indigo: #5e5ce6;
   --font: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Apple SD Gothic Neo',
     system-ui, sans-serif;
   --tabbar-height: 50px;
@@ -64,12 +68,12 @@ input {
 }
 
 :focus-visible {
-  outline: 2px solid rgba(10, 132, 255, 0.7);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
 ::selection {
-  background: rgba(10, 132, 255, 0.32);
+  background: rgba(255, 255, 255, 0.28);
 }
 
 .num {
@@ -167,8 +171,8 @@ input {
 }
 
 .live--open .live-dot {
-  background: var(--green);
-  box-shadow: 0 0 0 3px rgba(48, 209, 88, 0.14);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.14);
   animation: pulse 2.6s ease-in-out infinite;
 }
 
@@ -191,8 +195,9 @@ input {
 }
 
 .avatar--mine {
-  background: rgba(10, 132, 255, 0.18);
-  color: var(--blue);
+  border: 1px solid var(--hairline);
+  background: var(--surface-2);
+  color: #ffffff;
 }
 
 .avatar-btn {
@@ -490,15 +495,15 @@ input {
   height: 34px;
   padding: 0 11px;
   border-radius: 999px;
-  background: var(--surface);
-  color: var(--blue);
+  background: var(--accent);
+  color: var(--accent-ink);
   font-size: 12.5px;
   font-weight: 600;
   transition: background 0.15s ease;
 }
 
 .share-btn:active {
-  background: var(--surface-2);
+  background: var(--accent-press);
 }
 
 .composer-input {
@@ -520,7 +525,7 @@ input {
 }
 
 .composer-input:focus {
-  border-color: rgba(10, 132, 255, 0.55);
+  border-color: var(--ring);
   background: #1f1f22;
 }
 
@@ -532,8 +537,8 @@ input {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: var(--blue);
-  color: #000;
+  background: var(--accent);
+  color: var(--accent-ink);
   transition: opacity 0.16s ease, transform 0.12s ease, background 0.16s ease;
 }
 
@@ -544,6 +549,7 @@ input {
 }
 
 .send-btn:active:not(:disabled) {
+  background: var(--accent-press);
   transform: scale(0.94);
 }
 
@@ -567,12 +573,12 @@ input {
   padding: 2px 0;
   font-size: 10.5px;
   font-weight: 500;
-  color: var(--text-2);
+  color: var(--text-3);
   transition: color 0.16s ease;
 }
 
 .tab.is-active {
-  color: var(--blue);
+  color: #ffffff;
 }
 
 /* ---------------------------------------------------------------- chart */
@@ -616,8 +622,8 @@ input {
 }
 
 .chip.is-active {
-  background: #ffffff;
-  color: #000000;
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .chip--sm {
@@ -635,6 +641,12 @@ input {
 
 .chips--sheet .chip {
   background: var(--surface-2);
+}
+
+/* The sheet tweak sits later in the file, so the chosen coin needs its own rule. */
+.chips--sheet .chip.is-active {
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .quote-row {
@@ -793,15 +805,15 @@ input {
 }
 
 .legend-dot.ema20 {
-  background: var(--blue);
+  background: #ffffff;
 }
 
 .legend-dot.ema200 {
-  background: var(--text-2);
+  background: var(--text-3);
 }
 
 .legend-dot.rsi {
-  background: var(--indigo);
+  background: #e5e5ea;
 }
 
 .legend-dash {
@@ -848,7 +860,7 @@ input {
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.01em;
-  color: var(--indigo);
+  color: #a1a1aa;
   pointer-events: none;
 }
 
@@ -1040,7 +1052,7 @@ input {
 .field-action {
   font-size: 12px;
   font-weight: 600;
-  color: var(--blue);
+  color: var(--accent);
 }
 
 .field-value {
@@ -1067,7 +1079,7 @@ input {
 }
 
 .field-input:focus {
-  border-color: rgba(10, 132, 255, 0.55);
+  border-color: var(--ring);
 }
 
 .up-text {
@@ -1167,8 +1179,8 @@ input {
   width: 100%;
   height: 50px;
   border-radius: 12px;
-  background: var(--blue);
-  color: #ffffff;
+  background: var(--accent);
+  color: var(--accent-ink);
   font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -1176,7 +1188,7 @@ input {
 }
 
 .primary-btn:active:not(:disabled) {
-  background: #0a78e6;
+  background: var(--accent-press);
   transform: scale(0.99);
 }
 
