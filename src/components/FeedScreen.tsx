@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUp, Crosshair } from 'lucide-react'
+import { ArrowUp } from 'lucide-react'
+import targetIcon from '../assets/icons/target.png'
 import type { FeedItem, SignalItem, SocketStatus } from '../lib/types'
 import { cn } from '../lib/format'
 import { useMarket } from '../hooks/useMarket'
@@ -129,7 +130,7 @@ export function FeedScreen({
 
       <form className="composer" onSubmit={submit}>
         <button type="button" className="share-btn" onClick={onShareSignal}>
-          <Crosshair size={15} strokeWidth={2} aria-hidden="true" />
+          <img className="share-icon" src={targetIcon} alt="" aria-hidden="true" width={18} height={18} draggable={false} />
           타점 공유
         </button>
         <input

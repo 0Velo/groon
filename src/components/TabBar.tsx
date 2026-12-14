@@ -1,4 +1,5 @@
-import { CandlestickChart, MessagesSquare } from 'lucide-react'
+import chatIcon from '../assets/icons/chat.png'
+import chartIcon from '../assets/icons/chart.png'
 import { cn } from '../lib/format'
 
 export type Tab = 'chat' | 'chart'
@@ -17,7 +18,7 @@ export function TabBar({ tab, onChange }: TabBarProps) {
         aria-current={tab === 'chat' ? 'page' : undefined}
         onClick={() => onChange('chat')}
       >
-        <MessagesSquare size={23} strokeWidth={1.7} aria-hidden="true" />
+        <img className="tab-icon" src={chatIcon} alt="" aria-hidden="true" width={26} height={26} draggable={false} />
         <span>채팅</span>
       </button>
       <button
@@ -26,7 +27,7 @@ export function TabBar({ tab, onChange }: TabBarProps) {
         aria-current={tab === 'chart' ? 'page' : undefined}
         onClick={() => onChange('chart')}
       >
-        <CandlestickChart size={23} strokeWidth={1.7} aria-hidden="true" />
+        <img className="tab-icon" src={chartIcon} alt="" aria-hidden="true" width={26} height={26} draggable={false} />
         <span>차트</span>
       </button>
     </nav>
