@@ -19,7 +19,7 @@ interface AuthState {
   signIn: (input: { email: string; password: string; remember: boolean }) => Promise<AuthResult>
   signUp: (input: { email: string; password: string; nickname: string; remember: boolean }) => Promise<AuthResult>
   signOut: () => void
-  rename: (nickname: string) => void
+  rename: (nickname: string) => Promise<AuthResult>
 }
 
 export function useAuth(): AuthState {
@@ -52,12 +52,13 @@ export function useAuth(): AuthState {
   }, [])
 
   const rename = useCallback(
-    (nickname: string) => {
+    async (nickname: string): Promise<AuthResult> => {
       const trimmed = nickname.trim()
-      if (!session || !trimmed || trimmed === session.nickname) return
-      const prev = session
-      setSession({ ...prev, nickname: trimmed.slice(0, 12) })
-      void renameAccount(prev, trimmed).then(setSession)
+      if (!session || !trimmed) return { session: session ?? undefined }
+      if (trimmed === session.nickname) return { session }
+      const result = await renameAccount(session, trimmed)
+      if (result.session) setSession(result.session)
+      return result
     },
     [session],
   )

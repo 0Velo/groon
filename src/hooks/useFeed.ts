@@ -4,10 +4,18 @@ import { MAX_ITEMS, newId, readFeed, readName, writeFeed, writeName } from '../l
 import { buildSeed } from '../lib/seed'
 import { supabase } from '../lib/supabase'
 import type { PreparedImage } from '../lib/image'
+import { baseOf } from '../lib/symbols'
+import { pnlPct } from '../lib/signal'
+import { fmtPnl } from '../lib/format'
 
 export const CHAT_IMAGE_BUCKET = 'chat-images'
 
-export type SignalDraft = Omit<SignalItem, 'id' | 'kind' | 'author' | 'createdAt'>
+export type SignalDraft = Omit<
+  SignalItem,
+  'id' | 'kind' | 'author' | 'authorAvatar' | 'authorIsAdmin' | 'createdAt' | 'status' | 'closePrice' | 'closeReason' | 'closedAt'
+>
+
+export type CloseReason = 'manual' | 'tp' | 'sl'
 
 interface FeedState {
   items: FeedItem[]
@@ -21,6 +29,10 @@ interface FeedState {
   resetFeed: () => void
   /** Admin only (RLS enforces server-side): delete any feed item. */
   deleteItem: (id: string) => void
+  /** Owner only (RLS): edit TP/SL of my open signal. */
+  updateSignalLevels: (id: string, tp: number, sl: number) => Promise<boolean>
+  /** Owner only: close my signal + post a close announcement reply. */
+  closeSignal: (id: string, closePrice: number, reason: CloseReason) => Promise<boolean>
 }
 
 interface FeedRow {
@@ -36,6 +48,13 @@ interface FeedRow {
   leverage: number | null
   note: string | null
   image_url: string | null
+  author_avatar: string | null
+  author_is_admin?: boolean | null
+  reply_to?: string | null
+  status?: string | null
+  close_price?: number | string | null
+  close_reason?: string | null
+  closed_at?: string | null
   created_at: string
 }
 
@@ -46,7 +65,7 @@ function rowToItem(row: FeedRow): FeedItem | null {
     const text = typeof row.text === 'string' ? row.text : ''
     const imageUrl = typeof row.image_url === 'string' && row.image_url ? row.image_url : undefined
     if (!text && !imageUrl) return null
-    const item: ChatItem = { id: row.id, kind: 'chat', author: row.author, text, imageUrl, createdAt }
+    const item: ChatItem = { id: row.id, kind: 'chat', author: row.author, authorAvatar: row.author_avatar ?? undefined, authorIsAdmin: row.author_is_admin === true, text, imageUrl, replyTo: row.reply_to ?? undefined, createdAt }
     return item
   }
   if (
@@ -64,6 +83,8 @@ function rowToItem(row: FeedRow): FeedItem | null {
     id: row.id,
     kind: 'signal',
     author: row.author,
+    authorAvatar: row.author_avatar ?? undefined,
+    authorIsAdmin: row.author_is_admin === true,
     instId: row.inst_id,
     side: row.side,
     entry: Number(row.entry),
@@ -72,6 +93,13 @@ function rowToItem(row: FeedRow): FeedItem | null {
     leverage: Number(row.leverage),
     note: row.note ?? '',
     createdAt,
+    status: row.status === 'closed' ? 'closed' : 'open',
+    closePrice: row.close_price == null ? undefined : Number(row.close_price),
+    closeReason:
+      row.close_reason === 'tp' || row.close_reason === 'sl' || row.close_reason === 'manual'
+        ? row.close_reason
+        : undefined,
+    closedAt: row.closed_at ? new Date(row.closed_at).getTime() : undefined,
   }
   if (![item.entry, item.tp, item.sl, item.leverage].every((v) => Number.isFinite(v))) return null
   return item
@@ -86,13 +114,17 @@ function notifyError(message: string): void {
   }
 }
 
-export function useFeed(prices: Record<string, Ticker>): FeedState {
+export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | null = null, authorIsAdmin = false): FeedState {
   const [items, setItems] = useState<FeedItem[]>([])
   const [name, setName] = useState<string>(() => readName())
   const [ready, setReady] = useState(false)
 
   const pricesRef = useRef(prices)
   pricesRef.current = prices
+  const authorAvatarRef = useRef(authorAvatar)
+  authorAvatarRef.current = authorAvatar
+  const authorIsAdminRef = useRef(authorIsAdmin)
+  authorIsAdminRef.current = authorIsAdmin
   const persistRef = useRef(false)
 
   const mergeItems = useCallback((incoming: FeedItem[]) => {
@@ -185,6 +217,19 @@ export function useFeed(prices: Record<string, Ticker>): FeedState {
       )
       .on(
         'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'feed_items' },
+        (payload) => {
+          const item = rowToItem(payload.new as FeedRow)
+          if (!item) return
+          setItems((prev) =>
+            prev.some((existing) => existing.id === item.id)
+              ? prev.map((existing) => (existing.id === item.id ? item : existing))
+              : [...prev, item].sort((a, b) => a.createdAt - b.createdAt).slice(-MAX_ITEMS),
+          )
+        },
+      )
+      .on(
+        'postgres_changes',
         { event: 'DELETE', schema: 'public', table: 'feed_items' },
         (payload) => {
           const oldId = (payload.old as { id?: string } | null)?.id
@@ -213,6 +258,8 @@ export function useFeed(prices: Record<string, Ticker>): FeedState {
         id: newId(),
         kind: 'chat',
         author: name,
+        authorAvatar: authorAvatarRef.current ?? undefined,
+        authorIsAdmin: authorIsAdminRef.current || undefined,
         text: trimmed,
         // Optimistic preview; swapped for the public URL after upload.
         imageUrl: image?.dataUrl,
@@ -248,6 +295,8 @@ export function useFeed(prices: Record<string, Ticker>): FeedState {
           id: item.id,
           kind: 'chat',
           author: item.author,
+          author_avatar: item.authorAvatar ?? null,
+          author_is_admin: item.authorIsAdmin === true,
           text: item.text || null,
           image_url: imageUrl,
         })
@@ -276,6 +325,8 @@ export function useFeed(prices: Record<string, Ticker>): FeedState {
         id: newId(),
         kind: 'signal',
         author: name,
+        authorAvatar: authorAvatarRef.current ?? undefined,
+        authorIsAdmin: authorIsAdminRef.current || undefined,
         createdAt: Date.now(),
       }
       append(item)
@@ -286,6 +337,8 @@ export function useFeed(prices: Record<string, Ticker>): FeedState {
           id: item.id,
           kind: 'signal',
           author: item.author,
+          author_avatar: item.authorAvatar ?? null,
+          author_is_admin: item.authorIsAdmin === true,
           inst_id: item.instId,
           side: item.side,
           entry: item.entry,
@@ -370,8 +423,101 @@ export function useFeed(prices: Record<string, Ticker>): FeedState {
     [mergeItems, removeItem],
   )
 
+  const updateSignalLevels = useCallback(
+    async (id: string, tp: number, sl: number): Promise<boolean> => {
+      const target = itemsRef.current.find(
+        (item): item is SignalItem => item.kind === 'signal' && item.id === id,
+      )
+      if (!target || target.status === 'closed') return false
+      const updated: SignalItem = { ...target, tp, sl }
+      replaceItem(updated)
+      if (!supabase) return true
+      const { error } = await supabase.from('feed_items').update({ tp, sl }).eq('id', id)
+      if (error) {
+        replaceItem(target)
+        notifyError(`익절/손절을 수정하지 못했어요: ${error.message}`)
+        return false
+      }
+      return true
+    },
+    [replaceItem],
+  )
+
+  const closeSignal = useCallback(
+    async (id: string, closePrice: number, reason: CloseReason): Promise<boolean> => {
+      const target = itemsRef.current.find(
+        (item): item is SignalItem => item.kind === 'signal' && item.id === id,
+      )
+      if (!target || target.status === 'closed' || !(closePrice > 0)) return false
+      const closedAt = Date.now()
+      const closed: SignalItem = {
+        ...target,
+        status: 'closed',
+        closePrice,
+        closeReason: reason,
+        closedAt,
+      }
+      const pnl = pnlPct(target, closePrice)
+      const reasonLabel = reason === 'tp' ? '익절' : reason === 'sl' ? '손절' : '수동 종료'
+      const announcement: ChatItem = {
+        id: newId(),
+        kind: 'chat',
+        author: name,
+        authorAvatar: authorAvatarRef.current ?? undefined,
+        authorIsAdmin: authorIsAdminRef.current || undefined,
+        text: `포지션 종료 · ${baseOf(target.instId)} ${target.side === 'long' ? '롱' : '숏'} ${fmtPnl(pnl)} (${reasonLabel})`,
+        replyTo: target.id,
+        createdAt: closedAt,
+      }
+      replaceItem(closed)
+      append(announcement)
+      if (!supabase) return true
+      try {
+        const { error } = await supabase
+          .from('feed_items')
+          .update({
+            status: 'closed',
+            close_price: closePrice,
+            close_reason: reason,
+            closed_at: new Date(closedAt).toISOString(),
+          })
+          .eq('id', id)
+        if (error) throw error
+        const { error: announceError } = await supabase.from('feed_items').insert({
+          id: announcement.id,
+          kind: 'chat',
+          author: announcement.author,
+          author_avatar: announcement.authorAvatar ?? null,
+          author_is_admin: announcement.authorIsAdmin === true,
+          text: announcement.text,
+          reply_to: announcement.replyTo,
+        })
+        if (announceError) throw announceError
+        return true
+      } catch (error) {
+        replaceItem(target)
+        removeItem(announcement.id)
+        const message = error instanceof Error ? error.message : '알 수 없는 오류'
+        notifyError(`포지션을 종료하지 못했어요: ${message}`)
+        return false
+      }
+    },
+    [append, name, removeItem, replaceItem],
+  )
+
   return useMemo(
-    () => ({ items, name, ready, sendChat, shareSignal, rename, resetFeed, deleteItem }),
-    [items, name, ready, sendChat, shareSignal, rename, resetFeed, deleteItem],
+    () => ({
+      items,
+      name,
+      ready,
+      sendChat,
+      shareSignal,
+      rename,
+      resetFeed,
+      deleteItem,
+      updateSignalLevels,
+      closeSignal,
+    }),
+    [items, name, ready, sendChat, shareSignal, rename, resetFeed, deleteItem, updateSignalLevels, closeSignal],
   )
 }

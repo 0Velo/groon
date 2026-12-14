@@ -5,6 +5,7 @@ interface AvatarState {
   photo: string | null
   setFromFile: (file: File) => Promise<AvatarResult>
   remove: () => void
+  setPhotoUrl: (url: string) => void
 }
 
 /** Photo of the signed-in account; none while signed out. */
@@ -30,5 +31,6 @@ export function useAvatar(owner: string | null): AvatarState {
     setPhoto(null)
   }, [owner])
 
-  return useMemo(() => ({ photo, setFromFile, remove }), [photo, setFromFile, remove])
+  const setPhotoUrl = useCallback((url: string) => setPhoto(url), [])
+  return useMemo(() => ({ photo, setFromFile, remove, setPhotoUrl }), [photo, setFromFile, remove, setPhotoUrl])
 }
