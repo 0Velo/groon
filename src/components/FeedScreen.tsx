@@ -57,6 +57,8 @@ export function FeedScreen({
   const [pendingDelete, setPendingDelete] = useState<FeedItem | null>(null)
   const listRef = useRef<HTMLDivElement | null>(null)
   const stickRef = useRef(true)
+  const prevCountRef = useRef(0)
+  const prevFilterRef = useRef<Filter>('all')
 
   const shown = useMemo(() => {
     const base = followingOnly
@@ -65,15 +67,22 @@ export function FeedScreen({
     return filter === 'all' ? base : base.filter((item) => item.kind === filter)
   }, [items, filter, followingOnly, name])
 
-  const pinToBottom = () => {
+  const pinToBottom = (smooth = false) => {
     const list = listRef.current
-    if (list && stickRef.current) list.scrollTop = list.scrollHeight
+    if (!list || !stickRef.current) return
+    if (smooth) list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' })
+    else list.scrollTop = list.scrollHeight
   }
 
   useEffect(() => {
-    pinToBottom()
+    // First load and filter switches jump instantly; a new message glides.
+    const isNewMessage = prevCountRef.current > 0 && shown.length > prevCountRef.current && prevFilterRef.current === filter
+    pinToBottom(isNewMessage)
+    prevCountRef.current = shown.length
+    prevFilterRef.current = filter
+    if (isNewMessage) return
     // Web fonts land after the first paint and change row heights.
-    const timer = window.setTimeout(pinToBottom, 150)
+    const timer = window.setTimeout(() => pinToBottom(false), 150)
     return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown.length, filter])
@@ -148,14 +157,21 @@ export function FeedScreen({
             {followingOnly ? '팔로우한 트레이더의 글이 없습니다' : '아직 글이 없습니다'}
           </p>
         ) : (
-          shown.map((item) =>
-            item.kind === 'chat' ? (
+          shown.map((item, index) => {
+            const prev = shown[index - 1]
+            const grouped =
+              item.kind === 'chat' &&
+              prev?.kind === 'chat' &&
+              prev.author === item.author &&
+              item.createdAt - prev.createdAt < 5 * 60 * 1000
+            return item.kind === 'chat' ? (
               <ChatRow
                 key={item.id}
                 item={item}
                 mine={item.author === name}
                 now={now}
                 photo={photo}
+                grouped={grouped}
                 onDelete={isAdmin && onDeleteItem ? () => setPendingDelete(item) : undefined}
               />
             ) : (
@@ -169,8 +185,8 @@ export function FeedScreen({
                 onOpen={onOpenSignal}
                 onDelete={isAdmin && onDeleteItem ? () => setPendingDelete(item) : undefined}
               />
-            ),
-          )
+            )
+          })
         )}
       </div>
 
@@ -203,14 +219,18 @@ export function FeedScreen({
       ) : null}
 
       <form className="composer" onSubmit={submit}>
-        <button type="button" className="share-btn" onClick={onShareSignal}>
+        <button type="button" className="share-btn" onClick={onShareSignal} aria-label="타점 공유">
           <img className="share-icon" src={targetIcon} alt="" aria-hidden="true" width={18} height={18} draggable={false} />
-          타점 공유
+          타점
         </button>
         <input
           className="composer-input"
           value={text}
           onChange={(event) => setText(event.target.value)}
+          onFocus={() => {
+            stickRef.current = true
+            window.setTimeout(() => pinToBottom(true), 250)
+          }}
           placeholder="메시지"
           aria-label="메시지"
           enterKeyHint="send"

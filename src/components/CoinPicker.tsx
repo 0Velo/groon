@@ -66,14 +66,15 @@ export function CoinPicker({ open, selected, layer = 60, onClose, onPick }: Coin
       </div>
 
       <div>
-        {visible.map((instId) => {
+        {visible.map((instId, index) => {
           const ticker = prices[instId]
           const tone = !ticker ? 'flat' : ticker.changePct > 0 ? 'up' : ticker.changePct < 0 ? 'down' : 'flat'
           return (
             <button
               key={instId}
               type="button"
-              className="settings-row settings-row--link"
+              className="settings-row settings-row--link coin-row"
+              style={{ animationDelay: `${Math.min(index, 10) * 16}ms` }}
               aria-pressed={instId === selected}
               onClick={() => {
                 ensureTicker(instId)

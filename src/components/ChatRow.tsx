@@ -8,24 +8,32 @@ interface ChatRowProps {
   mine: boolean
   now: number
   photo?: string | null
+  /** Same author as the previous chat within a few minutes: hide avatar/meta. */
+  grouped?: boolean
   /** Admin only: request deletion (parent confirms). */
   onDelete?: () => void
 }
 
-export function ChatRow({ item, mine, now, photo = null, onDelete }: ChatRowProps) {
+export function ChatRow({ item, mine, now, photo = null, grouped = false, onDelete }: ChatRowProps) {
   return (
-    <article className="chat-row">
-      <Avatar name={item.author} size={34} mine={mine} photo={mine ? photo : null} />
+    <article className={grouped ? 'chat-row is-grouped' : 'chat-row'}>
+      {grouped ? (
+        <span className="chat-avatar-spacer" aria-hidden="true" />
+      ) : (
+        <Avatar name={item.author} size={34} mine={mine} photo={mine ? photo : null} />
+      )}
       <div className="chat-body">
-        <div className="chat-meta">
-          <span className="chat-name">{mine ? '나' : item.author}</span>
-          <span className="chat-time">{timeAgo(item.createdAt, now)}</span>
-          {onDelete ? (
-            <button type="button" className="icon-btn icon-btn--sm" aria-label="채팅 삭제" onClick={onDelete}>
-              <Trash2 size={14} strokeWidth={1.9} />
-            </button>
-          ) : null}
-        </div>
+        {!grouped || onDelete ? (
+          <div className="chat-meta">
+            {!grouped ? <span className="chat-name">{mine ? '나' : item.author}</span> : null}
+            {!grouped ? <span className="chat-time">{timeAgo(item.createdAt, now)}</span> : null}
+            {onDelete ? (
+              <button type="button" className="icon-btn icon-btn--sm" aria-label="채팅 삭제" onClick={onDelete}>
+                <Trash2 size={14} strokeWidth={1.9} />
+              </button>
+            ) : null}
+          </div>
+        ) : null}
         <p className="chat-text">{item.text}</p>
       </div>
     </article>

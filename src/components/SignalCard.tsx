@@ -36,7 +36,7 @@ export function SignalCard({ signal, price, mine, now, photo = null, onOpen, onD
         <Avatar name={mine ? '나' : signal.author} size={24} mine={mine} photo={mine ? photo : null} />
         <span className="sig-author">{mine ? '나' : signal.author}</span>
         <span className="sig-time">{timeAgo(signal.createdAt, now)}</span>
-        <span className={cn('sig-pnl num', tone)}>{fmtPnl(pnl)}</span>
+        <span key={tone} className={cn('sig-pnl num', tone)}>{fmtPnl(pnl)}</span>
         {onDelete ? (
           <span
             role="button"
