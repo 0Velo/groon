@@ -18,9 +18,16 @@ create table if not exists public.feed_items (
   sl numeric check (sl is null or sl > 0),
   leverage integer check (leverage is null or leverage between 1 and 100),
   note text check (note is null or char_length(note) <= 60),
+  image_url text check (image_url is null or char_length(image_url) <= 500),
+  author_is_admin boolean not null default false,
+  reply_to uuid references public.feed_items (id) on delete set null,
+  status text not null default 'open' check (status in ('open', 'closed')),
+  close_price numeric check (close_price is null or close_price > 0),
+  close_reason text check (close_reason in ('manual', 'tp', 'sl')),
+  closed_at timestamptz,
   created_at timestamptz not null default now(),
   constraint feed_items_kind_fields check (
-    (kind = 'chat' and text is not null and char_length(btrim(text)) > 0)
+    (kind = 'chat' and ((text is not null and char_length(btrim(text)) > 0) or (image_url is not null and char_length(btrim(image_url)) > 0)))
     or
     (
       kind = 'signal'
@@ -52,7 +59,11 @@ drop policy if exists "feed_items_insert_authenticated" on public.feed_items;
 create policy "feed_items_insert_authenticated"
   on public.feed_items for insert
   to authenticated
-  with check (auth.jwt() -> 'user_metadata' ->> 'nickname' = author);
+  with check (
+    auth.jwt() -> 'user_metadata' ->> 'nickname' = author
+    -- ADMIN badge cannot be spoofed: snapshot must match the admin email.
+    and author_is_admin = (lower(auth.jwt() ->> 'email') = 'admin@chartmate.app')
+  );
 
 -- UPDATE/DELETE 정책 없음 = 차단.
 
@@ -123,3 +134,215 @@ create policy "profiles_delete_admin"
   on public.profiles for delete
   to authenticated
   using (lower(auth.jwt() ->> 'email') = 'admin@chartmate.app');
+
+-- =====================================================================
+-- 채팅 이미지 업로드 (Supabase Storage)
+-- ★ 이 섹션을 포함해 schema.sql을 다시 실행해야 이미지 업로드가 켜진다.
+-- 버킷 chat-images: 공개 읽기, 업로드는 로그인 유저 본인 폴더
+-- (<auth.uid()>/<파일>)만, 삭제는 어드민만.
+-- =====================================================================
+
+-- 기존 테이블 마이그레이션 (신규 설치는 위 create table에 이미 포함)
+alter table public.feed_items add column if not exists image_url text
+  check (image_url is null or char_length(image_url) <= 500);
+
+-- 사진만 있는 채팅도 허용하도록 제약 교체
+alter table public.feed_items drop constraint if exists feed_items_kind_fields;
+alter table public.feed_items add constraint feed_items_kind_fields check (
+  (
+    kind = 'chat'
+    and (
+      (text is not null and char_length(btrim(text)) > 0)
+      or (image_url is not null and char_length(btrim(image_url)) > 0)
+    )
+  )
+  or
+  (
+    kind = 'signal'
+    and inst_id is not null
+    and side is not null
+    and entry is not null
+    and tp is not null
+    and sl is not null
+    and leverage is not null
+    and note is not null
+  )
+);
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'chat-images',
+  'chat-images',
+  true,
+  5242880,
+  array['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+)
+on conflict (id) do update
+  set public = excluded.public,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "chat_images_select_public" on storage.objects;
+create policy "chat_images_select_public"
+  on storage.objects for select
+  to anon, authenticated
+  using (bucket_id = 'chat-images');
+
+drop policy if exists "chat_images_insert_own" on storage.objects;
+create policy "chat_images_insert_own"
+  on storage.objects for insert
+  to authenticated
+  with check (
+    bucket_id = 'chat-images'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "chat_images_delete_admin" on storage.objects;
+create policy "chat_images_delete_admin"
+  on storage.objects for delete
+  to authenticated
+  using (
+    bucket_id = 'chat-images'
+    and lower(auth.jwt() ->> 'email') = 'admin@chartmate.app'
+  );
+
+-- =====================================================================
+-- 프로필 사진 공개 (비로그인 유저도 다른 유저 사진이 보이게)
+-- profiles 본체는 이메일 포함이라 본인/어드민만 조회. 공개용으로는
+-- 닉네임+사진만 담은 뷰를 anon에게 연다 (이메일 노출 없음).
+-- =====================================================================
+alter table public.profiles add column if not exists avatar_url text
+  check (avatar_url is null or char_length(avatar_url) <= 500);
+alter table public.feed_items add column if not exists author_avatar text
+  check (author_avatar is null or char_length(author_avatar) <= 500);
+
+create or replace view public.public_profiles
+  with (security_invoker = false) as
+  select
+    id,
+    nickname,
+    avatar_url,
+    (lower(email) = 'admin@chartmate.app') as is_admin,
+    created_at
+  from public.profiles;
+grant select on public.public_profiles to anon, authenticated;
+
+-- 아바타 파일: chat-images/avatars/<uid>.jpg — 본인 파일만 쓰기/수정
+drop policy if exists "chat_images_insert_avatar" on storage.objects;
+create policy "chat_images_insert_avatar"
+  on storage.objects for insert
+  to authenticated
+  with check (
+    bucket_id = 'chat-images'
+    and name = 'avatars/' || auth.uid()::text || '.jpg'
+  );
+drop policy if exists "chat_images_update_avatar" on storage.objects;
+create policy "chat_images_update_avatar"
+  on storage.objects for update
+  to authenticated
+  using (bucket_id = 'chat-images' and name = 'avatars/' || auth.uid()::text || '.jpg')
+  with check (bucket_id = 'chat-images' and name = 'avatars/' || auth.uid()::text || '.jpg');
+
+-- =====================================================================
+-- Web Push 구독 (앱 닫힌 상태 알림)
+-- 클라이언트는 VITE_VAPID_PUBLIC_KEY가 있을 때만 구독을 저장한다.
+-- 실제 발송은 supabase/functions/send-push Edge Function +
+-- VAPID_PRIVATE_KEY 시크릿 배포가 필요하다.
+-- =====================================================================
+create table if not exists public.push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.push_subscriptions enable row level security;
+drop policy if exists "push_subscriptions_own" on public.push_subscriptions;
+create policy "push_subscriptions_own"
+  on public.push_subscriptions for all
+  to authenticated
+  using (user_id = auth.uid() or lower(auth.jwt() ->> 'email') = 'admin@chartmate.app')
+  with check (user_id = auth.uid());
+
+-- =====================================================================
+-- 어드민 배지 + 닉네임/이메일 중복 불가
+-- ★ 이 섹션을 포함해 schema.sql을 다시 실행해야 배지/중복 차단이 켜진다.
+-- 주의: 기존 profiles에 대소문자만 다른 중복 닉네임이 있으면 유니크
+-- 인덱스 생성이 실패한다. 먼저 아래 쿼리로 중복을 찾아 정리할 것:
+--   select lower(nickname), count(*) from public.profiles
+--   group by 1 having count(*) > 1;
+-- (중복 행의 nickname을 바꾸거나 행을 지운 뒤 다시 실행)
+-- =====================================================================
+alter table public.feed_items add column if not exists author_is_admin boolean not null default false;
+
+-- 기존 어드민 글에 배지 소급 적용
+update public.feed_items
+set author_is_admin = true
+where author_is_admin = false
+  and author in (
+    select nickname from public.profiles
+    where lower(email) = 'admin@chartmate.app'
+  );
+
+-- 닉네임 중복 불가 (대소문자 무시). 최종 가드는 이 인덱스다.
+create unique index if not exists profiles_nickname_lower_unique
+  on public.profiles (lower(nickname));
+-- 이메일도 profiles 기준 중복 불가 (Auth 자체도 유니크).
+create unique index if not exists profiles_email_lower_unique
+  on public.profiles (lower(email));
+
+-- =====================================================================
+-- 내 타점 관리: 익절/손절 수정 + 포지션 종료 + 종료 공지 답장
+-- ★ 이 섹션을 포함해 schema.sql을 다시 실행해야 켜진다.
+-- UPDATE는 본인 타점만 (author = 계정 닉네임). 진입가/방향/코인 등
+-- 핵심 필드는 트리거로 변경을 막고, tp/sl/status/close_*만 바꿀 수 있다.
+-- =====================================================================
+alter table public.feed_items add column if not exists reply_to uuid
+  references public.feed_items (id) on delete set null;
+alter table public.feed_items add column if not exists status text not null default 'open'
+  check (status in ('open', 'closed'));
+alter table public.feed_items add column if not exists close_price numeric
+  check (close_price is null or close_price > 0);
+alter table public.feed_items add column if not exists close_reason text
+  check (close_reason in ('manual', 'tp', 'sl'));
+alter table public.feed_items add column if not exists closed_at timestamptz;
+
+drop policy if exists "feed_items_update_own_signal" on public.feed_items;
+create policy "feed_items_update_own_signal"
+  on public.feed_items for update
+  to authenticated
+  using (
+    kind = 'signal'
+    and auth.jwt() -> 'user_metadata' ->> 'nickname' = author
+  )
+  with check (
+    kind = 'signal'
+    and auth.jwt() -> 'user_metadata' ->> 'nickname' = author
+    and author_is_admin = (lower(auth.jwt() ->> 'email') = 'admin@chartmate.app')
+  );
+
+create or replace function public.feed_items_guard_update()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.id <> old.id
+     or new.kind <> old.kind
+     or new.author <> old.author
+     or new.author_is_admin <> old.author_is_admin
+     or new.inst_id is distinct from old.inst_id
+     or new.side is distinct from old.side
+     or new.entry is distinct from old.entry
+     or new.leverage is distinct from old.leverage
+     or new.created_at <> old.created_at then
+    raise exception 'feed_items core fields are immutable';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists feed_items_guard_update on public.feed_items;
+create trigger feed_items_guard_update
+  before update on public.feed_items
+  for each row execute function public.feed_items_guard_update();
