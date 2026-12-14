@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { notificationsSupported, showLocalNotification, subscribePush } from './lib/notify'
-import { fetchOwnAvatarUrl, uploadAvatar } from './lib/avatarRemote'
+import { clearAvatarRemote, fetchOwnAvatarUrl, syncAvatarUrl, uploadAvatar } from './lib/avatarRemote'
 import type { SignalItem, TimeframeKey } from './lib/types'
 import type { PreparedImage } from './lib/image'
 import type { Session } from './lib/auth'
@@ -293,27 +293,36 @@ export default function App() {
   const avatarMigratedFor = useRef<string | null>(null)
   useEffect(() => {
     const email = auth.session?.email
-    if (!email || avatarMigratedFor.current === email) return
-    avatarMigratedFor.current = email
+    if (!email) return
+    const photo = avatar.photo
+    // avatar.photo loads from localStorage AFTER the session appears; the
+    // old effect captured the stale null and never migrated existing
+    // users' local photos (their avatar_url stayed null for everyone).
+    const key = `${email}:${photo ? photo.slice(0, 64) : 'none'}`
+    if (avatarMigratedFor.current === key) return
+    avatarMigratedFor.current = key
     void (async () => {
-      if (avatar.photo?.startsWith('data:')) {
-        const url = await uploadAvatar(avatar.photo)
+      if (photo?.startsWith('data:')) {
+        const url = await uploadAvatar(photo)
         if (url) avatar.setPhotoUrl(url)
-      } else if (!avatar.photo) {
+        else avatarMigratedFor.current = null // retry on next render/login
+      } else if (photo?.startsWith('http')) {
+        void syncAvatarUrl(photo)
+      } else if (!photo) {
         const url = await fetchOwnAvatarUrl()
         if (url) avatar.setPhotoUrl(url)
       }
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auth.session?.email])
+  }, [auth.session?.email, avatar.photo])
 
   const pickPhoto = useCallback(
     async (file: File) => {
       const result = await avatar.setFromFile(file)
       if (result.photo) {
-        notify('프로필 사진을 바꿨습니다')
         const url = await uploadAvatar(result.photo)
-        if (url) avatar.setPhotoUrl(url)
+        if (url) { avatar.setPhotoUrl(url); notify('프로필 사진을 바꿨습니다') }
+        else notify('사진은 이 기기에만 저장됐어요. 로그인 상태를 확인해 주세요')
       }
       else if (result.error === 'SIZE') notify('사진은 8MB 이하만 올릴 수 있습니다')
       else if (result.error === 'TYPE') notify('이미지 파일만 올릴 수 있습니다')
@@ -324,6 +333,7 @@ export default function App() {
 
   const removePhoto = useCallback(() => {
     avatar.remove()
+    void clearAvatarRemote()
     notify('기본 이미지로 되돌렸습니다')
   }, [avatar, notify])
 

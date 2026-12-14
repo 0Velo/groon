@@ -3072,3 +3072,72 @@ body { overscroll-behavior: none; }
   animation: rowIn 0.22s var(--ease-out) both;
 }
 .new-below-btn:active { transform: translateX(-50%) scale(0.96); }
+
+/* v0.4.3: screenshot fixes — dense Discord-like chat, capped images,
+   compact social bar, podium/profile balance, like animations */
+.me-suffix { font-size: 11px; font-weight: 600; color: var(--text-3); }
+/* Feed: last card fully above composer */
+.feed-list { padding-bottom: calc(28px + env(safe-area-inset-bottom)); scroll-padding-bottom: 28px; }
+.feed-list > .signal-card:last-child, .feed-list > .close-card-wrap:last-child { margin-bottom: 4px; }
+/* Chat rows: tight, avatar pinned to top of its row */
+.chat-row { align-items: flex-start; gap: 10px; padding: 7px 14px 1px; }
+.chat-row.is-grouped { padding-top: 1px; }
+.chat-avatar-spacer { width: 34px; }
+.author-avatar-btn { align-self: flex-start; line-height: 0; }
+.chat-meta { min-height: 17px; line-height: 1.25; }
+.chat-text { margin-top: 0; line-height: 1.42; }
+/* Image: fit chat column, capped height, never full-bleed */
+.chat-image-btn {
+  display: block; width: fit-content; max-width: min(78%, 300px);
+  margin-top: 4px; border-radius: 14px; overflow: hidden;
+}
+.chat-image {
+  display: block; width: auto; max-width: 100%; height: auto;
+  max-height: 300px; object-fit: cover; border-radius: 14px;
+}
+/* Social bar: one compact 28px row hugging the content */
+.social-bar { height: 28px; gap: 2px; }
+.social-bar--chat { margin: 1px 0 0 -7px; }
+.social-bar--card { margin-top: 8px; padding-top: 6px; }
+.social-btn { min-height: 28px; height: 28px; padding: 0 7px; }
+.social-btn--comment:active { transform: scale(.88); color: var(--text); }
+/* Like pop + burst particles + count roll */
+.heart-wrap { position: relative; display: inline-flex; line-height: 0; }
+.heart-wrap.is-liked svg { animation: heartPop .38s var(--ease-spring, cubic-bezier(.32,1.6,.4,1)) both; }
+@keyframes heartPop { 0% { transform: scale(.6); } 45% { transform: scale(1.45); } 70% { transform: scale(.92); } 100% { transform: scale(1); } }
+.heart-burst { position: absolute; inset: 0; pointer-events: none; }
+.heart-burst i {
+  position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; border-radius: 50%;
+  background: #ff375f; opacity: 0;
+  animation: heartParticle .5s ease-out both;
+}
+@keyframes heartParticle {
+  0% { opacity: 1; transform: rotate(var(--a)) translateY(-4px) scale(1); }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(-15px) scale(.4); }
+}
+.count-roll { display: inline-block; animation: countRoll .28s var(--ease-out) both; }
+@keyframes countRoll { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+/* Ranking: only real ranks, centered, compact; podium entrance */
+.rank-controls { margin-bottom: 12px; }
+.rank-podium { justify-content: center; margin-bottom: 12px; }
+.rank-podium-slot { flex: 0 1 31%; max-width: 150px; padding-top: 10px; animation: podiumIn .45s var(--ease-out) both; }
+.rank-podium--n1 .rank-podium-slot { flex-basis: 44%; }
+.rank-podium--n2 .rank-podium-slot { flex-basis: 38%; }
+@keyframes podiumIn { from { opacity: 0; transform: translateY(16px) scale(.96); } to { opacity: 1; transform: none; } }
+.rank-podium-bar--1 { padding: 11px 0; }
+.rank-podium-bar--2 { padding: 8px 0; }
+.rank-row { padding: 7px 8px; }
+/* Profile: balanced 2-col stats, win rate spans full row; sheet bottom room */
+.profile-stats { grid-template-columns: repeat(2, 1fr); }
+.profile-stat--wide { grid-column: span 2; }
+.profile-stat--winrate { grid-column: span 2; align-items: center; }
+.profile-stat--winrate .profile-stat-value { font-size: 19px; }
+.sheet-body { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.profile-recent-row { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) {
+  .heart-wrap.is-liked svg, .heart-burst i, .count-roll, .rank-podium-slot { animation: none; }
+  .heart-burst { display: none; }
+}
+/* Social actions hug the right edge (card/chat bottom-right) */
+.social-bar { justify-content: flex-end; }
+.social-bar--chat { margin-left: 0; margin-right: -7px; }
