@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
-import { Trash2, X } from 'lucide-react'
+import { useEffect, useId, useState } from 'react'
+import { MoreHorizontal, Trash2, X } from 'lucide-react'
 import type { ChatItem, SignalItem } from '../lib/types'
 import { cn, timeAgo } from '../lib/format'
+import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
 import { AdminBadge } from './AdminBadge'
 import { Avatar } from './Avatar'
 import { CloseCard } from './CloseCard'
@@ -32,19 +33,36 @@ interface ChatRowProps {
 
 export function ChatRow({ item, mine, now, photo = null, grouped = false, authorIsAdmin = false, onOpenProfile, replySignal = null, onOpenReply, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments }: ChatRowProps) {
   const [viewerOpen, setViewerOpen] = useState(false)
+  const viewerId = useId()
   // A plain message with no likes/comments keeps its action row collapsed so
   // consecutive short chats stay tight; hover, keyboard focus or a tap reveals it.
   const quietSocial = likeCount === 0 && commentCount === 0
   const [socialOpen, setSocialOpen] = useState(false)
 
+  // Image viewer joins the dialog stack: Escape closes only the top layer,
+  // so a viewer over a sheet no longer closes both at once.
   useEffect(() => {
     if (!viewerOpen) return
+    pushLayer(viewerId)
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setViewerOpen(false)
+      if (event.key === 'Escape' && isTopLayer(viewerId)) setViewerOpen(false)
     }
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [viewerOpen])
+    return () => {
+      popLayer(viewerId)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [viewerOpen, viewerId])
+
+  // Toggling closed must also drop the row's :focus-within (which re-reveals
+  // the quiet bar), so a pointer tap that closes it blurs the hint button.
+  // Keyboard activation (detail === 0) keeps focus where it is.
+  const toggleSocial = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation()
+    const next = !socialOpen
+    setSocialOpen(next)
+    if (!next && event.detail > 0) event.currentTarget.blur()
+  }
 
   // Position-close announcement renders as a card, not plain chat text.
   if (item.replyTo) {
@@ -66,6 +84,23 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
       </div>
     )
   }
+
+  // Faint dots in the row's right gutter: the only marker that a quiet chat
+  // still has 좋아요·댓글, and the keyboard/AT toggle for it. It sits inside
+  // the meta line (or the free top-right corner when grouped) and so adds
+  // no height — one-line chats stay at their 48px compact rhythm.
+  const socialToggle =
+    quietSocial && onLike && onComments ? (
+      <button
+        type="button"
+        className={cn('chat-social-toggle', grouped && 'chat-social-toggle--float', socialOpen && 'is-open')}
+        onClick={toggleSocial}
+        aria-label={socialOpen ? '좋아요·댓글 접기' : '좋아요·댓글 열기'}
+        aria-expanded={socialOpen}
+      >
+        <MoreHorizontal size={14} strokeWidth={2.2} aria-hidden="true" />
+      </button>
+    ) : null
 
   return (
     <article
@@ -105,20 +140,26 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
                 <Trash2 size={13} strokeWidth={1.9} />
               </button>
             ) : null}
+            {socialToggle}
           </div>
-        ) : onDelete ? (
-          // Grouped rows stay compact even for admin: delete floats at the
-          // row's top-right instead of forcing a meta line back in.
-          <button
-            type="button"
-            className="chat-delete chat-delete-float"
-            aria-label="채팅 삭제"
-            title="삭제"
-            onClick={onDelete}
-          >
-            <Trash2 size={13} strokeWidth={1.9} />
-          </button>
-        ) : null}
+        ) : (
+          // Grouped rows have no meta line: the hint floats in the free
+          // top-right corner (and steps aside for an admin delete button).
+          <>
+            {onDelete ? (
+              <button
+                type="button"
+                className="chat-delete chat-delete-float"
+                aria-label="채팅 삭제"
+                title="삭제"
+                onClick={onDelete}
+              >
+                <Trash2 size={13} strokeWidth={1.9} />
+              </button>
+            ) : null}
+            {socialToggle}
+          </>
+        )}
         {item.text ? <p className="chat-text">{item.text}</p> : null}
         {item.imageUrl ? (
           <button

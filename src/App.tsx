@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { notificationsSupported, showLocalNotification, subscribePush } from './lib/notify'
 import { clearAvatarRemote, fetchOwnAvatarUrl, syncAvatarUrl, uploadAvatar } from './lib/avatarRemote'
 import type { SignalItem, TimeframeKey } from './lib/types'
@@ -13,6 +13,7 @@ import { useAvatar } from './hooks/useAvatar'
 import { useSettings } from './hooks/useSettings'
 import { useFeed, type SignalDraft } from './hooks/useFeed'
 import { isSupabaseConfigured } from './lib/supabase'
+import { isTopLayer, popLayer, pushLayer } from './lib/layers'
 import { useMediaQuery } from './hooks/useUi'
 import { AdminPanel } from './components/AdminPanel'
 import { AuthSheet } from './components/AuthSheet'
@@ -49,6 +50,10 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null)
   const [hitPrompt, setHitPrompt] = useState<{ signal: SignalItem; reason: 'tp' | 'sl'; price: number } | null>(null)
   const hitPromptedRef = useRef<Set<string>>(new Set())
+  /** A guest tapped 타점 공유 / 사진 첨부: replay it right after sign-in. */
+  const pendingActionRef = useRef<'share' | 'attach' | null>(null)
+  const [attachRequest, setAttachRequest] = useState(0)
+  const hitPromptId = useId()
 
   // Keep the composer above the on-screen keyboard. Only shrink the app
   // when the visual viewport is clearly keyboard-sized: pinning --vvh to
@@ -88,6 +93,19 @@ export default function App() {
       if (item.kind === 'signal') ensureTicker(item.instId)
     }
   }, [feed.items, ensureTicker])
+
+  useEffect(() => {
+    if (!hitPrompt) return
+    pushLayer(hitPromptId)
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && isTopLayer(hitPromptId)) setHitPrompt(null)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      popLayer(hitPromptId)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [hitPrompt, hitPromptId])
 
   useEffect(() => {
     if (!toast) return
@@ -274,6 +292,11 @@ export default function App() {
       setTab('chat')
       notify(mode === 'signup' ? `${session.nickname} 님, 가입 완료` : `${session.nickname} 님, 로그인됐습니다`)
       if (settings.haptics) haptic([10, 40, 10])
+      // Continue what the guest was trying to do before being asked to sign in.
+      const pending = pendingActionRef.current
+      pendingActionRef.current = null
+      if (pending === 'share') setShareOpen(true)
+      else if (pending === 'attach') setAttachRequest((count) => count + 1)
     },
     [feed, notify, settings.haptics],
   )
@@ -422,7 +445,17 @@ export default function App() {
           hidden={!desktop && tab !== 'chat'}
           followingOnly={settings.followingOnly}
           onOpenSignal={openSignal}
-          onShareSignal={() => { if (!requireLogin()) setShareOpen(true) }}
+          onShareSignal={() => {
+            if (requireLogin()) {
+              pendingActionRef.current = 'share'
+              return
+            }
+            setShareOpen(true)
+          }}
+          onGuestAttach={() => {
+            pendingActionRef.current = 'attach'
+          }}
+          attachRequest={attachRequest}
           onSettings={openSettings}
           onLogin={() => openAuth('signin')}
           onSendChat={sendChat}
@@ -507,7 +540,11 @@ export default function App() {
       {authOpen ? (
         <AuthSheet
           initialMode={authMode}
-          onClose={() => setAuthOpen(false)}
+          onClose={() => {
+            setAuthOpen(false)
+            // Cancelling the sheet drops the intent instead of firing it later.
+            pendingActionRef.current = null
+          }}
           onSignIn={auth.signIn}
           onSignUp={auth.signUp}
           onSignedIn={handleSignedIn}

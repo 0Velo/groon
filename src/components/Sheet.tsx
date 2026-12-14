@@ -1,6 +1,7 @@
-import { useEffect, useId, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
+import { focusFirst, keepFocusInside } from '../lib/focus'
 
 interface SheetProps {
   open: boolean
@@ -16,6 +17,10 @@ interface SheetProps {
 
 export function Sheet({ open, title, onClose, children, footer, tone = 'surface', layer = 50 }: SheetProps) {
   const dialogId = useId()
+  const panelRef = useRef<HTMLDivElement | null>(null)
+  // Parents pass a fresh arrow each render; the focus effect must not re-run on that.
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   // Registration is keyed to opening only: re-registering on every render would
   // put a lower sheet back on top of the one opened from it.
@@ -25,26 +30,44 @@ export function Sheet({ open, title, onClose, children, footer, tone = 'surface'
     return () => popLayer(dialogId)
   }, [open, dialogId])
 
+  // Focus: remember who opened the sheet, move into it, trap Tab while it is
+  // the top layer (a sheet opened from this one owns the keyboard then), and
+  // give focus back on close.
   useEffect(() => {
     if (!open) return
+    const opener = document.activeElement as HTMLElement | null
+    const panel = panelRef.current
+    const frame = window.requestAnimationFrame(() => focusFirst(panel))
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && isTopLayer(dialogId)) onClose()
+      if (!isTopLayer(dialogId)) return
+      if (event.key === 'Tab') keepFocusInside(panel, event)
+      else if (event.key === 'Escape') onCloseRef.current()
     }
     document.addEventListener('keydown', onKey)
-    const previous = document.body.style.overflow
+    const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
+      window.cancelAnimationFrame(frame)
       document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = previous
+      document.body.style.overflow = previousOverflow
+      // The opener may itself be gone (sheet inside a sheet): focus quietly fails.
+      if (opener && document.contains(opener)) opener.focus({ preventScroll: true })
     }
-  }, [open, onClose, dialogId])
+  }, [open, dialogId])
 
   if (!open) return null
 
   return (
     <div className="sheet-root" style={{ zIndex: layer }}>
       <div className="sheet-backdrop" onClick={onClose} aria-hidden="true" />
-      <div className={tone === 'black' ? 'sheet sheet--black' : 'sheet'} role="dialog" aria-modal="true" aria-label={title}>
+      <div
+        ref={panelRef}
+        className={tone === 'black' ? 'sheet sheet--black' : 'sheet'}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+      >
         <div className="sheet-grip" aria-hidden="true" />
         <div className="sheet-head">
           <h2 className="sheet-title">{title}</h2>

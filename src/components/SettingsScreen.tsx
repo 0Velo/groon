@@ -5,6 +5,7 @@ import type { Session } from '../lib/auth'
 import { haptic, tone } from '../lib/feedback'
 import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
 import type { Settings } from '../lib/settings'
+import { isSupabaseConfigured } from '../lib/supabase'
 import { MAX_VISIBLE_TIMEFRAMES, MIN_VISIBLE_TIMEFRAMES, TIMEFRAMES } from '../lib/symbols'
 import type { TimeframeKey } from '../lib/types'
 import { AdminBadge } from './AdminBadge'
@@ -266,7 +267,9 @@ export function SettingsScreen({
           </button>
         </SettingsSection>
 
-        <p className="settings-foot">차트메이트 · OKX 무기한 시세 · 이 기기에만 저장됨</p>
+        <p className="settings-foot">
+          차트메이트 · OKX 무기한 시세 · {isSupabaseConfigured ? '실시간 동기화' : '이 기기에만 저장됨'}
+        </p>
       </div>
 
       {confirmOpen ? (

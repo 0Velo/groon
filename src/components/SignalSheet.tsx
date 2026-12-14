@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Side, Ticker } from '../lib/types'
 import { SYMBOLS, baseOf, fallbackPrice } from '../lib/symbols'
-import { cn, fmtInput, fmtPrice, precisionFor, roundTo } from '../lib/format'
+import { cn, fmtInput, fmtPct, fmtPrice, precisionFor, roundTo } from '../lib/format'
 import { defaultTpSl, riskReward } from '../lib/signal'
 import type { SignalDraft } from '../hooks/useFeed'
 import { fetchTicker } from '../lib/okx'
@@ -116,6 +116,13 @@ export function SignalSheet({ open, initialInstId, prices, onClose, onSubmit }: 
     error = side === 'long' ? '롱 손절가는 진입가보다 낮아야 합니다' : '숏 손절가는 진입가보다 높아야 합니다'
 
   const rr = error ? null : riskReward(entryNum, tpNum, slNum)
+
+  // Same math as the card's live P/L: price move × direction × leverage.
+  // Shown only while entry/TP/SL form a valid signal, and live with the slider.
+  const direction = side === 'long' ? 1 : -1
+  const moveTo = (target: number) => ((target - entryNum) / entryNum) * 100 * direction * leverage
+  const tpPnl = error ? null : moveTo(tpNum)
+  const slPnl = error ? null : moveTo(slNum)
 
   const submit = () => {
     if (error) return
@@ -254,6 +261,19 @@ export function SignalSheet({ open, initialInstId, prices, onClose, onSubmit }: 
           />
         </div>
       </div>
+
+      {tpPnl !== null && slPnl !== null ? (
+        <p className="sheet-pnl num">
+          <span>
+            목표 <b className="up-text">{fmtPct(tpPnl, 1)}</b>
+          </span>
+          <span className="sheet-status-sep">·</span>
+          <span>
+            손절 <b className="down-text">{fmtPct(slPnl, 1)}</b>
+          </span>
+          <span className="sheet-pnl-note">{leverage}x 기준</span>
+        </p>
+      ) : null}
 
       <div className="field">
         <div className="field-head">

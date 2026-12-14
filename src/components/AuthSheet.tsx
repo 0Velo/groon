@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { AlertCircle, Eye, EyeOff, X } from 'lucide-react'
 import {
   EMAIL_RE,
@@ -10,6 +10,7 @@ import {
   type Session,
 } from '../lib/auth'
 import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
+import { focusFirst, keepFocusInside } from '../lib/focus'
 import { Segmented } from './Segmented'
 import { Toggle } from './Toggle'
 
@@ -62,21 +63,33 @@ export function AuthSheet({
   const [formError, setFormError] = useState<{ message: string; switchTo?: Mode } | null>(null)
   const [busy, setBusy] = useState(false)
   const uid = useId()
+  const cardRef = useRef<HTMLDivElement | null>(null)
+  // Parents pass a fresh arrow each render; the focus effect must not re-run on that.
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null
+    const card = cardRef.current
     pushLayer(uid)
+    const frame = window.requestAnimationFrame(() => focusFirst(card))
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && isTopLayer(uid)) onClose()
+      if (!isTopLayer(uid)) return
+      if (event.key === 'Tab') keepFocusInside(card, event)
+      else if (event.key === 'Escape') onCloseRef.current()
     }
     document.addEventListener('keydown', onKey)
-    const previous = document.body.style.overflow
+    const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
+      window.cancelAnimationFrame(frame)
       popLayer(uid)
       document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = previous
+      document.body.style.overflow = previousOverflow
+      // Signing in unmounts this sheet with its opener: guard before focusing.
+      if (opener && document.contains(opener)) opener.focus({ preventScroll: true })
     }
-  }, [onClose, uid])
+  }, [uid])
 
   const switchMode = (next: Mode) => {
     setMode(next)
@@ -143,7 +156,7 @@ export function AuthSheet({
   return (
     <div className="auth-root">
       <div className="auth-backdrop" onClick={onClose} aria-hidden="true" />
-      <div className="auth-card" role="dialog" aria-modal="true" aria-label="로그인 또는 회원가입">
+      <div ref={cardRef} className="auth-card" role="dialog" aria-modal="true" aria-label="로그인 또는 회원가입" tabIndex={-1}>
         <header className="auth-head">
           <button type="button" className="icon-btn" onClick={onClose} aria-label="닫기">
             <X size={18} strokeWidth={2} />

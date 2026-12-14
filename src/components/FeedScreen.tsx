@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, ImagePlus, Settings2, Trophy, X } from 'lucide-react'
 import targetIcon from '../assets/icons/target.png'
 import type { FeedItem, SignalItem, SocketStatus } from '../lib/types'
 import { cn } from '../lib/format'
+import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
 import { FOLLOWED_AUTHORS } from '../lib/seed'
 import { useMarket } from '../hooks/useMarket'
 import { useNow } from '../hooks/useUi'
@@ -38,6 +39,10 @@ interface FeedScreenProps {
   onSendChat: (text: string, image?: PreparedImage) => Promise<boolean>
   /** Returns true when a guest was sent to login instead of the picker. */
   onRequireLogin?: () => boolean
+  /** Called when a guest's 사진 첨부 was sent to login: replay it after sign-in. */
+  onGuestAttach?: () => void
+  /** Bumped after sign-in to open the photo picker the guest originally asked for. */
+  attachRequest?: number
   /** Admin only: show delete buttons on every item. */
   isAdmin?: boolean
   onDeleteItem?: (id: string) => void
@@ -61,6 +66,8 @@ export function FeedScreen({
   onLogin,
   onSendChat,
   onRequireLogin,
+  onGuestAttach,
+  attachRequest = 0,
   isAdmin = false,
   onDeleteItem,
   onOpenProfile,
@@ -72,6 +79,7 @@ export function FeedScreen({
   const [filter, setFilter] = useState<Filter>('all')
   const [text, setText] = useState('')
   const [pendingDelete, setPendingDelete] = useState<FeedItem | null>(null)
+  const deleteId = useId()
   const [manageSignal, setManageSignal] = useState<SignalItem | null>(null)
   const [pendingImage, setPendingImage] = useState<PreparedImage | null>(null)
   const [preparingImage, setPreparingImage] = useState(false)
@@ -94,6 +102,29 @@ export function FeedScreen({
   const prevFilterRef = useRef<Filter>('all')
   const prevIdsRef = useRef<Set<string>>(new Set())
 
+  // Delete confirmation joins the dialog stack so Escape closes only the
+  // top-most layer instead of the sheet or viewer behind it.
+  useEffect(() => {
+    if (!pendingDelete) return
+    pushLayer(deleteId)
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && isTopLayer(deleteId)) setPendingDelete(null)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      popLayer(deleteId)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [pendingDelete, deleteId])
+
+  // A guest who tapped 사진 첨부 and then signed in gets the picker back.
+  // (Browsers may still require a fresh tap: the login round-trip can eat
+  // the transient user activation.)
+  useEffect(() => {
+    if (!attachRequest) return
+    fileRef.current?.click()
+  }, [attachRequest])
+
   const shown = useMemo(() => {
     const base = followingOnly
       ? items.filter((item) => item.author === name || FOLLOWED_AUTHORS.includes(item.author))
@@ -115,7 +146,9 @@ export function FeedScreen({
   const pinToBottom = (smooth = false, force = false) => {
     const list = listRef.current
     if (!list || (!force && !stickRef.current)) return
-    if (smooth) list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' })
+    // Smooth scrolling is motion too: honour the OS "reduce motion" setting.
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (smooth && !reduce) list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' })
     else list.scrollTop = list.scrollHeight
   }
 
@@ -434,7 +467,7 @@ export function FeedScreen({
       {newBelow ? (
         <button
           type="button"
-          className="new-below-btn"
+          className={cn('new-below-btn', pendingImage && 'has-preview')}
           onClick={() => pinAfterLayout(true)}
         >
           <ArrowDown size={14} strokeWidth={2.4} aria-hidden="true" />
@@ -469,7 +502,10 @@ export function FeedScreen({
             aria-label="사진 첨부"
             disabled={preparingImage || sending}
             onClick={() => {
-              if (onRequireLogin?.()) return
+              if (onRequireLogin?.()) {
+                onGuestAttach?.()
+                return
+              }
               fileRef.current?.click()
             }}
           >
@@ -506,6 +542,10 @@ export function FeedScreen({
             className="send-btn"
             disabled={(!text.trim() && !pendingImage) || sending || preparingImage}
             aria-label="보내기"
+            // Keep the input focused: letting mousedown move focus closes the
+            // :has(.composer-input:focus) layout (tab bar returns), which shifts
+            // the button mid-tap on Android/Chromium and swallows the tap.
+            onMouseDown={(event) => event.preventDefault()}
           >
             <ArrowUp size={17} strokeWidth={2.4} aria-hidden="true" />
           </button>
