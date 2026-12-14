@@ -4,7 +4,15 @@ export interface ChatItem {
   id: string
   kind: 'chat'
   author: string
+  /** Snapshot of author's profile photo URL at post time. */
+  authorAvatar?: string
+  /** Snapshot: author was the designated admin at post time. */
+  authorIsAdmin?: boolean
   text: string
+  /** Public storage URL (server) or data URL (local mode). */
+  imageUrl?: string
+  /** Set on position-close announcements: the signal they reply to. */
+  replyTo?: string
   createdAt: number
 }
 
@@ -12,6 +20,8 @@ export interface SignalItem {
   id: string
   kind: 'signal'
   author: string
+  authorAvatar?: string
+  authorIsAdmin?: boolean
   instId: string
   side: Side
   entry: number
@@ -20,6 +30,10 @@ export interface SignalItem {
   leverage: number
   note: string
   createdAt: number
+  status?: 'open' | 'closed'
+  closePrice?: number
+  closeReason?: 'manual' | 'tp' | 'sl'
+  closedAt?: number
 }
 
 export type FeedItem = ChatItem | SignalItem
@@ -46,6 +60,9 @@ export interface Candle {
 }
 
 /** UI timeframe key. OKX bar codes live in symbols.ts. */
-export type TimeframeKey = '15m' | '1h' | '4h'
+export type TimeframeKey =
+  | '1m' | '3m' | '5m' | '15m' | '30m'
+  | '1h' | '2h' | '4h' | '6h' | '12h'
+  | '1d' | '2d' | '3d' | '1w' | '1M'
 
 export type SocketStatus = 'connecting' | 'open' | 'offline'

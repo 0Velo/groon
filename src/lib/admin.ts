@@ -37,15 +37,20 @@ let lastSyncAt = 0
  * SELECT is admin-only. Failures (e.g. schema.sql not run yet) are
  * swallowed — the app must keep working.
  */
-export async function syncOwnProfile(user: User, nickname: string): Promise<void> {
-  if (!supabase || !user.email) return
+export type SyncProfileResult = 'ok' | 'nickname_taken' | 'error'
+
+export function isUniqueViolation(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false
+  return error.code === '23505' || /duplicate key|unique constraint/i.test(error.message ?? '')
+}
+
+export async function syncOwnProfile(user: User, nickname: string): Promise<SyncProfileResult> {
+  if (!supabase || !user.email) return 'error'
   const key = `${user.id}:${nickname}`
   const now = Date.now()
-  if (key === lastSyncKey && now - lastSyncAt < 60_000) return
-  lastSyncKey = key
-  lastSyncAt = now
+  if (key === lastSyncKey && now - lastSyncAt < 60_000) return 'ok'
   try {
-    await supabase.from('profiles').upsert(
+    const { error } = await supabase.from('profiles').upsert(
       {
         id: user.id,
         email: user.email,
@@ -54,8 +59,13 @@ export async function syncOwnProfile(user: User, nickname: string): Promise<void
       },
       { onConflict: 'id' },
     )
+    if (error) return isUniqueViolation(error) ? 'nickname_taken' : 'error'
+    lastSyncKey = key
+    lastSyncAt = now
+    return 'ok'
   } catch {
     /* profiles table may not exist until schema.sql is (re)run */
+    return 'error'
   }
 }
 

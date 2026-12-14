@@ -8,7 +8,8 @@
  * accounts, so the app never crashes without a backend.
  */
 import type { User } from '@supabase/supabase-js'
-import { syncOwnProfile } from './admin'
+import { isUniqueViolation, syncOwnProfile } from './admin'
+import { isNicknameTaken } from './avatarRemote'
 import { authRemember, setAuthRemember, supabase } from './supabase'
 
 const ACCOUNTS_KEY = 'tcapp.accounts.v1'
@@ -55,6 +56,7 @@ export function listLocalMembers(): LocalMember[] {
 
 export type AuthError =
   | 'EMAIL_TAKEN'
+  | 'NICKNAME_TAKEN'
   | 'NO_ACCOUNT'
   | 'BAD_PASSWORD'
   | 'STORAGE'
@@ -159,6 +161,14 @@ export function clearSession(): void {
   }
 }
 
+/** Local-mode nickname uniqueness (case-insensitive), optionally excluding one account. */
+export function isLocalNicknameTaken(nickname: string, excludeEmail?: string): boolean {
+  const target = nickname.trim().toLowerCase()
+  return readAccounts().some(
+    (account) => account.nickname.trim().toLowerCase() === target && account.email !== excludeEmail,
+  )
+}
+
 function signUpLocal(input: {
   email: string
   password: string
@@ -169,6 +179,7 @@ function signUpLocal(input: {
   const nickname = input.nickname.trim()
   const accounts = readAccounts()
   if (accounts.some((account) => account.email === email)) return { error: 'EMAIL_TAKEN' }
+  if (isLocalNicknameTaken(nickname)) return { error: 'NICKNAME_TAKEN' }
 
   const account: Account = {
     email,
@@ -202,16 +213,18 @@ function signOutLocal(): void {
   clearSession()
 }
 
-/** Renames the signed-in account and refreshes the stored session. */
-function renameLocalAccount(session: Session, nickname: string): Session {
+/** Renames the signed-in local account; duplicate nicknames are blocked. */
+function renameLocalAccount(session: Session, nickname: string): AuthResult {
   const trimmed = nickname.trim().slice(0, NICKNAME_MAX)
+  if (!trimmed) return { session }
+  if (isLocalNicknameTaken(trimmed, session.email)) return { error: 'NICKNAME_TAKEN' }
   const accounts = readAccounts().map((account) =>
     account.email === session.email ? { ...account, nickname: trimmed } : account,
   )
-  writeAccounts(accounts)
+  if (!writeAccounts(accounts)) return { error: 'STORAGE' }
   const next: Session = { ...session, nickname: trimmed }
   writeSession(next)
-  return next
+  return { session: next }
 }
 
 /* ------------------------------------------------------------------ */
@@ -235,6 +248,8 @@ function sessionFromUser(user: User, remember: boolean): Session {
 
 function mapServerError(message: string): AuthError {
   const m = message.toLowerCase()
+  if (m.includes('profiles_nickname') || m.includes('nickname') && (m.includes('duplicate') || m.includes('unique')))
+    return 'NICKNAME_TAKEN'
   if (m.includes('already registered') || m.includes('already exists') || m.includes('already been registered'))
     return 'EMAIL_TAKEN'
   if (m.includes('invalid login credentials') || m.includes('invalid credentials')) return 'INVALID_CREDENTIALS'
@@ -251,6 +266,9 @@ export async function signUp(input: {
   remember: boolean
 }): Promise<AuthResult> {
   if (!supabase) return signUpLocal(input)
+  // Nickname must be unique (case-insensitive). Pre-check via the public
+  // view; the profiles unique index is the final guard at sync time.
+  if (await isNicknameTaken(input.nickname)) return { error: 'NICKNAME_TAKEN' }
   setAuthRemember(input.remember)
   try {
     const { data, error } = await supabase.auth.signUp({
@@ -266,8 +284,14 @@ export async function signUp(input: {
       return { error: 'CONFIRM_EMAIL' }
     }
     const session = sessionFromUser(data.user, input.remember)
+    const synced = await syncOwnProfile(data.user, session.nickname)
+    if (synced === 'nickname_taken') {
+      // Lost a signup race for this nickname: do not keep the session.
+      await supabase.auth.signOut().catch(() => undefined)
+      clearSession()
+      return { error: 'NICKNAME_TAKEN' }
+    }
     writeSession(session)
-    void syncOwnProfile(data.user, session.nickname)
     return { session }
   } catch {
     return { error: 'NETWORK' }
@@ -310,22 +334,35 @@ export async function signOut(): Promise<void> {
   }
 }
 
-/** Renames the signed-in account (server metadata = feed author) and refreshes the stored session. */
-export async function renameAccount(session: Session, nickname: string): Promise<Session> {
+/** Renames the signed-in account; duplicate nicknames (case-insensitive) are blocked. */
+export async function renameAccount(session: Session, nickname: string): Promise<AuthResult> {
   const trimmed = nickname.trim().slice(0, NICKNAME_MAX)
-  if (!trimmed) return session
+  if (!trimmed) return { session }
   if (!supabase) return renameLocalAccount(session, trimmed)
   try {
+    const { data: userData } = await supabase.auth.getUser()
+    const user = userData.user
+    if (!user) return { error: 'NETWORK' }
+    if (trimmed.toLowerCase() !== session.nickname.toLowerCase()) {
+      if (await isNicknameTaken(trimmed, user.id)) return { error: 'NICKNAME_TAKEN' }
+      // Claim the nickname in profiles first: the unique index decides
+      // races before auth metadata (the feed author) changes.
+      const { error: profileError } = await supabase.from('profiles').upsert(
+        { id: user.id, email: user.email ?? session.email, nickname: trimmed },
+        { onConflict: 'id' },
+      )
+      if (profileError && isUniqueViolation(profileError)) return { error: 'NICKNAME_TAKEN' }
+    }
     const { data, error } = await supabase.auth.updateUser({ data: { nickname: trimmed } })
-    if (error || !data.user) return session
+    if (error || !data.user) return { error: mapServerError(error?.message ?? '') }
     // RLS가 JWT의 nickname을 보므로 새 토큰을 받아둔다.
     await supabase.auth.refreshSession().catch(() => undefined)
     const updated = sessionFromUser(data.user, session.remember)
     writeSession(updated)
     void syncOwnProfile(data.user, updated.nickname)
-    return updated
+    return { session: updated }
   } catch {
-    return session
+    return { error: 'NETWORK' }
   }
 }
 
