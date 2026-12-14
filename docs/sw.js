@@ -1,14 +1,14 @@
-/* ChartMate service worker: app-shell cache + notifications.
-   Relative paths only — GitHub Pages serves under /tcapp-/. */
-const CACHE = 'chartmate-v1'
-const SHELL = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png']
+/* ChartMate service worker: fresh app shell + notifications.
+   Relative paths only — GitHub Pages serves under /tcapp-/.
+   Bump CACHE on every release that must evict old shells. */
+const CACHE = 'chartmate-v0.3.0'
+const SHELL = ['./manifest.json', './icons/icon-192.png', './icons/icon-512.png']
 
 self.addEventListener('install', (event) => {
+  // Activate immediately; never wait for old tabs to close.
+  self.skipWaiting()
   event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) => cache.addAll(SHELL).catch(() => undefined))
-      .then(() => self.skipWaiting()),
+    caches.open(CACHE).then((cache) => cache.addAll(SHELL).catch(() => undefined)),
   )
 })
 
@@ -21,29 +21,77 @@ self.addEventListener('activate', (event) => {
   )
 })
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting()
+})
+
+async function networkFirst(request) {
+  try {
+    // no-store: bypass GitHub Pages / iOS HTTP cache so a new deploy's
+    // index.html (with new hashed asset names) is picked up at once.
+    const response = await fetch(request, { cache: 'no-store' })
+    if (response.ok) {
+      const copy = response.clone()
+      const cache = await caches.open(CACHE)
+      await cache.put('./index.html', copy)
+    }
+    return response
+  } catch {
+    const cached = await caches.match('./index.html')
+    if (cached) return cached
+    throw new Error('offline and no cached shell')
+  }
+}
+
+async function cacheFirst(request) {
+  const cached = await caches.match(request)
+  if (cached) return cached
+  const response = await fetch(request)
+  if (response.ok) {
+    const copy = response.clone()
+    const cache = await caches.open(CACHE)
+    await cache.put(request, copy)
+  }
+  return response
+}
+
+async function staleWhileRevalidate(request) {
+  const cached = await caches.match(request)
+  const network = fetch(request)
+    .then(async (response) => {
+      if (response.ok) {
+        const copy = response.clone()
+        const cache = await caches.open(CACHE)
+        await cache.put(request, copy)
+      }
+      return response
+    })
+    .catch(() => cached)
+  return cached || network
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
   const url = new URL(request.url)
   // Only same-origin app shell/assets; API/socket traffic goes to network.
   if (url.origin !== self.location.origin) return
-  if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => caches.match('./index.html')))
+
+  const isShell =
+    request.mode === 'navigate' ||
+    url.pathname.endsWith('/') ||
+    url.pathname.endsWith('/index.html') ||
+    url.pathname.endsWith('/manifest.json')
+  if (isShell) {
+    event.respondWith(networkFirst(request))
     return
   }
-  event.respondWith(
-    caches.match(request).then(
-      (cached) =>
-        cached ||
-        fetch(request).then((response) => {
-          if (response.ok) {
-            const copy = response.clone()
-            caches.open(CACHE).then((cache) => cache.put(request, copy))
-          }
-          return response
-        }),
-    ),
-  )
+  // Vite hashed bundles are immutable: cache-first is safe and fast.
+  if (url.pathname.includes('/assets/')) {
+    event.respondWith(cacheFirst(request))
+    return
+  }
+  event.respondWith(staleWhileRevalidate(request))
 })
 
 self.addEventListener('push', (event) => {
