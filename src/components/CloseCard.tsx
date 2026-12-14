@@ -56,6 +56,7 @@ export function CloseCard({ item, signal, mine, now, photo = null, authorIsAdmin
       aria-label={`포지션 종료 ${symbol} ${sideLabel} ${pnlText}`}
       onClick={onOpen}
       onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return
         if (onOpen && (event.key === 'Enter' || event.key === ' ')) {
           event.preventDefault()
           onOpen()

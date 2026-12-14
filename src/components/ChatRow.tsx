@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Trash2, X } from 'lucide-react'
 import type { ChatItem, SignalItem } from '../lib/types'
-import { timeAgo } from '../lib/format'
+import { cn, timeAgo } from '../lib/format'
 import { AdminBadge } from './AdminBadge'
 import { Avatar } from './Avatar'
 import { CloseCard } from './CloseCard'
@@ -32,6 +32,10 @@ interface ChatRowProps {
 
 export function ChatRow({ item, mine, now, photo = null, grouped = false, authorIsAdmin = false, onOpenProfile, replySignal = null, onOpenReply, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments }: ChatRowProps) {
   const [viewerOpen, setViewerOpen] = useState(false)
+  // A plain message with no likes/comments keeps its action row collapsed so
+  // consecutive short chats stay tight; hover, keyboard focus or a tap reveals it.
+  const quietSocial = likeCount === 0 && commentCount === 0
+  const [socialOpen, setSocialOpen] = useState(false)
 
   useEffect(() => {
     if (!viewerOpen) return
@@ -64,7 +68,18 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
   }
 
   return (
-    <article className={grouped ? 'chat-row is-grouped' : 'chat-row'}>
+    <article
+      className={cn('chat-row', grouped && 'is-grouped', quietSocial && 'is-social-quiet', socialOpen && 'is-social-open')}
+      onClick={
+        quietSocial
+          ? (event) => {
+              // Tapping the message itself toggles the row; its own buttons keep their job.
+              if ((event.target as HTMLElement).closest('button, a, [role="button"]')) return
+              setSocialOpen((open) => !open)
+            }
+          : undefined
+      }
+    >
       {grouped ? (
         <span className="chat-avatar-spacer" aria-hidden="true" />
       ) : (
@@ -116,7 +131,9 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
           </button>
         ) : null}
         {onLike && onComments ? (
-          <SocialBar likeCount={likeCount} liked={liked} commentCount={commentCount} onLike={onLike} onComments={onComments} className="social-bar--chat" />
+          <div className={cn('chat-social', quietSocial && 'is-quiet')}>
+            <SocialBar likeCount={likeCount} liked={liked} commentCount={commentCount} onLike={onLike} onComments={onComments} className="social-bar--chat" />
+          </div>
         ) : null}
         {viewerOpen && item.imageUrl ? (
           <div className="image-viewer" role="dialog" aria-modal="true" aria-label="사진">

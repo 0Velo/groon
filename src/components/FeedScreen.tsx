@@ -295,8 +295,10 @@ export function FeedScreen({
             const grouped =
               item.kind === 'chat' &&
               !item.replyTo &&
+              !item.imageUrl &&
               prev?.kind === 'chat' &&
               !prev.replyTo &&
+              !prev.imageUrl &&
               prev.author === item.author &&
               item.createdAt - prev.createdAt < 5 * 60 * 1000
             const pub = profileMap[item.author]

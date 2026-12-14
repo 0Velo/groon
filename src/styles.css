@@ -2707,16 +2707,16 @@ html, body, #root { height: 100%; }
 .quote-row { gap:10px; }
 .quote-row .tf-bar { margin-left:auto; }
 
-/* Admin mark: gold crown only beside nicknames; quiet 운영자 in settings/admin. */
+/* Admin mark: quiet silver 운영자 text; no hue anywhere in the chrome. */
 .admin-badge { display:inline-flex; align-items:center; flex:none; line-height:0; vertical-align:-2px; }
-.admin-crown { display:block; width:14px; height:14px; transform:translateY(-.5px); filter:drop-shadow(0 0 4px rgba(245,197,66,.28)); }
-.admin-badge--operator { gap:4px; color:rgba(245,197,66,.78); font-size:11.5px; font-weight:650; letter-spacing:-.01em; line-height:1; }
-.admin-badge--operator .admin-crown { width:12px; height:12px; filter:drop-shadow(0 0 3px rgba(245,197,66,.22)); }
+.admin-crown { display:block; width:14px; height:14px; transform:translateY(-.5px); filter:drop-shadow(0 0 4px rgba(255,255,255,.18)); }
+.admin-badge--operator { gap:4px; color:rgba(255,255,255,.62); font-size:11.5px; font-weight:650; letter-spacing:-.01em; line-height:1; }
+.admin-badge--operator .admin-crown { width:12px; height:12px; filter:drop-shadow(0 0 3px rgba(255,255,255,.14)); }
 .author-avatar-btn { flex:none; border-radius:50%; transition:transform .12s ease; }
 .author-avatar-btn:active { transform:scale(.93); }
 .author-name-btn { display:inline-flex; align-items:center; gap:4px; min-width:0; border-radius:6px; }
 .avatar-btn { position:relative; }
-.avatar-crown { position:absolute; right:-1px; bottom:-1px; display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; border-radius:50%; background:#f5c542; color:#1c1c1e; border:2px solid #000; }
+.avatar-crown { position:absolute; right:-1px; bottom:-1px; display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; border-radius:50%; background:#e5e5ea; color:#000; border:2px solid #000; }
 .account-name { display:flex; align-items:center; gap:6px; }
 .settings-row-label--inline { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; }
 .profile-preview { flex-direction:column; align-items:center; gap:8px; }
@@ -2778,7 +2778,7 @@ html, body, #root { height: 100%; }
    - Gestalt / LINE DS: grouped rows, hairline separators, quiet surfaces.
    Icons stay the existing 3D images; Lucide only for small UI glyphs. */
 
-/* Border beam: a slow light travelling the card edge. Admin = gold,
+/* Border beam: a slow light travelling the card edge. Admin = silver,
    strongly profitable open signal = green. Mask keeps it on the border. */
 @property --beam-angle {
   syntax: '<angle>';
@@ -2807,7 +2807,7 @@ html, body, #root { height: 100%; }
   background: conic-gradient(
     from var(--beam-angle),
     transparent 0deg,
-    rgba(245, 197, 66, 0.55) 55deg,
+    rgba(255, 255, 255, 0.55) 55deg,
     transparent 120deg,
     transparent 360deg
   );
@@ -2861,15 +2861,16 @@ html, body, #root { height: 100%; }
 
 /* ---------------------------------------------------------------- screenshot fixes
    Trash position, menu-under gap, tab-bar dead band, visible manage pill. */
-/* iOS standalone: 100dvh can report shorter than the physical screen,
-   leaving a black band under the tab bar. Fill the fixed shell instead;
-   --vvh only shrinks it while the keyboard is up. */
+/* iOS standalone: 100dvh/100% can report shorter than the physical screen,
+   leaving a black band under the tab bar. With position:fixed; inset:0 the
+   box already ends at the screen edge, so height stays `auto` unless the
+   keyboard is up and --vvh pins it to the visual viewport. */
 html, body, #root { height: 100%; }
 body { overscroll-behavior: none; }
 .app {
   position: fixed;
   inset: 0;
-  height: var(--vvh, 100%);
+  height: var(--vvh, auto);
 }
 .split { flex: 1; min-height: 0; }
 .tabbar { padding: 2px 0 env(safe-area-inset-bottom); }
@@ -2929,7 +2930,7 @@ body { overscroll-behavior: none; }
 /* Admin badge: 운영자 text only. Manage pill nowrap. Close announcement card. */
 .admin-badge {
   display: inline-flex; align-items: center; flex: none; white-space: nowrap;
-  color: rgba(245,197,66,.85); font-size: 11px; font-weight: 700;
+  color: rgba(255,255,255,.68); font-size: 11px; font-weight: 700;
   letter-spacing: .01em; line-height: 1;
 }
 .sig-manage {
@@ -2988,7 +2989,7 @@ body { overscroll-behavior: none; }
 .social-btn:hover, .social-btn:focus-visible { color: var(--text); background: var(--surface-2); }
 .social-btn:active { transform: scale(.92); }
 .social-btn.is-liked { color: #ff375f; }
-.rank-btn { color: rgba(245,197,66,.9); }
+.rank-btn { color: rgba(255,255,255,.72); }
 .comments-list { display: flex; flex-direction: column; gap: 14px; min-height: 120px; }
 .comments-empty { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 28px 0; color: var(--text-3); font-size: 13.5px; text-align: center; }
 .comment-row { display: flex; gap: 9px; align-items: flex-start; animation: rowIn .22s var(--ease-out); }
@@ -3012,7 +3013,7 @@ body { overscroll-behavior: none; }
 .rank-podium-total.up, .rank-total.up { color: var(--green); }
 .rank-podium-total.down, .rank-total.down { color: var(--red); }
 .rank-podium-bar { width: 100%; margin-top: 8px; padding: 7px 0; text-align: center; font-weight: 800; color: var(--text-2); background: var(--surface-3); border-radius: 8px 8px 0 0; }
-.rank-podium-bar--1 { padding: 16px 0; color: #f5c542; }
+.rank-podium-bar--1 { padding: 16px 0; color: #e5e5ea; }
 .rank-podium-bar--2 { padding: 11px 0; }
 .rank-list { display: flex; flex-direction: column; }
 .rank-row {
@@ -3020,9 +3021,9 @@ body { overscroll-behavior: none; }
   padding: 9px 8px; border-radius: 12px; transition: background .15s ease;
 }
 .rank-row:hover, .rank-row:focus-visible { background: var(--surface-2); }
-.rank-row.is-mine { background: rgba(245,197,66,.07); }
+.rank-row.is-mine { background: rgba(255,255,255,.055); }
 .rank-num { width: 22px; flex: none; text-align: center; font-weight: 800; color: var(--text-3); }
-.rank-num--1 { color: #f5c542; } .rank-num--2 { color: #d6d6da; } .rank-num--3 { color: #d08a4e; }
+.rank-num--1 { color: #e5e5ea; } .rank-num--2 { color: #c7c7cc; } .rank-num--3 { color: #a8a8ae; }
 .rank-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .rank-name { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank-sub { font-size: 11.5px; color: var(--text-3); }
@@ -3141,3 +3142,58 @@ body { overscroll-behavior: none; }
 /* Social actions hug the right edge (card/chat bottom-right) */
 .social-bar { justify-content: flex-end; }
 .social-bar--chat { margin-left: 0; margin-right: -7px; }
+
+/* v0.4.4: quiet action rows on plain chat, deduped ranking, all-silver chrome */
+
+/* Chat: a message with no likes/comments keeps its ♡·💬 row collapsed so
+   consecutive short lines stay tight. Hover, keyboard focus or a tap reveals
+   it; a message with any count keeps the row shown. */
+.chat-social {
+  margin-right: -7px;
+  transition: max-height 0.2s var(--ease-out), opacity 0.16s ease;
+}
+.chat-social .social-bar--chat { margin: 1px 0 0; }
+.chat-social.is-quiet {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.chat-row:focus-within .chat-social.is-quiet,
+.chat-row.is-social-open .chat-social.is-quiet {
+  max-height: 34px;
+  opacity: 1;
+  pointer-events: auto;
+}
+/* Mouse only: on touch, a tap leaves a sticky :hover that would trap the row
+   open, so phones reveal through the tap toggle (.is-social-open) alone. */
+@media (hover: hover) {
+  .chat-row:hover .chat-social.is-quiet {
+    max-height: 34px;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* Avatar fallback: a plain user glyph in the same silver as the circle. */
+.avatar--icon { line-height: 0; }
+.avatar--icon svg { display: block; opacity: 0.82; }
+.avatar--icon.avatar--mine svg { opacity: 1; }
+.avatar--mine.avatar--icon { color: #ffffff; }
+
+/* Cards are <article role="button"> now: keep the pointer affordance. */
+.signal-card { cursor: pointer; }
+.signal-card:focus-visible { outline-offset: 2px; }
+
+/* Ranking podium: one line of stats instead of a second copy in the list. */
+.rank-podium-sub {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+}
+.rank-podium-name { margin-top: 1px; }

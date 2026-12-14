@@ -108,12 +108,20 @@ export function RankingSheet({ open, items, name, onClose, onOpenProfile }: Rank
     return [...map.values()].sort((a, b) => b.total - a.total)
   }, [signals, period, mode, prices])
 
-  const podium = rows.slice(0, 3)
-  const rest = rows.slice(3)
+  // Podium only when there are at least three ranked authors; the list below
+  // then starts at 4th place, so nobody is shown twice.
+  const podiumSlots = rows.length >= 3
+    ? [{ row: rows[1], rank: 2 }, { row: rows[0], rank: 1 }, { row: rows[2], rank: 3 }]
+    : []
+  const listed = rows.length >= 3 ? rows.slice(3) : rows
+  const listedStart = rows.length >= 3 ? 3 : 0
+
+  const winRateOf = (row: RankRow) =>
+    row.closedCount ? Math.round((row.wins / row.closedCount) * 100) : null
 
   const rowEl = (row: RankRow, rank: number) => {
     const mine = row.author === name
-    const winRate = row.closedCount ? Math.round((row.wins / row.closedCount) * 100) : null
+    const winRate = winRateOf(row)
     return (
       <button
         type="button" key={row.author} className={cn('rank-row', mine && 'is-mine')}
@@ -148,28 +156,30 @@ export function RankingSheet({ open, items, name, onClose, onOpenProfile }: Rank
         <p className="comments-empty"><Trophy size={18} aria-hidden="true" /> 아직 랭킹에 오를 타점이 없어요.</p>
       ) : (
         <>
-          <div className={`rank-podium rank-podium--n${podium.length}`}>
-            {(podium.length === 3 ? [podium[1], podium[0], podium[2]] : podium).map((row) => {
-              const rank = podium.indexOf(row) + 1
-              const mine = row.author === name
-              return (
-                <button
-                  type="button" key={row.author}
-                  className={cn('rank-podium-slot', `rank-podium--${rank}`)}
-                  style={{ animationDelay: `${(rank - 1) * 90}ms` }}
-                  onClick={() => onOpenProfile?.({ author: row.author, avatarUrl: row.avatarUrl, isAdmin: row.isAdmin, mine })}
-                >
-                  <Avatar name={row.author} size={rank === 1 ? 52 : 42} mine={mine} photo={row.avatarUrl} />
-                  <span className="rank-podium-name">{row.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
-                  <span className={cn('rank-podium-total num', row.total > 0 ? 'up' : row.total < 0 ? 'down' : '')}>{fmtPnl(row.total)}</span>
-                  <span className={cn('rank-podium-bar', `rank-podium-bar--${rank}`)}>{rank}</span>
-                </button>
-              )
-            })}
-          </div>
+          {podiumSlots.length > 0 ? (
+            <div className="rank-podium rank-podium--n3">
+              {podiumSlots.map(({ row, rank }) => {
+                const mine = row.author === name
+                const winRate = winRateOf(row)
+                return (
+                  <button
+                    type="button" key={row.author}
+                    className={cn('rank-podium-slot', `rank-podium--${rank}`)}
+                    style={{ animationDelay: `${(rank - 1) * 90}ms` }}
+                    onClick={() => onOpenProfile?.({ author: row.author, avatarUrl: row.avatarUrl, isAdmin: row.isAdmin, mine })}
+                  >
+                    <Avatar name={row.author} size={rank === 1 ? 52 : 42} mine={mine} photo={row.avatarUrl} />
+                    <span className="rank-podium-name">{row.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
+                    <span className="rank-podium-sub num">타점 {row.count}{winRate !== null ? ` · 승률 ${winRate}%` : ''}</span>
+                    <span className={cn('rank-podium-total num', row.total > 0 ? 'up' : row.total < 0 ? 'down' : '')}>{fmtPnl(row.total)}</span>
+                    <span className={cn('rank-podium-bar', `rank-podium-bar--${rank}`)}>{rank}</span>
+                  </button>
+                )
+              })}
+            </div>
+          ) : null}
           <div className="rank-list">
-            {podium.map((row, i) => rowEl(row, i + 1))}
-            {rest.map((row, i) => rowEl(row, i + 4))}
+            {listed.map((row, i) => rowEl(row, listedStart + i + 1))}
           </div>
           <p className="rank-note">총 수익률은 타점별 레버리지 반영 수익률 합산이에요. 진행 포함은 현재가 기준입니다.</p>
         </>

@@ -1,14 +1,17 @@
+import { User } from 'lucide-react'
 import { cn } from '../lib/format'
 
 interface AvatarProps {
+  /** Kept so every call site can pass the nickname; not drawn any more. */
   name: string
   size?: number
   mine?: boolean
-  /** data URL of the account photo; falls back to the initial. */
+  /** data URL of the account photo; falls back to the default user icon. */
   photo?: string | null
 }
 
-export function Avatar({ name, size = 34, mine = false, photo = null }: AvatarProps) {
+/** Round avatar: account photo when there is one, a quiet user glyph otherwise. */
+export function Avatar({ size = 34, mine = false, photo = null }: AvatarProps) {
   if (photo) {
     return (
       <img
@@ -22,14 +25,15 @@ export function Avatar({ name, size = 34, mine = false, photo = null }: AvatarPr
     )
   }
 
-  const initial = Array.from(name.trim())[0] ?? '?'
+  // Glyph scales with the circle: 15px in a 24px card head, 44px in an 84px profile.
+  const glyphSize = Math.max(11, Math.round(size * 0.5))
   return (
     <span
-      className={cn('avatar', mine && 'avatar--mine')}
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }}
+      className={cn('avatar', 'avatar--icon', mine && 'avatar--mine')}
+      style={{ width: size, height: size }}
       aria-hidden="true"
     >
-      {initial.toUpperCase()}
+      <User size={glyphSize} strokeWidth={1.9} />
     </span>
   )
 }

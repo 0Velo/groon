@@ -36,7 +36,7 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
   const animatedPnl = useAnimatedNumber(pnl)
   const tone = pnl === null ? 'flat' : pnl > 0.05 ? 'up' : pnl < -0.05 ? 'down' : 'flat'
   // Border beam (Magic UI / beam.jakubantalik, kept subtle): admin cards get
-  // a slow gold beam, strongly profitable open cards a green one.
+  // a slow silver beam, strongly profitable open cards a green one.
   const beam = !closed && (authorIsAdmin ? 'is-beam-admin' : pnl !== null && pnl >= 5 ? 'is-beam-profit' : null)
   const precision = precisionFor(live ?? signal.entry)
   const stopped = !closed && live !== undefined && (signal.side === 'long' ? live <= signal.sl : live >= signal.sl)
@@ -63,34 +63,36 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
     value === null ? '—' : `${value > 0 ? '+' : ''}${value.toFixed(1)}%`
 
   return (
-    <button
-      type="button"
+    // Card is an <article> acting as a button (same pattern as CloseCard), so
+    // the author / manage / delete / social controls can be real <buttons>.
+    <article
       className={cn('signal-card', stopped && 'is-stopped', closed && 'is-closed', beam)}
+      role="button"
+      tabIndex={0}
       onClick={() => onOpen(signal)}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          onOpen(signal)
+        }
+      }}
       aria-label={`${baseOf(signal.instId)} ${signal.side === 'long' ? '롱' : '숏'} 타점을 차트로 열기`}
     >
-      <span className="sig-head">
-        <span
+      <div className="sig-head">
+        <button
+          type="button"
           className="author-name-btn"
-          role="button"
-          tabIndex={0}
           aria-label={`${signal.author} 프로필 보기`}
           onClick={(event) => {
             event.stopPropagation()
             onOpenProfile?.()
           }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault()
-              event.stopPropagation()
-              onOpenProfile?.()
-            }
-          }}
         >
           <Avatar name={signal.author} size={24} mine={mine} photo={photo} />
           <span className="sig-author">{signal.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
           {authorIsAdmin ? <AdminBadge /> : null}
-        </span>
+        </button>
         <span className="sig-time">{timeAgo(signal.createdAt, now)}</span>
         {closed ? (
           <span className="closed-badge">
@@ -99,53 +101,37 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
         ) : null}
         <span className={cn('sig-pnl num', tone)}>{fmtPnl(animatedPnl)}</span>
         {onManage && !closed ? (
-          <span
+          <button
+            type="button"
             className="sig-manage"
-            role="button"
-            tabIndex={0}
             aria-label="내 타점 관리"
             title="내 타점 관리"
             onClick={(event) => {
               event.stopPropagation()
               onManage()
             }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault()
-                event.stopPropagation()
-                onManage()
-              }
-            }}
           >
             <MoreHorizontal size={15} strokeWidth={2.2} />
             관리
-          </span>
+          </button>
         ) : null}
         {onDelete ? (
-          <span
+          <button
+            type="button"
             className="sig-delete"
-            role="button"
-            tabIndex={0}
             aria-label="타점 삭제"
             title="타점 삭제"
             onClick={(event) => {
               event.stopPropagation()
               onDelete()
             }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault()
-                event.stopPropagation()
-                onDelete()
-              }
-            }}
           >
             <Trash2 size={14} strokeWidth={1.9} />
-          </span>
+          </button>
         ) : null}
-      </span>
+      </div>
 
-      <span className="sig-main">
+      <div className="sig-main">
         <span className="sig-symbol">{baseOf(signal.instId)}</span>
         <span className={cn('side-pill', signal.side)}>{signal.side === 'long' ? '롱' : '숏'}</span>
         <span className="sig-lev num">{signal.leverage}x</span>
@@ -156,9 +142,9 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
               ? '—'
               : fmtPrice(live, precision)}
         </span>
-      </span>
+      </div>
 
-      <span className="sig-levels">
+      <div className="sig-levels">
         <span className="sig-level">
           <span className="sig-level-label">진입</span>
           <span className="sig-level-value num">{fmtPrice(signal.entry, precision)}</span>
@@ -171,11 +157,11 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
           <span className="sig-level-label">손절</span>
           <span className="sig-level-value num down">{fmtPrice(signal.sl, precision)}</span>
         </span>
-      </span>
+      </div>
 
-      {signal.note ? <span className="sig-note">{signal.note}</span> : null}
+      {signal.note ? <p className="sig-note">{signal.note}</p> : null}
 
-      <span className={cn('sig-track-wrap', closed && 'is-closed')} aria-hidden="true">
+      <div className={cn('sig-track-wrap', closed && 'is-closed')} aria-hidden="true">
         <span
           className="sig-track-entry-label"
           style={{ left: `clamp(13px, ${entryPos}%, calc(100% - 13px))` }}
@@ -203,10 +189,10 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
             목표까지 <strong>{fmtDist(distTp)}</strong>
           </span>
         </span>
-      </span>
+      </div>
       {onLike && onComments ? (
-        <SocialBar asSpan likeCount={likeCount} liked={liked} commentCount={commentCount} onLike={onLike} onComments={onComments} className="social-bar--card" />
+        <SocialBar likeCount={likeCount} liked={liked} commentCount={commentCount} onLike={onLike} onComments={onComments} className="social-bar--card" />
       ) : null}
-    </button>
+    </article>
   )
 }
