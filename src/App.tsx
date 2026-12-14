@@ -41,6 +41,22 @@ export default function App() {
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin')
   const [toast, setToast] = useState<string | null>(null)
 
+  // Keep the composer above the on-screen keyboard: track the visual
+  // viewport height (100dvh alone does not shrink reliably on iOS Safari).
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const apply = () => {
+      document.documentElement.style.setProperty('--vvh', `${viewport.height}px`)
+    }
+    apply()
+    viewport.addEventListener('resize', apply)
+    return () => {
+      viewport.removeEventListener('resize', apply)
+      document.documentElement.style.removeProperty('--vvh')
+    }
+  }, [])
+
   // Live PnL for trade cards of any coin in the feed, not just popular ones.
   useEffect(() => {
     for (const item of feed.items) {
