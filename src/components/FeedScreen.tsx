@@ -244,7 +244,9 @@ export function FeedScreen({
               prev.author === item.author &&
               item.createdAt - prev.createdAt < 5 * 60 * 1000
             const pub = profileMap[item.author]
-            const mine = item.author === name
+            // Own item: nickname match, or (admin) the item's admin snapshot —
+            // covers nickname changes where author no longer equals my name.
+            const mine = item.author === name || (isAdmin && item.authorIsAdmin === true)
             const authorPhoto = mine ? photo : item.authorAvatar ?? pub?.avatarUrl ?? null
             const authorIsAdmin = item.authorIsAdmin === true || pub?.isAdmin === true || (mine && isAdmin)
             const openProfile = () =>

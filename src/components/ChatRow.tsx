@@ -56,8 +56,8 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
             </button>
             <span className="chat-time">{timeAgo(item.createdAt, now)}</span>
             {onDelete ? (
-              <button type="button" className="icon-btn icon-btn--sm" aria-label="채팅 삭제" onClick={onDelete}>
-                <Trash2 size={14} strokeWidth={1.9} />
+              <button type="button" className="chat-delete" aria-label="채팅 삭제" title="삭제" onClick={onDelete}>
+                <Trash2 size={13} strokeWidth={1.9} />
               </button>
             ) : null}
           </div>
@@ -66,11 +66,12 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
           // row's top-right instead of forcing a meta line back in.
           <button
             type="button"
-            className="icon-btn icon-btn--sm chat-delete-float"
+            className="chat-delete chat-delete-float"
             aria-label="채팅 삭제"
+            title="삭제"
             onClick={onDelete}
           >
-            <Trash2 size={14} strokeWidth={1.9} />
+            <Trash2 size={13} strokeWidth={1.9} />
           </button>
         ) : null}
         {item.text ? <p className="chat-text">{item.text}</p> : null}

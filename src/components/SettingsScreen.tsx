@@ -149,9 +149,9 @@ export function SettingsScreen({
         <SettingsSection title="화면 및 차트">
           <div className="settings-row settings-row--stack">
             <span className="settings-row-text">
-              <span className="settings-row-label">차트 타임프레임</span>
+              <span className="settings-row-label">차트에 보일 타임프레임 선택</span>
               <span className="settings-row-hint">
-                차트에 보일 타임프레임 {settings.visibleTimeframes.length}개 선택됨 ({MIN_VISIBLE_TIMEFRAMES}~
+                1분봉~월봉 중 차트 바에 보일 것만 골라요 · {settings.visibleTimeframes.length}개 선택됨 ({MIN_VISIBLE_TIMEFRAMES}~
                 {MAX_VISIBLE_TIMEFRAMES}개)
               </span>
             </span>

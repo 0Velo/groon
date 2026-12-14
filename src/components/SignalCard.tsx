@@ -111,7 +111,8 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
               }
             }}
           >
-            <MoreHorizontal size={17} strokeWidth={2} />
+            <MoreHorizontal size={15} strokeWidth={2.2} />
+            관리
           </span>
         ) : null}
         {onDelete ? (
