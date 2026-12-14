@@ -481,40 +481,146 @@ input {
   color: #c7c7cc;
 }
 
+/* Price track: 손절 zone / 진입 / 목표 zone on a low→high price axis.
+   Shorts mirror automatically (목표 left, 손절 right). */
+.sig-track-wrap {
+  position: relative;
+  display: block;
+  margin-top: 7px;
+  padding-top: 15px;
+}
+
+.sig-track-entry-label {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
 .sig-track {
   position: relative;
   display: block;
-  height: 3px;
-  margin-top: 11px;
-  border-radius: 2px;
+  height: 6px;
+}
+
+.sig-track-rail {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 999px;
   background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+
+.sig-track-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.sig-track-zone.is-loss {
+  background: rgba(255, 69, 58, 0.22);
+}
+
+.sig-track-zone.is-profit {
+  background: rgba(48, 209, 88, 0.2);
+}
+
+/* Progress from entry to the current price, tinted by PnL sign. */
+.sig-track-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: var(--text-3);
+  transition: left 0.45s var(--ease-out), width 0.45s var(--ease-out), background 0.25s ease;
+}
+
+.sig-track-fill.up {
+  background: rgba(48, 209, 88, 0.85);
+}
+
+.sig-track-fill.down {
+  background: rgba(255, 69, 58, 0.85);
 }
 
 .sig-track-entry {
   position: absolute;
-  top: -3px;
-  width: 1px;
-  height: 9px;
-  background: rgba(255, 255, 255, 0.34);
+  top: 50%;
+  width: 2px;
+  height: 12px;
+  border-radius: 1px;
+  transform: translate(-50%, -50%);
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
 }
 
 .sig-track-px {
   position: absolute;
   top: 50%;
-  width: 7px;
-  height: 7px;
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--surface);
   border-radius: 50%;
   transform: translate(-50%, -50%);
   background: var(--text-2);
-  transition: left 0.45s var(--ease-out), background 0.25s ease;
+  transition: left 0.45s var(--ease-out), background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.sig-track-px::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: #ffffff;
 }
 
 .sig-track-px.up {
   background: var(--green);
+  box-shadow: 0 0 0 3px rgba(48, 209, 88, 0.18), 0 0 10px rgba(48, 209, 88, 0.45);
 }
 
 .sig-track-px.down {
   background: var(--red);
+  box-shadow: 0 0 0 3px rgba(255, 69, 58, 0.18), 0 0 10px rgba(255, 69, 58, 0.45);
+}
+
+.sig-track-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--text-3);
+}
+
+.sig-track-dist strong {
+  font-weight: 650;
+}
+
+.sig-track-dist.is-loss strong {
+  color: rgba(255, 105, 97, 0.95);
+}
+
+.sig-track-dist.is-profit strong {
+  color: rgba(94, 222, 128, 0.95);
+}
+
+/* Closed: marker frozen at the close price, everything muted, no glow. */
+.sig-track-wrap.is-closed .sig-track-rail,
+.sig-track-wrap.is-closed .sig-track-meta {
+  opacity: 0.55;
+}
+
+.sig-track-wrap.is-closed .sig-track-px {
+  box-shadow: none;
+  opacity: 0.75;
 }
 
 /* ---------------------------------------------------------------- composer */
@@ -2350,3 +2456,404 @@ input {
 .confirm-btn:active {
   transform: scale(0.97);
 }
+
+/* ---------------------------------------------------------------- chat image */
+.chat-image-btn {
+  display: block;
+  margin-top: 6px;
+  padding: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  max-width: min(320px, 100%);
+  transition: transform 0.12s ease, opacity 0.15s ease;
+  animation: cardIn 0.3s var(--ease-out) both;
+}
+.chat-image-btn:active { transform: scale(0.985); opacity: 0.9; }
+.chat-image {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  object-fit: cover;
+  border-radius: 14px;
+  background: var(--surface);
+}
+.image-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.image-viewer-img {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 14px;
+  object-fit: contain;
+  animation: authPop 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.image-viewer-close {
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top));
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(38, 38, 40, 0.9);
+  color: var(--text);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+.image-viewer-close:active { transform: scale(0.94); }
+
+/* composer becomes a column: optional preview row + controls row */
+.composer { flex-direction: column; align-items: stretch; gap: 8px; }
+.composer-row { display: flex; align-items: center; gap: 8px; }
+.composer-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 14px;
+  background: var(--surface);
+  animation: rowIn 0.22s var(--ease-out) both;
+}
+.composer-preview-img {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.composer-preview-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.attach-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-2);
+  transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease;
+}
+.attach-btn:active:not(:disabled) { transform: scale(0.94); background: var(--surface-2); }
+.attach-btn:disabled { opacity: 0.45; cursor: default; }
+
+/* ---------------------------------------------------------------- UI/UX polish pass
+   Native-app finish: clearer hierarchy, quieter surfaces, scannable signal
+   cards, roomier chat, consistent radius/hairlines. Identity unchanged. */
+:root {
+  --text-2: #a1a1aa;
+  --text-3: #7c7c84;
+  --radius-card: 18px;
+  --radius-control: 12px;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 28px rgba(0, 0, 0, 0.28);
+}
+body { letter-spacing: -0.011em; }
+:focus-visible { outline-color: rgba(255,255,255,.55); outline-offset: 3px; }
+button, a, input { -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) {
+  .chip:hover, .ghost-btn:hover, .attach-btn:hover { background: var(--surface-2); color: var(--text); }
+  .signal-card:hover { background: #212124; }
+  .chat-row:hover { background: rgba(255,255,255,.022); }
+  .tab:hover { color: var(--text-2); }
+  .primary-btn:hover:not(:disabled), .share-btn:hover, .login-pill:hover { background: #f2f2f7; }
+  .settings-row--link:hover { background: rgba(255,255,255,.04); }
+}
+/* Feed header: title left, actions quiet; filter sits on its own rhythm */
+.feed-head { padding-bottom: 6px; }
+.brand { font-size: 21px; font-weight: 750; }
+.live { border: 1px solid var(--line-soft); letter-spacing: .01em; }
+.feed-filter { padding-bottom: 10px; }
+.segmented { border: 1px solid var(--line-soft); border-radius: 11px; }
+.segmented-item { height: 34px; font-size: 13.5px; }
+.feed-list { padding-top: 4px; scroll-behavior: smooth; }
+.chat-row { padding-top: 12px; border-radius: 0; transition: background .15s ease; }
+.chat-row.is-grouped { padding-top: 3px; }
+.chat-name { font-size: 13.5px; letter-spacing: -.01em; }
+.chat-time { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.chat-text { max-width: 62ch; font-size: 15.5px; line-height: 1.52; color: #f2f2f7; word-break: keep-all; overflow-wrap: anywhere; }
+.chat-image-btn { border: 1px solid var(--line-soft); box-shadow: var(--shadow-card); }
+.feed-empty, .picker-empty { padding: 64px 28px; text-align: center; animation: rowIn .3s var(--ease-out) both; }
+.feed-empty-title { font-size: 15px; font-weight: 650; color: var(--text-2); letter-spacing: -.01em; }
+.feed-empty-hint { margin-top: 6px; font-size: 13px; line-height: 1.5; color: var(--text-3); word-break: keep-all; }
+/* Signal card: 2-second scan — symbol/side/PnL first, levels in inset panel */
+.signal-card { border: 1px solid var(--line-soft); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 13px 15px 14px; }
+.sig-author { color: var(--text-2); font-weight: 600; }
+.sig-pnl { padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.06); font-size: 14.5px; }
+.sig-pnl.up { background: rgba(48,209,88,.13); }
+.sig-pnl.down { background: rgba(255,69,58,.13); }
+.sig-symbol { font-size: 17px; font-weight: 750; }
+.sig-price { font-size: 15px; font-weight: 650; color: var(--text); }
+.sig-levels { gap: 0; margin-top: 11px; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.28); }
+.sig-level + .sig-level { border-left: 1px solid var(--line-soft); padding-left: 12px; }
+.sig-level-label { font-size: 10.5px; font-weight: 600; letter-spacing: .04em; }
+.sig-level-value { font-size: 13.5px; font-weight: 700; }
+.sig-note { color: #d1d1d6; word-break: keep-all; }
+.sig-delete { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; margin:-4px -6px -4px 0; border-radius:50%; color:var(--text-3); }
+.sig-delete:hover, .sig-delete:focus-visible { color: var(--red); background: rgba(255,69,58,.12); }
+/* Composer: calmer, bigger input, safe-area aware */
+.composer { padding-top: 10px; border-top-color: var(--line-soft); }
+.composer-input { border-color: var(--line-soft); background: #171719; }
+.share-btn { box-shadow: 0 6px 18px rgba(255,255,255,.10); }
+.attach-btn { border: 1px solid var(--line-soft); }
+/* Tab bar: active dot + label weight */
+.tab { position: relative; font-weight: 600; }
+.tab.is-active::after { content:''; position:absolute; bottom:1px; width:4px; height:4px; border-radius:50%; background:#fff; }
+/* Chart: quote hierarchy, summary as quiet strip, skeleton loading */
+.chip { border: 1px solid var(--line-soft); height: 32px; }
+.chip.is-active { border-color: transparent; }
+.quote-price { font-size: 28px; font-weight: 750; }
+.summary { padding: 9px 11px; border: 1px solid var(--line-soft); border-radius: 12px; background: rgba(28,28,30,.72); }
+.summary-main { font-size: 14px; }
+.summary-sub { color: var(--text-2); }
+.signal-banner { border: 1px solid var(--line-soft); border-radius: 14px; padding: 10px 12px; }
+.legend { color: var(--text-3); font-weight: 550; }
+.chart-skeleton { align-items: stretch; justify-content: center; gap: 14px; padding: 28px; background: transparent; }
+.skeleton-line { display:block; height:12px; width:72%; border-radius:999px; background:linear-gradient(90deg,var(--surface) 25%,var(--surface-2) 50%,var(--surface) 75%); background-size:200% 100%; animation:shimmer 1.4s ease-in-out infinite; }
+.skeleton-line--wide { width: 92%; height: 18px; }
+.skeleton-line--short { width: 44%; }
+@keyframes shimmer { from { background-position: 120% 0; } to { background-position: -80% 0; } }
+/* Sheets/forms: 16px inputs (no iOS zoom), clearer labels, hairline head */
+.sheet { border-top: 1px solid var(--line-soft); box-shadow: 0 -18px 50px rgba(0,0,0,.5); }
+.sheet-head { border-bottom: 1px solid var(--line-soft); margin-bottom: 4px; }
+.sheet-title { font-size: 18px; font-weight: 700; }
+.field-input, .auth-input { font-size: 16px; border-radius: var(--radius-control); }
+.field-label, .auth-label { font-weight: 600; color: var(--text-2); }
+.primary-btn { border-radius: 14px; font-weight: 700; box-shadow: 0 8px 22px rgba(255,255,255,.08); }
+.side-btn { border-radius: var(--radius-control); }
+.coin-row { border-top: 1px solid var(--line-soft); }
+.coin-row:first-of-type { border-top: 0; }
+/* Settings/admin: iOS grouped rhythm, BITBACK rows read as external links */
+.settings-section-title { text-transform: uppercase; letter-spacing: .06em; font-size: 11.5px; color: var(--text-3); }
+.settings-group, .settings-account { border: 1px solid var(--line-soft); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.settings-row { min-height: 52px; }
+.settings-row-hint { color: var(--text-3); }
+.toast { max-width: calc(100vw - 40px); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 14px 36px rgba(0,0,0,.55); text-align:center; line-height:1.35; }
+.image-viewer .confirm-backdrop { backdrop-filter: blur(10px); background: rgba(0,0,0,.82); }
+@media (max-width: 380px) {
+  .share-btn { padding: 0 10px; }
+  .quote-price { font-size: 25px; }
+  .sig-level-value { font-size: 12.5px; }
+}
+@media (min-width: 1024px) {
+  .feed-list, .settings-scroll, .sheet-body { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.16) transparent; }
+  .signal-card { border-radius: 20px; }
+}
+
+/* ---------------------------------------------------------------- layout gap fix
+   Screenshot: stray clipped row under the segmented menu + dead black band
+   under the tab bar on iPhone. */
+html, body, #root { height: 100%; }
+.app {
+  position: fixed;
+  inset: 0;
+  height: 100vh;
+  height: 100svh;
+  height: var(--vvh, 100dvh);
+}
+/* Segmented menu sits tight; the scroll area starts right below it with a
+   hairline + top fade so a half-clipped previous row reads as scroll, not
+   stray dots floating in a gap. */
+.feed-filter { padding-bottom: 6px; }
+.feed-list {
+  border-top: 1px solid var(--line-soft);
+  padding-top: 8px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14px);
+  mask-image: linear-gradient(to bottom, transparent, #000 14px);
+}
+/* Tab bar hugs the bottom: only the home-indicator safe area below labels. */
+.tabbar { padding-bottom: env(safe-area-inset-bottom); }
+.tab { min-height: 46px; padding-bottom: 2px; }
+/* Grouped admin delete floats instead of reopening the meta line. */
+.chat-row { position: relative; }
+.chat-delete-float { position: absolute; top: 0; right: 10px; }
+/* Composer: '타점' pill + attach stay compact, input takes the rest. */
+.composer-row { gap: 7px; }
+.share-btn { padding: 0 11px; }
+.attach-btn { width: 40px; height: 40px; }
+.composer-input { flex: 1 1 auto; min-width: 0; }
+
+/* Timeframes: chart bar (selected 3-8, scrollable) + 전체 grid + settings toggles */
+.tf-bar { display:flex; gap:4px; overflow-x:auto; scrollbar-width:none; padding:2px; border:1px solid var(--line-soft); border-radius:11px; background:var(--surface); max-width:100%; }
+.tf-bar::-webkit-scrollbar { display:none; }
+.tf-chip { flex:none; height:28px; padding:0 10px; border-radius:8px; font-size:12.5px; font-weight:600; color:var(--text-2); transition:background .16s ease,color .16s ease,transform .12s ease; }
+.tf-chip:active { transform:scale(.96); }
+.tf-chip.is-active { background:var(--surface-3); color:var(--text); }
+.tf-chip--more { color:var(--text-3); }
+.tf-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; padding:6px 0 10px; }
+.tf-grid-item { height:42px; border-radius:12px; background:var(--surface-2); font-size:14px; font-weight:650; color:var(--text-2); transition:background .15s ease,color .15s ease,transform .12s ease; }
+.tf-grid-item:active { transform:scale(.96); }
+.tf-grid-item.is-active { background:var(--accent); color:var(--accent-ink); }
+.settings-row--stack { flex-direction:column; align-items:stretch; gap:10px; padding-top:12px; padding-bottom:12px; }
+.tf-toggle-grid { display:flex; flex-wrap:wrap; gap:7px; }
+.tf-toggle { min-width:48px; height:34px; padding:0 10px; border-radius:999px; border:1px solid var(--line-soft); background:var(--surface-2); font-size:13px; font-weight:650; color:var(--text-3); transition:background .15s ease,color .15s ease,transform .12s ease,opacity .15s ease; }
+.tf-toggle:active:not(:disabled) { transform:scale(.95); }
+.tf-toggle.is-on { background:var(--accent); border-color:transparent; color:var(--accent-ink); }
+.tf-toggle:disabled { opacity:.35; cursor:default; }
+.quote-row { gap:10px; }
+.quote-row .tf-bar { margin-left:auto; }
+
+/* ADMIN badge + author profile affordances */
+.admin-badge { display:inline-flex; align-items:center; gap:3px; flex:none; padding:2px 7px; border-radius:999px; background:rgba(245,197,66,.16); border:1px solid rgba(245,197,66,.38); color:#f5c542; font-size:9.5px; font-weight:800; letter-spacing:.06em; line-height:1.5; vertical-align:middle; }
+.admin-badge--compact { padding:1px 5px; font-size:8.5px; }
+.author-avatar-btn { flex:none; border-radius:50%; transition:transform .12s ease; }
+.author-avatar-btn:active { transform:scale(.93); }
+.author-name-btn { display:inline-flex; align-items:center; gap:5px; min-width:0; border-radius:6px; }
+.avatar-btn { position:relative; }
+.avatar-crown { position:absolute; right:-1px; bottom:-1px; display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; border-radius:50%; background:#f5c542; color:#1c1c1e; border:2px solid #000; }
+.account-name { display:flex; align-items:center; gap:7px; }
+.settings-row-label--inline { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.profile-preview { flex-direction:column; align-items:center; gap:8px; }
+/* Profile detail */
+.profile-detail-head { display:flex; flex-direction:column; align-items:center; gap:8px; padding:6px 0 14px; text-align:center; }
+.profile-detail-name-row { display:flex; align-items:center; gap:7px; }
+.profile-detail-name { font-size:19px; font-weight:750; letter-spacing:-.02em; }
+.profile-detail-joined { font-size:12.5px; color:var(--text-3); }
+.profile-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.profile-stat { display:flex; flex-direction:column; gap:3px; padding:11px 12px; border-radius:14px; background:var(--surface); border:1px solid var(--line-soft); }
+.profile-stat--wide { grid-column:span 3; align-items:center; padding:14px 12px; }
+.profile-stat-label { font-size:11px; font-weight:600; letter-spacing:.03em; color:var(--text-3); }
+.profile-stat-value { font-size:16px; font-weight:750; letter-spacing:-.01em; }
+.profile-stat--wide .profile-stat-value { font-size:26px; }
+.profile-stat-value.up, .profile-recent-pnl.up { color:var(--green); }
+.profile-stat-value.down, .profile-recent-pnl.down { color:var(--red); }
+.profile-recent-title { margin:18px 2px 8px; font-size:13px; font-weight:700; color:var(--text-2); }
+.profile-recent { display:flex; flex-direction:column; border-radius:14px; background:var(--surface); border:1px solid var(--line-soft); overflow:hidden; }
+.profile-recent-row { display:flex; align-items:center; gap:8px; width:100%; padding:11px 13px; text-align:left; transition:background .14s ease; }
+.profile-recent-row + .profile-recent-row { border-top:1px solid var(--line-soft); }
+.profile-recent-row:active { background:var(--surface-2); }
+.profile-recent-symbol { font-size:14.5px; font-weight:750; }
+.profile-recent-lev { font-size:12px; color:var(--text-3); }
+.profile-recent-time { font-size:11.5px; color:var(--text-3); }
+.profile-recent-pnl { margin-left:auto; font-size:14px; font-weight:700; }
+/* Chart pinch zooms the chart, not the page: canvas owns all touches.
+   The app shell is fixed-height with internal pane scroll, and the chart
+   pane itself does not page-scroll, so touch-action:none here does not
+   trap vertical scrolling elsewhere. */
+.chart-stack, .chart-main, .rsi-host { touch-action:none; overscroll-behavior:contain; }
+.chart-main canvas, .rsi-host canvas { touch-action:none; }
+
+/* Own-signal management + closed state + close announcement */
+.closed-badge { display:inline-flex; align-items:center; flex:none; padding:2px 7px; border-radius:999px; background:rgba(255,255,255,.09); border:1px solid var(--line-soft); color:var(--text-2); font-size:10px; font-weight:700; letter-spacing:.02em; }
+.signal-card.is-closed { opacity:.78; }
+.sig-manage { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; margin:-4px -6px -4px 0; border-radius:50%; color:var(--text-3); flex:none; }
+.sig-manage:hover, .sig-manage:focus-visible { color:var(--text); background:rgba(255,255,255,.08); }
+.reply-quote { display:inline-flex; margin-top:6px; padding:5px 10px; border-radius:999px; border:1px solid var(--line-soft); background:var(--surface); color:var(--text-2); font-size:12px; font-weight:650; transition:background .14s ease,transform .12s ease; }
+.reply-quote:active { transform:scale(.96); background:var(--surface-2); }
+.manage-head { display:flex; align-items:center; gap:8px; padding:2px 0 4px; }
+.manage-symbol { font-size:19px; font-weight:750; letter-spacing:-.02em; }
+.manage-lev { font-size:12.5px; color:var(--text-3); }
+.manage-pnl { margin-left:auto; font-size:17px; font-weight:750; }
+.manage-pnl.up { color:var(--green); }
+.manage-pnl.down { color:var(--red); }
+.manage-fields { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:12px 0; }
+.manage-confirm { display:flex; gap:8px; }
+.manage-confirm .confirm-btn { flex:1; }
+.danger-btn { width:100%; height:50px; border-radius:14px; background:rgba(255,69,58,.14); border:1px solid rgba(255,69,58,.35); color:var(--red); font-size:15px; font-weight:700; transition:transform .12s ease,background .14s ease; }
+.danger-btn:active:not(:disabled) { transform:scale(.985); }
+.danger-btn:disabled { opacity:.45; cursor:default; }
+
+/* ---------------------------------------------------------------- component patterns
+   Adopted tastefully from the user's reference list, implemented in the
+   existing CSS (no Tailwind migration — styles.css stays the design system):
+   - shadcn/ui: card / badge / button / sheet / tabs(segmented) / avatar /
+     skeleton / toast / separator proportions and states.
+   - Magic UI + beam.jakubantalik: border beam + number ticker, toned down.
+   - Gestalt / LINE DS: grouped rows, hairline separators, quiet surfaces.
+   Icons stay the existing 3D images; Lucide only for small UI glyphs. */
+
+/* Border beam: a slow light travelling the card edge. Admin = gold,
+   strongly profitable open signal = green. Mask keeps it on the border. */
+@property --beam-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+.signal-card.is-beam-admin,
+.signal-card.is-beam-profit {
+  position: relative;
+}
+.signal-card.is-beam-admin::before,
+.signal-card.is-beam-profit::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: beamSpin 7s linear infinite;
+}
+.signal-card.is-beam-admin::before {
+  background: conic-gradient(
+    from var(--beam-angle),
+    transparent 0deg,
+    rgba(245, 197, 66, 0.55) 55deg,
+    transparent 120deg,
+    transparent 360deg
+  );
+}
+.signal-card.is-beam-profit::before {
+  background: conic-gradient(
+    from var(--beam-angle),
+    transparent 0deg,
+    rgba(48, 209, 88, 0.5) 55deg,
+    transparent 120deg,
+    transparent 360deg
+  );
+}
+@keyframes beamSpin {
+  to { --beam-angle: 360deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signal-card.is-beam-admin::before,
+  .signal-card.is-beam-profit::before { animation: none; opacity: 0.5; }
+}
+
+/* shadcn-style state polish: segmented thumb lift, toast elevation,
+   composer focus ring, sheet top radius, badge hairlines. */
+.segmented { background: rgba(28, 28, 30, 0.72); }
+.segmented-thumb {
+  background: var(--surface-3);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.toast {
+  background: rgba(44, 44, 46, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.composer-input {
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+.composer-input:focus {
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
+  outline: none;
+}
+.sheet { border-radius: 22px 22px 0 0; }
+.side-pill, .sig-lev, .live { border: 1px solid var(--line-soft); }
+.tab { transition: color 0.18s ease, transform 0.12s ease; }
+.tab:active { transform: scale(0.96); }
+.tab .tab-icon { transition: transform 0.22s var(--ease-spring), opacity 0.18s ease; }
+.tab.is-active .tab-icon { transform: translateY(-1px) scale(1.06); }
+.primary-btn, .share-btn, .login-pill { transition: background 0.15s ease, transform 0.12s ease, opacity 0.15s ease; }
+.primary-btn:active:not(:disabled) { transform: scale(0.985); }
+.primary-btn:disabled { opacity: 0.45; }

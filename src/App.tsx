@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { notificationsSupported, showLocalNotification, subscribePush } from './lib/notify'
+import { fetchOwnAvatarUrl, uploadAvatar } from './lib/avatarRemote'
 import type { SignalItem, TimeframeKey } from './lib/types'
+import type { PreparedImage } from './lib/image'
 import type { Session } from './lib/auth'
 import { DEFAULT_INST } from './lib/symbols'
 import { haptic } from './lib/feedback'
@@ -16,6 +19,9 @@ import { AuthSheet } from './components/AuthSheet'
 import { ChartScreen } from './components/ChartScreen'
 import { FeedScreen } from './components/FeedScreen'
 import { ProfileSheet } from './components/ProfileSheet'
+import { ProfileDetailSheet, type ProfileTarget } from './components/ProfileDetailSheet'
+import { isLocalNicknameTaken } from './lib/auth'
+import { isNicknameTaken } from './lib/avatarRemote'
 import { SettingsScreen } from './components/SettingsScreen'
 import { Sheet } from './components/Sheet'
 import { SignalSheet } from './components/SignalSheet'
@@ -23,9 +29,9 @@ import { TabBar, type Tab } from './components/TabBar'
 
 export default function App() {
   const { prices, status, ensureTicker } = useMarket()
-  const feed = useFeed(prices)
   const auth = useAuth()
   const avatar = useAvatar(auth.session?.email ?? null)
+  const feed = useFeed(prices, avatar.photo?.startsWith('http') ? avatar.photo : null, auth.isAdmin)
   const { settings, update } = useSettings()
   const desktop = useMediaQuery('(min-width: 1024px)')
 
@@ -35,24 +41,43 @@ export default function App() {
   const [activeSignal, setActiveSignal] = useState<SignalItem | null>(null)
   const [shareOpen, setShareOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [profileTarget, setProfileTarget] = useState<ProfileTarget | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [authOpen, setAuthOpen] = useState(false)
   const [adminOpen, setAdminOpen] = useState(false)
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin')
   const [toast, setToast] = useState<string | null>(null)
+  const [hitPrompt, setHitPrompt] = useState<{ signal: SignalItem; reason: 'tp' | 'sl'; price: number } | null>(null)
+  const hitPromptedRef = useRef<Set<string>>(new Set())
 
-  // Keep the composer above the on-screen keyboard: track the visual
-  // viewport height (100dvh alone does not shrink reliably on iOS Safari).
+  // Keep the composer above the on-screen keyboard. Only shrink the app
+  // when the visual viewport is clearly keyboard-sized: pinning --vvh to
+  // visualViewport.height unconditionally left a dead black band under the
+  // tab bar on iOS standalone (visualViewport can report less than the
+  // screen even with no keyboard). No keyboard -> 100dvh fills the screen.
   useEffect(() => {
     const viewport = window.visualViewport
     if (!viewport) return
     const apply = () => {
-      document.documentElement.style.setProperty('--vvh', `${viewport.height}px`)
+      const keyboard = window.innerHeight - viewport.height > 80
+      if (keyboard) {
+        document.documentElement.style.setProperty('--vvh', `${viewport.height}px`)
+      } else {
+        document.documentElement.style.removeProperty('--vvh')
+      }
     }
     apply()
+    const timer = window.setTimeout(apply, 300)
     viewport.addEventListener('resize', apply)
+    viewport.addEventListener('scroll', apply)
+    window.addEventListener('resize', apply)
+    window.addEventListener('orientationchange', apply)
     return () => {
+      window.clearTimeout(timer)
       viewport.removeEventListener('resize', apply)
+      viewport.removeEventListener('scroll', apply)
+      window.removeEventListener('resize', apply)
+      window.removeEventListener('orientationchange', apply)
       document.documentElement.style.removeProperty('--vvh')
     }
   }, [])
@@ -71,6 +96,62 @@ export default function App() {
   }, [toast])
 
   const notify = useCallback((message: string) => setToast(message), [])
+
+  // PWA notifications: new signals (and chat mentions of my nickname) from
+  // other people, only while the app is in the background. Initial load
+  // is skipped so history does not notify.
+  const seenFeedIds = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    const ids = new Set(feed.items.map((item) => item.id))
+    if (seenFeedIds.current === null) {
+      seenFeedIds.current = ids
+      return
+    }
+    const fresh = feed.items.filter((item) => !seenFeedIds.current!.has(item.id))
+    seenFeedIds.current = ids
+    if (!settings.signalPush || !document.hidden || fresh.length === 0) return
+    for (const item of fresh) {
+      if (item.author === feed.name) continue
+      if (item.kind === 'signal') {
+        void showLocalNotification(
+          `새 타점 · ${item.instId.replace('-USDT-SWAP', '')} ${item.side === 'long' ? '롱' : '숏'}`,
+          `${item.author} 님이 타점을 공유했어요`,
+          `signal-${item.id}`,
+        )
+      } else if (item.text && feed.name && item.text.includes(feed.name)) {
+        void showLocalNotification(`${item.author} 님이 언급했어요`, item.text.slice(0, 80), `chat-${item.id}`)
+      }
+    }
+  }, [feed.items, feed.name, settings.signalPush])
+
+  // Own open signal reaches TP/SL while the app is open: ask, never
+  // auto-close (wick disputes). Once per signal+level per session.
+  useEffect(() => {
+    if (!auth.session || hitPrompt) return
+    for (const item of feed.items) {
+      if (item.kind !== 'signal' || item.author !== feed.name || item.status === 'closed') continue
+      const live = prices[item.instId]?.last
+      if (live === undefined) continue
+      const reason: 'tp' | 'sl' | null =
+        item.side === 'long'
+          ? live >= item.tp
+            ? 'tp'
+            : live <= item.sl
+              ? 'sl'
+              : null
+          : live <= item.tp
+            ? 'tp'
+            : live >= item.sl
+              ? 'sl'
+              : null
+      if (!reason) continue
+      const key = `${item.id}:${reason}`
+      if (hitPromptedRef.current.has(key)) continue
+      hitPromptedRef.current.add(key)
+      setHitPrompt({ signal: item, reason, price: live })
+      break
+    }
+  }, [auth.session, feed.items, feed.name, hitPrompt, prices])
 
   // Feed insert/load failures surface through the existing toast.
   useEffect(() => {
@@ -143,20 +224,33 @@ export default function App() {
   )
 
   const sendChat = useCallback(
-    (text: string) => {
-      if (requireLogin()) return
-      feed.sendChat(text)
+    async (text: string, image?: PreparedImage) => {
+      if (requireLogin()) return false
+      return feed.sendChat(text, image)
     },
     [feed, requireLogin],
   )
 
+  // Returns an error message to show in the sheet, or null on success.
   const saveName = useCallback(
-    (name: string) => {
-      const next = auth.session ? name.trim().slice(0, 12) : name
-      feed.rename(next)
-      if (auth.session) auth.rename(next)
+    async (name: string): Promise<string | null> => {
+      const next = name.trim().slice(0, auth.session ? 12 : 16)
+      if (!next) return '닉네임을 입력해 주세요'
+      if (auth.session) {
+        const result = await auth.rename(next)
+        if (result.error === 'NICKNAME_TAKEN') return '이미 사용 중인 닉네임이에요'
+        if (result.error) return '닉네임을 바꾸지 못했어요. 다시 시도해 주세요'
+        feed.rename(result.session?.nickname ?? next)
+      } else {
+        // Guest local name still cannot squat an existing account nickname.
+        if (isLocalNicknameTaken(next) || (await isNicknameTaken(next))) {
+          return '이미 사용 중인 닉네임이에요'
+        }
+        feed.rename(next)
+      }
       setProfileOpen(false)
       notify('닉네임을 저장했습니다')
+      return null
     },
     [auth, feed, notify],
   )
@@ -182,10 +276,33 @@ export default function App() {
     notify(isSupabaseConfigured ? '피드를 새로 불러왔습니다' : '피드를 초기화했습니다')
   }, [feed, notify])
 
+  // Server avatar: migrate a local-only photo on login, else load the
+  // stored URL so other users (and guests) see it.
+  const avatarMigratedFor = useRef<string | null>(null)
+  useEffect(() => {
+    const email = auth.session?.email
+    if (!email || avatarMigratedFor.current === email) return
+    avatarMigratedFor.current = email
+    void (async () => {
+      if (avatar.photo?.startsWith('data:')) {
+        const url = await uploadAvatar(avatar.photo)
+        if (url) avatar.setPhotoUrl(url)
+      } else if (!avatar.photo) {
+        const url = await fetchOwnAvatarUrl()
+        if (url) avatar.setPhotoUrl(url)
+      }
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth.session?.email])
+
   const pickPhoto = useCallback(
     async (file: File) => {
       const result = await avatar.setFromFile(file)
-      if (result.photo) notify('프로필 사진을 바꿨습니다')
+      if (result.photo) {
+        notify('프로필 사진을 바꿨습니다')
+        const url = await uploadAvatar(result.photo)
+        if (url) avatar.setPhotoUrl(url)
+      }
       else if (result.error === 'SIZE') notify('사진은 8MB 이하만 올릴 수 있습니다')
       else if (result.error === 'TYPE') notify('이미지 파일만 올릴 수 있습니다')
       else notify('사진을 읽지 못했습니다')
@@ -204,15 +321,18 @@ export default function App() {
         update({ signalPush: false })
         return
       }
-      if (typeof Notification === 'undefined') {
-        update({ signalPush: true })
-        notify('이 브라우저는 알림을 지원하지 않습니다')
+      if (!notificationsSupported()) {
+        update({ signalPush: false })
+        notify('이 브라우저는 알림을 지원하지 않습니다. 홈 화면에 추가하면 받을 수 있어요')
         return
       }
       try {
         const permission = await Notification.requestPermission()
         if (permission === 'granted') {
           update({ signalPush: true })
+          // Closed-app Web Push subscribes only when a VAPID key is set;
+          // background-tab notifications work either way.
+          void subscribePush()
           notify('타점 알림을 켰습니다')
         } else {
           update({ signalPush: false })
@@ -241,6 +361,16 @@ export default function App() {
       onTogglePush={togglePush}
       isAdmin={auth.isAdmin}
       onOpenAdmin={() => setAdminOpen(true)}
+      onOpenProfile={() =>
+        auth.session &&
+        setProfileTarget({
+          author: auth.session.nickname,
+          avatarUrl: avatar.photo,
+          isAdmin: auth.isAdmin,
+          joinedAt: auth.session.createdAt,
+          mine: true,
+        })
+      }
     />
   )
 
@@ -250,6 +380,7 @@ export default function App() {
         <ChartScreen
           instId={instId}
           timeframe={timeframe}
+          visibleTimeframes={settings.visibleTimeframes}
           signal={activeSignal}
           hidden={!desktop && tab !== 'chart'}
           showEma={settings.showEma}
@@ -273,7 +404,19 @@ export default function App() {
           onSettings={openSettings}
           onLogin={() => openAuth('signin')}
           onSendChat={sendChat}
+          onRequireLogin={requireLogin}
           isAdmin={auth.isAdmin}
+          onOpenProfile={setProfileTarget}
+          onUpdateSignalLevels={async (id, tp, sl) => {
+            const ok = await feed.updateSignalLevels(id, tp, sl)
+            if (ok) notify('익절/손절을 수정했습니다')
+            return ok
+          }}
+          onCloseSignal={async (id, closePrice, reason) => {
+            const ok = await feed.closeSignal(id, closePrice, reason)
+            if (ok) notify('포지션을 종료했습니다')
+            return ok
+          }}
           onDeleteItem={(id) => {
             feed.deleteItem(id)
             notify('삭제했습니다')
@@ -292,10 +435,25 @@ export default function App() {
         onSubmit={submitSignal}
       />
 
+      <ProfileDetailSheet
+        target={profileTarget}
+        items={feed.items}
+        onClose={() => setProfileTarget(null)}
+        onOpenSignal={(signal) => {
+          setProfileTarget(null)
+          openSignal(signal)
+        }}
+        onEditProfile={() => {
+          setProfileTarget(null)
+          setProfileOpen(true)
+        }}
+      />
+
       <ProfileSheet
         open={profileOpen}
         name={feed.name}
         authed={!!auth.session}
+        isAdmin={auth.isAdmin}
         photo={avatar.photo}
         onClose={() => setProfileOpen(false)}
         onSave={saveName}
@@ -330,6 +488,39 @@ export default function App() {
           onSignedIn={handleSignedIn}
           onNotice={notify}
         />
+      ) : null}
+
+      {hitPrompt ? (
+        <div className="confirm-root">
+          <div className="confirm-backdrop" onClick={() => setHitPrompt(null)} aria-hidden="true" />
+          <div className="confirm-card" role="alertdialog" aria-modal="true" aria-label="익절 손절 도달">
+            <h3 className="confirm-title">
+              {hitPrompt.signal.instId.replace('-USDT-SWAP', '')}{' '}
+              {hitPrompt.reason === 'tp' ? '익절가 도달' : '손절가 도달'}
+            </h3>
+            <p className="confirm-text">
+              현재가 {hitPrompt.price} · 포지션을 종료하고 피드에 알릴까요? 자동으로 닫히지는 않습니다.
+            </p>
+            <div className="confirm-actions">
+              <button type="button" className="confirm-btn" onClick={() => setHitPrompt(null)}>
+                나중에
+              </button>
+              <button
+                type="button"
+                className="confirm-btn confirm-btn--danger"
+                onClick={() => {
+                  const { signal, reason, price } = hitPrompt
+                  setHitPrompt(null)
+                  void feed.closeSignal(signal.id, price, reason).then((ok) => {
+                    if (ok) notify('포지션을 종료했습니다')
+                  })
+                }}
+              >
+                종료하기
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
 
       <div className={toast ? 'toast is-visible' : 'toast'} role="status" aria-live="polite">
