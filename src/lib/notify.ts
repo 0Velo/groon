@@ -13,14 +13,57 @@ export function notificationsSupported(): boolean {
   return typeof window !== 'undefined' && 'Notification' in window && 'serviceWorker' in navigator
 }
 
+let registrationPromise: Promise<ServiceWorkerRegistration | null> | null = null
+let updateListenersAttached = false
+
+function attachUpdateFlow(registration: ServiceWorkerRegistration): void {
+  if (updateListenersAttached) return
+  updateListenersAttached = true
+
+  // Reload once when a NEW worker takes control (not on first install,
+  // when there was no previous controller — that would loop).
+  const hadController = Boolean(navigator.serviceWorker.controller)
+  let reloading = false
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return
+    reloading = true
+    window.location.reload()
+  })
+
+  const checkForUpdate = () => {
+    registration.update().catch(() => undefined)
+  }
+  // Installed PWAs resume without a navigation, so check whenever the
+  // app becomes visible/focused again, plus periodically while open.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkForUpdate()
+  })
+  window.addEventListener('focus', checkForUpdate)
+  window.setInterval(checkForUpdate, 30 * 60 * 1000)
+  checkForUpdate()
+}
+
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!('serviceWorker' in navigator)) return null
-  try {
-    // Relative path: GitHub Pages serves under /tcapp-/.
-    return await navigator.serviceWorker.register('./sw.js', { scope: './' })
-  } catch {
-    return null
+  if (!registrationPromise) {
+    registrationPromise = (async () => {
+      try {
+        // Relative path: GitHub Pages serves under /tcapp-/.
+        // updateViaCache 'none': always fetch sw.js fresh so deploys
+        // are detected despite GitHub Pages HTTP caching.
+        const registration = await navigator.serviceWorker.register('./sw.js', {
+          scope: './',
+          updateViaCache: 'none',
+        })
+        attachUpdateFlow(registration)
+        return registration
+      } catch {
+        registrationPromise = null
+        return null
+      }
+    })()
   }
+  return registrationPromise
 }
 
 export async function showLocalNotification(title: string, body: string, tag: string): Promise<void> {
