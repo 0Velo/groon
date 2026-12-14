@@ -346,3 +346,79 @@ drop trigger if exists feed_items_guard_update on public.feed_items;
 create trigger feed_items_guard_update
   before update on public.feed_items
   for each row execute function public.feed_items_guard_update();
+
+-- =====================================================================
+-- 좋아요 + 댓글 (v0.4.0)
+-- ★ 배포 전에 이 섹션을 포함해 schema.sql을 먼저 실행할 것.
+-- 좋아요: 누구나 조회, 본인 것만 추가/삭제. 댓글: 누구나 조회,
+-- 로그인 유저만 작성(닉네임 일치), 삭제는 본인 또는 어드민.
+-- =====================================================================
+create table if not exists public.feed_likes (
+  item_id uuid not null references public.feed_items (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (item_id, user_id)
+);
+alter table public.feed_likes enable row level security;
+alter table public.feed_likes replica identity full;
+drop policy if exists "feed_likes_select_public" on public.feed_likes;
+create policy "feed_likes_select_public"
+  on public.feed_likes for select
+  to anon, authenticated
+  using (true);
+drop policy if exists "feed_likes_insert_own" on public.feed_likes;
+create policy "feed_likes_insert_own"
+  on public.feed_likes for insert
+  to authenticated
+  with check (user_id = auth.uid());
+drop policy if exists "feed_likes_delete_own" on public.feed_likes;
+create policy "feed_likes_delete_own"
+  on public.feed_likes for delete
+  to authenticated
+  using (user_id = auth.uid());
+
+create table if not exists public.feed_comments (
+  id uuid primary key default gen_random_uuid(),
+  item_id uuid not null references public.feed_items (id) on delete cascade,
+  author text not null check (char_length(btrim(author)) between 1 and 12),
+  author_avatar text check (author_avatar is null or char_length(author_avatar) <= 500),
+  author_is_admin boolean not null default false,
+  text text not null check (char_length(btrim(text)) between 1 and 280),
+  created_at timestamptz not null default now()
+);
+create index if not exists feed_comments_item_idx
+  on public.feed_comments (item_id, created_at);
+alter table public.feed_comments enable row level security;
+alter table public.feed_comments replica identity full;
+drop policy if exists "feed_comments_select_public" on public.feed_comments;
+create policy "feed_comments_select_public"
+  on public.feed_comments for select
+  to anon, authenticated
+  using (true);
+drop policy if exists "feed_comments_insert_authenticated" on public.feed_comments;
+create policy "feed_comments_insert_authenticated"
+  on public.feed_comments for insert
+  to authenticated
+  with check (
+    auth.jwt() -> 'user_metadata' ->> 'nickname' = author
+    and author_is_admin = (lower(auth.jwt() ->> 'email') = 'admin@chartmate.app')
+  );
+drop policy if exists "feed_comments_delete_own_or_admin" on public.feed_comments;
+create policy "feed_comments_delete_own_or_admin"
+  on public.feed_comments for delete
+  to authenticated
+  using (
+    auth.jwt() -> 'user_metadata' ->> 'nickname' = author
+    or lower(auth.jwt() ->> 'email') = 'admin@chartmate.app'
+  );
+
+do $$
+begin
+  alter publication supabase_realtime add table public.feed_likes;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  alter publication supabase_realtime add table public.feed_comments;
+exception when duplicate_object then null;
+end $$;
