@@ -81,7 +81,7 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
         {!grouped ? (
           <div className="chat-meta">
             <button type="button" className="author-name-btn" onClick={onOpenProfile}>
-              <span className="chat-name">{mine ? '나' : item.author}</span>
+              <span className="chat-name">{item.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
               {authorIsAdmin ? <AdminBadge /> : null}
             </button>
             <span className="chat-time">{timeAgo(item.createdAt, now)}</span>

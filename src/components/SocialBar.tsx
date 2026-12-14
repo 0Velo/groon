@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Heart, MessageCircle } from 'lucide-react'
 import { cn } from '../lib/format'
 
@@ -13,6 +14,8 @@ interface SocialBarProps {
 }
 
 export function SocialBar({ likeCount, liked, commentCount, onLike, onComments, asSpan = false, className }: SocialBarProps) {
+  const [burst, setBurst] = useState(0)
+  const handleLike = () => { if (!liked) setBurst((b) => b + 1); onLike() }
   const stop = (fn: () => void) => (event: React.SyntheticEvent) => {
     event.stopPropagation()
     fn()
@@ -26,14 +29,21 @@ export function SocialBar({ likeCount, liked, commentCount, onLike, onComments, 
   }
   const likeInner = (
     <>
-      <Heart size={15} strokeWidth={2} fill={liked ? 'currentColor' : 'none'} aria-hidden="true" />
-      {likeCount > 0 ? <span className="num">{likeCount}</span> : null}
+      <span className={cn('heart-wrap', liked && 'is-liked')} key={burst}>
+        <Heart size={15} strokeWidth={2} fill={liked ? 'currentColor' : 'none'} aria-hidden="true" />
+        {burst > 0 && liked ? (
+          <span className="heart-burst" aria-hidden="true">
+            {Array.from({ length: 6 }).map((_, i) => <i key={i} style={{ '--a': `${i * 60}deg` } as React.CSSProperties} />)}
+          </span>
+        ) : null}
+      </span>
+      {likeCount > 0 ? <span className="num count-roll" key={likeCount}>{likeCount}</span> : null}
     </>
   )
   const commentInner = (
     <>
       <MessageCircle size={15} strokeWidth={2} aria-hidden="true" />
-      {commentCount > 0 ? <span className="num">{commentCount}</span> : null}
+      {commentCount > 0 ? <span className="num count-roll" key={commentCount}>{commentCount}</span> : null}
     </>
   )
   if (asSpan) {
@@ -42,10 +52,10 @@ export function SocialBar({ likeCount, liked, commentCount, onLike, onComments, 
         <span
           className={cn('social-btn', liked && 'is-liked')}
           role="button" tabIndex={0} aria-label={liked ? '좋아요 취소' : '좋아요'} aria-pressed={liked}
-          onClick={stop(onLike)} onKeyDown={key(onLike)}
+          onClick={stop(handleLike)} onKeyDown={key(handleLike)}
         >{likeInner}</span>
         <span
-          className="social-btn"
+          className="social-btn social-btn--comment"
           role="button" tabIndex={0} aria-label={`댓글 ${commentCount}개`}
           onClick={stop(onComments)} onKeyDown={key(onComments)}
         >{commentInner}</span>
@@ -54,10 +64,10 @@ export function SocialBar({ likeCount, liked, commentCount, onLike, onComments, 
   }
   return (
     <div className={cn('social-bar', className)}>
-      <button type="button" className={cn('social-btn', liked && 'is-liked')} aria-label={liked ? '좋아요 취소' : '좋아요'} aria-pressed={liked} onClick={stop(onLike)}>
+      <button type="button" className={cn('social-btn', liked && 'is-liked')} aria-label={liked ? '좋아요 취소' : '좋아요'} aria-pressed={liked} onClick={stop(handleLike)}>
         {likeInner}
       </button>
-      <button type="button" className="social-btn" aria-label={`댓글 ${commentCount}개`} onClick={stop(onComments)}>
+      <button type="button" className="social-btn social-btn--comment" aria-label={`댓글 ${commentCount}개`} onClick={stop(onComments)}>
         {commentInner}
       </button>
     </div>

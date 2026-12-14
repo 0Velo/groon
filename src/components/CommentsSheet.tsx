@@ -88,10 +88,10 @@ export function CommentsSheet({ item, name, authed, isAdmin, onClose, onRequireL
             const mine = comment.author === name
             return (
               <div className="comment-row" key={comment.id}>
-                <Avatar name={mine ? '나' : comment.author} size={28} mine={mine} photo={comment.authorAvatar ?? null} />
+                <Avatar name={comment.author} size={28} mine={mine} photo={comment.authorAvatar ?? null} />
                 <div className="comment-body">
                   <div className="comment-meta">
-                    <span className="comment-name">{mine ? '나' : comment.author}</span>
+                    <span className="comment-name">{comment.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
                     {comment.authorIsAdmin ? <AdminBadge /> : null}
                     <span className="comment-time">{timeAgo(comment.createdAt, now)}</span>
                     {(mine || isAdmin) ? (

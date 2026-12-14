@@ -120,9 +120,9 @@ export function RankingSheet({ open, items, name, onClose, onOpenProfile }: Rank
         onClick={() => onOpenProfile?.({ author: row.author, avatarUrl: row.avatarUrl, isAdmin: row.isAdmin, mine })}
       >
         <span className={cn('rank-num num', rank <= 3 && `rank-num--${rank}`)}>{rank}</span>
-        <Avatar name={mine ? '나' : row.author} size={32} mine={mine} photo={row.avatarUrl} />
+        <Avatar name={row.author} size={32} mine={mine} photo={row.avatarUrl} />
         <span className="rank-main">
-          <span className="rank-name">{mine ? '나' : row.author}{row.isAdmin ? <AdminBadge /> : null}</span>
+          <span className="rank-name">{row.author}{mine ? <span className="me-suffix">(나)</span> : null}{row.isAdmin ? <AdminBadge /> : null}</span>
           <span className="rank-sub num">타점 {row.count} · 종료 {row.closedCount}{winRate !== null ? ` · 승률 ${winRate}%` : ''}</span>
         </span>
         <span className={cn('rank-total num', row.total > 0 ? 'up' : row.total < 0 ? 'down' : '')}>{fmtPnl(row.total)}</span>
@@ -148,19 +148,19 @@ export function RankingSheet({ open, items, name, onClose, onOpenProfile }: Rank
         <p className="comments-empty"><Trophy size={18} aria-hidden="true" /> 아직 랭킹에 오를 타점이 없어요.</p>
       ) : (
         <>
-          <div className="rank-podium">
-            {[podium[1], podium[0], podium[2]].map((row, i) => {
-              if (!row) return <span key={`empty-${i}`} className="rank-podium-slot" />
-              const rank = row === podium[0] ? 1 : row === podium[1] ? 2 : 3
+          <div className={`rank-podium rank-podium--n${podium.length}`}>
+            {(podium.length === 3 ? [podium[1], podium[0], podium[2]] : podium).map((row) => {
+              const rank = podium.indexOf(row) + 1
               const mine = row.author === name
               return (
                 <button
                   type="button" key={row.author}
                   className={cn('rank-podium-slot', `rank-podium--${rank}`)}
+                  style={{ animationDelay: `${(rank - 1) * 90}ms` }}
                   onClick={() => onOpenProfile?.({ author: row.author, avatarUrl: row.avatarUrl, isAdmin: row.isAdmin, mine })}
                 >
-                  <Avatar name={mine ? '나' : row.author} size={rank === 1 ? 52 : 42} mine={mine} photo={row.avatarUrl} />
-                  <span className="rank-podium-name">{mine ? '나' : row.author}</span>
+                  <Avatar name={row.author} size={rank === 1 ? 52 : 42} mine={mine} photo={row.avatarUrl} />
+                  <span className="rank-podium-name">{row.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
                   <span className={cn('rank-podium-total num', row.total > 0 ? 'up' : row.total < 0 ? 'down' : '')}>{fmtPnl(row.total)}</span>
                   <span className={cn('rank-podium-bar', `rank-podium-bar--${rank}`)}>{rank}</span>
                 </button>

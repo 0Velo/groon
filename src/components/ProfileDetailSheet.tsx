@@ -6,6 +6,7 @@ import { baseOf } from '../lib/symbols'
 import { fmtPct, fmtPnl, timeAgo } from '../lib/format'
 import { pnlPct } from '../lib/signal'
 import { useMarket } from '../hooks/useMarket'
+import { useAnimatedNumber } from '../hooks/useAnimatedNumber'
 import { useNow } from '../hooks/useUi'
 import { AdminBadge } from './AdminBadge'
 import { Avatar } from './Avatar'
@@ -164,12 +165,7 @@ export function ProfileDetailSheet({ target, items, onClose, onOpenSignal, onEdi
       : null
     const total = pnls.reduce((sum, value) => sum + value, 0)
     const longs = signals.filter((signal) => signal.side === 'long').length
-    const open = signals.filter((signal) => {
-      if (signal.status === 'closed') return false
-      const live = prices[signal.instId]?.last
-      if (live === undefined) return true
-      return signal.side === 'long' ? live > signal.sl && live < signal.tp : live < signal.sl && live > signal.tp
-    }).length
+    const open = signals.filter((signal) => signal.status !== 'closed').length
     return {
       count: signals.length,
       priced: pnls.length,
@@ -184,6 +180,11 @@ export function ProfileDetailSheet({ target, items, onClose, onOpenSignal, onEdi
     }
   }, [signals, prices])
 
+  const animTotal = useAnimatedNumber(stats.priced ? stats.total : null, 650, true)
+  const animAvg = useAnimatedNumber(stats.avg, 650, true)
+  const animBest = useAnimatedNumber(stats.best, 650, true)
+  const animWorst = useAnimatedNumber(stats.worst, 650, true)
+  const animWin = useAnimatedNumber(stats.winRate, 650, true)
   if (!target) return null
   const shown = profile ?? target
   const joined = fmtJoined(shown.joinedAt ?? null)
@@ -209,7 +210,7 @@ export function ProfileDetailSheet({ target, items, onClose, onOpenSignal, onEdi
         <div className="profile-stat profile-stat--wide">
           <span className="profile-stat-label">총 수익률</span>
           <span className={`profile-stat-value num${tone(stats.priced ? stats.total : null)}`}>
-            {stats.priced ? fmtPct(stats.total, 1) : '—'}
+            {animTotal === null ? '—' : fmtPct(animTotal, 1)}
           </span>
         </div>
         <div className="profile-stat">
@@ -219,19 +220,19 @@ export function ProfileDetailSheet({ target, items, onClose, onOpenSignal, onEdi
         <div className="profile-stat">
           <span className="profile-stat-label">평균 수익률</span>
           <span className={`profile-stat-value num${tone(stats.avg)}`}>
-            {stats.avg === null ? '—' : fmtPct(stats.avg, 1)}
+            {animAvg === null ? '—' : fmtPct(animAvg, 1)}
           </span>
         </div>
         <div className="profile-stat">
           <span className="profile-stat-label">최고</span>
           <span className={`profile-stat-value num${tone(stats.best)}`}>
-            {stats.best === null ? '—' : fmtPct(stats.best, 1)}
+            {animBest === null ? '—' : fmtPct(animBest, 1)}
           </span>
         </div>
         <div className="profile-stat">
           <span className="profile-stat-label">최악</span>
           <span className={`profile-stat-value num${tone(stats.worst)}`}>
-            {stats.worst === null ? '—' : fmtPct(stats.worst, 1)}
+            {animWorst === null ? '—' : fmtPct(animWorst, 1)}
           </span>
         </div>
         <div className="profile-stat">
@@ -246,9 +247,9 @@ export function ProfileDetailSheet({ target, items, onClose, onOpenSignal, onEdi
             {stats.open} / {stats.closed}
           </span>
         </div>
-        <div className="profile-stat">
+        <div className="profile-stat profile-stat--winrate">
           <span className="profile-stat-label">승률 (종료 기준)</span>
-          <span className="profile-stat-value num">{stats.winRate === null ? '—' : `${stats.winRate}%`}</span>
+          <span className="profile-stat-value num">{animWin === null ? '—' : `${Math.round(animWin)}%`}</span>
         </div>
       </div>
       <p className="sheet-hint">

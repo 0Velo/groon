@@ -72,8 +72,8 @@ export function CloseCard({ item, signal, mine, now, photo = null, authorIsAdmin
           }}
           aria-label={`${item.author} 프로필 보기`}
         >
-          <Avatar name={mine ? '나' : item.author} size={24} mine={mine} photo={photo} />
-          <span className="sig-author">{mine ? '나' : item.author}</span>
+          <Avatar name={item.author} size={24} mine={mine} photo={photo} />
+          <span className="sig-author">{item.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
           {authorIsAdmin ? <AdminBadge /> : null}
         </button>
         <span className="sig-time">{timeAgo(item.createdAt, now)}</span>
