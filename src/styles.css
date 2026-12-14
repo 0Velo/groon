@@ -2707,20 +2707,22 @@ html, body, #root { height: 100%; }
 .quote-row { gap:10px; }
 .quote-row .tf-bar { margin-left:auto; }
 
-/* ADMIN badge + author profile affordances */
-.admin-badge { display:inline-flex; align-items:center; gap:3px; flex:none; padding:2px 7px; border-radius:999px; background:rgba(245,197,66,.16); border:1px solid rgba(245,197,66,.38); color:#f5c542; font-size:9.5px; font-weight:800; letter-spacing:.06em; line-height:1.5; vertical-align:middle; }
-.admin-badge--compact { padding:1px 5px; font-size:8.5px; }
+/* Admin mark: gold crown only beside nicknames; quiet 운영자 in settings/admin. */
+.admin-badge { display:inline-flex; align-items:center; flex:none; line-height:0; vertical-align:-2px; }
+.admin-crown { display:block; width:14px; height:14px; transform:translateY(-.5px); filter:drop-shadow(0 0 4px rgba(245,197,66,.28)); }
+.admin-badge--operator { gap:4px; color:rgba(245,197,66,.78); font-size:11.5px; font-weight:650; letter-spacing:-.01em; line-height:1; }
+.admin-badge--operator .admin-crown { width:12px; height:12px; filter:drop-shadow(0 0 3px rgba(245,197,66,.22)); }
 .author-avatar-btn { flex:none; border-radius:50%; transition:transform .12s ease; }
 .author-avatar-btn:active { transform:scale(.93); }
-.author-name-btn { display:inline-flex; align-items:center; gap:5px; min-width:0; border-radius:6px; }
+.author-name-btn { display:inline-flex; align-items:center; gap:4px; min-width:0; border-radius:6px; }
 .avatar-btn { position:relative; }
 .avatar-crown { position:absolute; right:-1px; bottom:-1px; display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; border-radius:50%; background:#f5c542; color:#1c1c1e; border:2px solid #000; }
-.account-name { display:flex; align-items:center; gap:7px; }
+.account-name { display:flex; align-items:center; gap:6px; }
 .settings-row-label--inline { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; }
 .profile-preview { flex-direction:column; align-items:center; gap:8px; }
 /* Profile detail */
 .profile-detail-head { display:flex; flex-direction:column; align-items:center; gap:8px; padding:6px 0 14px; text-align:center; }
-.profile-detail-name-row { display:flex; align-items:center; gap:7px; }
+.profile-detail-name-row { display:flex; align-items:center; gap:5px; }
 .profile-detail-name { font-size:19px; font-weight:750; letter-spacing:-.02em; }
 .profile-detail-joined { font-size:12.5px; color:var(--text-3); }
 .profile-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
@@ -2923,3 +2925,48 @@ body { overscroll-behavior: none; }
 }
 .sig-manage:hover, .sig-manage:focus-visible { color: var(--text); background: var(--surface-3); }
 .sig-manage:active { transform: scale(0.94); }
+
+/* Admin badge: 운영자 text only. Manage pill nowrap. Close announcement card. */
+.admin-badge {
+  display: inline-flex; align-items: center; flex: none; white-space: nowrap;
+  color: rgba(245,197,66,.85); font-size: 11px; font-weight: 700;
+  letter-spacing: .01em; line-height: 1;
+}
+.sig-manage {
+  width: auto; min-width: max-content; white-space: nowrap; word-break: keep-all;
+  flex: 0 0 auto; padding: 0 10px 0 7px;
+}
+.sig-manage svg { flex: none; }
+.sig-head { min-width: 0; }
+.sig-pnl { flex: none; white-space: nowrap; }
+.sig-delete { flex: none; }
+.close-card-wrap { position: relative; margin: 6px 12px; }
+.close-card {
+  border: 1px solid var(--line-soft); border-radius: var(--radius-card, 18px);
+  background: var(--surface-2, #1c1c1e); box-shadow: var(--shadow-card);
+  padding: 13px 15px 14px; cursor: pointer;
+  animation: rowIn .25s var(--ease-out);
+}
+.close-card:active { transform: scale(.99); }
+.close-label { font-size: 12px; font-weight: 750; color: var(--text-2); letter-spacing: .02em; }
+.close-pnl { margin-left: auto; flex: none; white-space: nowrap; font-size: 19px; font-weight: 800; letter-spacing: -.01em; }
+.close-pnl.up { color: var(--green); }
+.close-pnl.down { color: var(--red); }
+.close-prices { display: flex; align-items: center; gap: 6px; margin-top: 9px; font-size: 13.5px; font-weight: 650; color: var(--text-2); }
+.close-prices .up { color: var(--green); }
+.close-prices .down { color: var(--red); }
+.close-prices-note { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--text-3); }
+.close-card-delete { position: absolute; top: 8px; right: 8px; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .close-card { animation: none; } }
+
+/* Timeframe bar: own full-width row under price, 전체 always visible. */
+.tf-row { margin-top: 8px; }
+.tf-row .tf-bar { display: flex; width: 100%; margin-left: 0; }
+.tf-row .tf-chip { flex: 1 0 auto; white-space: nowrap; }
+.tf-row .tf-chip--more {
+  position: sticky; right: 0; flex: none; color: var(--text);
+  background: var(--surface); box-shadow: -10px 0 12px -6px var(--surface);
+}
+.tf-row .tf-chip.is-active { background: var(--surface-3); color: var(--text); font-weight: 750; }
+.quote-row .quote { min-width: 0; }
+.quote-change { white-space: nowrap; }

@@ -197,10 +197,22 @@ export default function App() {
   )
 
   const openSignal = useCallback((signal: SignalItem) => {
-    setActiveSignal(signal)
+    // Closed signals open the chart clean: no banner, no entry/TP/SL lines.
+    setActiveSignal(signal.status === 'closed' ? null : signal)
     setInstId(signal.instId)
     setTab('chart')
   }, [])
+
+  // Realtime UPDATE propagation: keep the chart overlay in sync with the
+  // feed copy; once the selected signal closes (any device), clear it.
+  useEffect(() => {
+    if (!activeSignal) return
+    const live = feed.items.find(
+      (item): item is SignalItem => item.kind === 'signal' && item.id === activeSignal.id,
+    )
+    if (!live || live.status === 'closed') setActiveSignal(null)
+    else if (live !== activeSignal) setActiveSignal(live)
+  }, [feed.items, activeSignal])
 
   const chooseSymbol = useCallback((next: string) => {
     setInstId(next)
@@ -414,7 +426,10 @@ export default function App() {
           }}
           onCloseSignal={async (id, closePrice, reason) => {
             const ok = await feed.closeSignal(id, closePrice, reason)
-            if (ok) notify('포지션을 종료했습니다')
+            if (ok) {
+              setActiveSignal((prev) => (prev && prev.id === id ? null : prev))
+              notify('포지션을 종료했습니다')
+            }
             return ok
           }}
           onDeleteItem={(id) => {
