@@ -76,3 +76,68 @@ export async function fetchCandles(instId: string, timeframe: TimeframeKey, limi
     .filter((c) => isFinite(c.time) && isFinite(c.close) && c.time > 0)
     .sort((a, b) => a.time - b.time)
 }
+
+interface RawInstrument {
+  instId: string
+  settleCcy?: string
+  state?: string
+  /** '1' = crypto, '3' = stocks, '4' = commodities on OKX SWAP */
+  instCategory?: string
+}
+
+const INSTRUMENTS_CACHE_KEY = 'tcapp.instruments.v1'
+const INSTRUMENTS_TTL_MS = 12 * 60 * 60 * 1000
+
+function readInstrumentsCache(): string[] | null {
+  try {
+    const raw = localStorage.getItem(INSTRUMENTS_CACHE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { at?: number; instIds?: string[] }
+    if (!Array.isArray(parsed.instIds) || !parsed.instIds.length) return null
+    if (!parsed.at || Date.now() - parsed.at > INSTRUMENTS_TTL_MS) return null
+    return parsed.instIds.filter((id) => typeof id === 'string' && id.endsWith('-USDT-SWAP'))
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Every live OKX USDT perpetual swap coin (instCategory '1' = crypto;
+ * stock/commodity swaps excluded). Cached in localStorage for 12h so new
+ * listings appear without an app update. Throws when unreachable and no
+ * fresh cache exists — callers fall back to the popular list.
+ */
+export async function fetchInstruments(): Promise<string[]> {
+  const cached = readInstrumentsCache()
+  if (cached) return cached
+  const data = await getJson<RawInstrument[]>('/api/v5/public/instruments?instType=SWAP')
+  const instIds = data
+    .filter(
+      (row) =>
+        row.instId?.endsWith('-USDT-SWAP') &&
+        row.settleCcy === 'USDT' &&
+        row.state === 'live' &&
+        (row.instCategory === undefined || row.instCategory === '1'),
+    )
+    .map((row) => row.instId)
+  if (!instIds.length) throw new Error('OKX instruments empty')
+  try {
+    localStorage.setItem(INSTRUMENTS_CACHE_KEY, JSON.stringify({ at: Date.now(), instIds }))
+  } catch {
+    /* cache is best-effort */
+  }
+  return instIds
+}
+
+/** One REST call: tickers for every SWAP, filtered to USDT coins we know. */
+export async function fetchAllTickers(known?: Set<string>): Promise<Ticker[]> {
+  const data = await getJson<(RawTicker & { volCcy24h?: string })[]>('/api/v5/market/tickers?instType=SWAP')
+  const tickers: Ticker[] = []
+  for (const raw of data) {
+    if (!raw.instId?.endsWith('-USDT-SWAP')) continue
+    if (known && !known.has(raw.instId)) continue
+    const ticker = mapTicker(raw)
+    if (ticker) tickers.push({ ...ticker, volCcy24h: Number(raw.volCcy24h) || 0 })
+  }
+  return tickers
+}

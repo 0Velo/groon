@@ -31,6 +31,8 @@ export interface Ticker {
   high24h: number
   low24h: number
   changePct: number
+  /** 24h volume in base currency, when known (picker ordering) */
+  volCcy24h?: number
   ts: number
 }
 

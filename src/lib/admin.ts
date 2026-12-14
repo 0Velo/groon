@@ -1,0 +1,102 @@
+import type { User } from '@supabase/supabase-js'
+import { supabase } from './supabase'
+
+/**
+ * Pre-designated admin account.
+ *
+ * There is NO hardcoded admin password (public repo) and no service_role
+ * key, so the account cannot be created from here. Instead the admin
+ * identity is designated by email: whoever signs up FIRST with
+ * VITE_ADMIN_EMAIL (default admin@chartmate.app) becomes admin.
+ * Claim it before sharing the link. To use a different email, change
+ * VITE_ADMIN_EMAIL *and* the admin email in supabase/schema.sql (RLS)
+ * so they match.
+ */
+const envAdminEmail = import.meta.env.VITE_ADMIN_EMAIL as string | undefined
+
+export const ADMIN_EMAIL = (envAdminEmail?.trim() || 'admin@chartmate.app').toLowerCase()
+
+export function isAdminEmail(email: string | null | undefined): boolean {
+  return !!email && email.trim().toLowerCase() === ADMIN_EMAIL
+}
+
+export interface MemberProfile {
+  id: string
+  email: string
+  nickname: string
+  createdAt: number
+  lastSeenAt: number | null
+}
+
+let lastSyncKey = ''
+let lastSyncAt = 0
+
+/**
+ * Upserts the signed-in user's own row in public.profiles so the admin
+ * can see the member list. RLS allows insert/update of the own row only;
+ * SELECT is admin-only. Failures (e.g. schema.sql not run yet) are
+ * swallowed — the app must keep working.
+ */
+export async function syncOwnProfile(user: User, nickname: string): Promise<void> {
+  if (!supabase || !user.email) return
+  const key = `${user.id}:${nickname}`
+  const now = Date.now()
+  if (key === lastSyncKey && now - lastSyncAt < 60_000) return
+  lastSyncKey = key
+  lastSyncAt = now
+  try {
+    await supabase.from('profiles').upsert(
+      {
+        id: user.id,
+        email: user.email,
+        nickname,
+        last_seen_at: new Date(now).toISOString(),
+      },
+      { onConflict: 'id' },
+    )
+  } catch {
+    /* profiles table may not exist until schema.sql is (re)run */
+  }
+}
+
+interface ProfileRow {
+  id: string
+  email: string
+  nickname: string
+  created_at: string
+  last_seen_at: string | null
+}
+
+/** Admin only in practice: RLS returns rows only for the admin email. */
+export async function fetchMembers(): Promise<MemberProfile[]> {
+  if (!supabase) return []
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(1000)
+  if (error) throw new Error(error.message)
+  return ((data ?? []) as ProfileRow[]).map((row) => ({
+    id: row.id,
+    email: row.email,
+    nickname: row.nickname,
+    createdAt: new Date(row.created_at).getTime(),
+    lastSeenAt: row.last_seen_at ? new Date(row.last_seen_at).getTime() : null,
+  }))
+}
+
+export interface FeedCounts {
+  chat: number
+  signal: number
+}
+
+/** Server-side totals (the feed itself only loads the latest 100). */
+export async function fetchFeedCounts(): Promise<FeedCounts | null> {
+  if (!supabase) return null
+  const [chat, signal] = await Promise.all([
+    supabase.from('feed_items').select('id', { count: 'exact', head: true }).eq('kind', 'chat'),
+    supabase.from('feed_items').select('id', { count: 'exact', head: true }).eq('kind', 'signal'),
+  ])
+  if (chat.error || signal.error) return null
+  return { chat: chat.count ?? 0, signal: signal.count ?? 0 }
+}

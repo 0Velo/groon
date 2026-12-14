@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react'
 import type { SignalItem, Ticker } from '../lib/types'
 import { cn, clamp, fmtPnl, fmtPrice, precisionFor, timeAgo } from '../lib/format'
 import { baseOf } from '../lib/symbols'
@@ -11,9 +12,11 @@ interface SignalCardProps {
   now: number
   photo?: string | null
   onOpen: (signal: SignalItem) => void
+  /** Admin only: request deletion (parent confirms). */
+  onDelete?: () => void
 }
 
-export function SignalCard({ signal, price, mine, now, photo = null, onOpen }: SignalCardProps) {
+export function SignalCard({ signal, price, mine, now, photo = null, onOpen, onDelete }: SignalCardProps) {
   const live = price?.last
   const pnl = pnlPct(signal, live)
   const tone = pnl === null ? 'flat' : pnl > 0.05 ? 'up' : pnl < -0.05 ? 'down' : 'flat'
@@ -34,6 +37,27 @@ export function SignalCard({ signal, price, mine, now, photo = null, onOpen }: S
         <span className="sig-author">{mine ? '나' : signal.author}</span>
         <span className="sig-time">{timeAgo(signal.createdAt, now)}</span>
         <span className={cn('sig-pnl num', tone)}>{fmtPnl(pnl)}</span>
+        {onDelete ? (
+          <span
+            role="button"
+            tabIndex={0}
+            aria-label="타점 삭제"
+            title="타점 삭제"
+            onClick={(event) => {
+              event.stopPropagation()
+              onDelete()
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                event.stopPropagation()
+                onDelete()
+              }
+            }}
+          >
+            <Trash2 size={14} strokeWidth={1.9} />
+          </span>
+        ) : null}
       </span>
 
       <span className="sig-main">

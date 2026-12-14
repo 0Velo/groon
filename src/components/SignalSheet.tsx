@@ -4,6 +4,8 @@ import { SYMBOLS, baseOf, fallbackPrice } from '../lib/symbols'
 import { cn, fmtInput, fmtPrice, precisionFor, roundTo } from '../lib/format'
 import { defaultTpSl, riskReward } from '../lib/signal'
 import type { SignalDraft } from '../hooks/useFeed'
+import { fetchTicker } from '../lib/okx'
+import { CoinPicker } from './CoinPicker'
 import { Sheet } from './Sheet'
 
 interface SignalSheetProps {
@@ -28,6 +30,7 @@ export function SignalSheet({ open, initialInstId, prices, onClose, onSubmit }: 
   const [sl, setSl] = useState('')
   const [leverage, setLeverage] = useState(10)
   const [note, setNote] = useState('')
+  const [pickerOpen, setPickerOpen] = useState(false)
 
   const pricesRef = useRef(prices)
   pricesRef.current = prices
@@ -55,7 +58,23 @@ export function SignalSheet({ open, initialInstId, prices, onClose, onSubmit }: 
 
   const chooseSymbol = (next: string) => {
     setInstId(next)
-    applyPrice(next, side)
+    if (pricesRef.current[next]?.last || fallbackPrice(next) > 0) {
+      applyPrice(next, side)
+      return
+    }
+    // Coin outside the popular list with no snapshot yet: fetch its price.
+    setEntry('')
+    setTp('')
+    setSl('')
+    fetchTicker(next)
+      .then((ticker) => {
+        if (!ticker) return
+        pricesRef.current = { ...pricesRef.current, [next]: ticker }
+        applyPrice(next, side)
+      })
+      .catch(() => {
+        /* entry stays empty; user can type a price or tap 현재가로 */
+      })
   }
 
   const chooseSide = (next: Side) => {
@@ -68,7 +87,19 @@ export function SignalSheet({ open, initialInstId, prices, onClose, onSubmit }: 
     setSl(fmtInput(defaults.sl, precision))
   }
 
-  const fillLive = () => applyPrice(instId, side)
+  const fillLive = () => {
+    if (pricesRef.current[instId]?.last || fallbackPrice(instId) > 0) {
+      applyPrice(instId, side)
+      return
+    }
+    fetchTicker(instId)
+      .then((ticker) => {
+        if (!ticker) return
+        pricesRef.current = { ...pricesRef.current, [instId]: ticker }
+        applyPrice(instId, side)
+      })
+      .catch(() => {})
+  }
 
   const entryNum = Number(entry)
   const tpNum = Number(tp)
@@ -129,6 +160,11 @@ export function SignalSheet({ open, initialInstId, prices, onClose, onSubmit }: 
     >
       <div className="sheet-section">
         <div className="chips chips--sheet" role="group" aria-label="종목">
+          {SYMBOLS.some((symbol) => symbol.instId === instId) ? null : (
+            <button type="button" className="chip is-active" aria-pressed="true">
+              {baseOf(instId)}
+            </button>
+          )}
           {SYMBOLS.map((symbol) => (
             <button
               key={symbol.instId}
@@ -140,9 +176,12 @@ export function SignalSheet({ open, initialInstId, prices, onClose, onSubmit }: 
               {symbol.base}
             </button>
           ))}
+          <button type="button" className="chip" onClick={() => setPickerOpen(true)}>
+            전체 코인
+          </button>
         </div>
         <p className="sheet-hint num">
-          {baseOf(instId)} 현재가 {fmtPrice(price, precision)} · OKX 무기한
+          {baseOf(instId)} 현재가 {price > 0 ? fmtPrice(price, precision) : '불러오는 중'} · OKX 무기한
         </p>
       </div>
 
@@ -261,6 +300,13 @@ export function SignalSheet({ open, initialInstId, prices, onClose, onSubmit }: 
         />
       </div>
 
+      <CoinPicker
+        open={pickerOpen}
+        selected={instId}
+        layer={70}
+        onClose={() => setPickerOpen(false)}
+        onPick={chooseSymbol}
+      />
     </Sheet>
   )
 }

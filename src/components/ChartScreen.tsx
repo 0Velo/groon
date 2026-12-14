@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { RotateCw, X } from 'lucide-react'
 import type { SignalItem, TimeframeKey } from '../lib/types'
 import { SYMBOLS, TIMEFRAMES, baseOf, fallbackPrice } from '../lib/symbols'
@@ -7,6 +7,7 @@ import { useCandles } from '../hooks/useCandles'
 import { useMarket } from '../hooks/useMarket'
 import { cn, fmtPct, fmtPnl, fmtPrice, precisionFor } from '../lib/format'
 import { pnlPct } from '../lib/signal'
+import { CoinPicker } from './CoinPicker'
 import { LiveBadge } from './LiveBadge'
 import { PriceChart } from './PriceChart'
 import { Segmented } from './Segmented'
@@ -36,7 +37,12 @@ export function ChartScreen({
   onTimeframe,
   onClearSignal,
 }: ChartScreenProps) {
-  const { prices, status } = useMarket()
+  const { prices, status, ensureTicker } = useMarket()
+  const [pickerOpen, setPickerOpen] = useState(false)
+
+  useEffect(() => {
+    ensureTicker(instId)
+  }, [instId, ensureTicker])
   const { candles, state, retry } = useCandles(instId, timeframe)
   const analysis = useMemo(() => analyze(candles), [candles])
 
@@ -60,6 +66,11 @@ export function ChartScreen({
     <section className={cn('pane chart-pane', hidden && 'is-hidden')} aria-hidden={hidden || undefined}>
       <header className="chart-head">
         <div className="chips" role="group" aria-label="종목 선택">
+          {SYMBOLS.some((symbol) => symbol.instId === instId) ? null : (
+            <button type="button" className="chip is-active" aria-pressed="true">
+              {baseOf(instId)}
+            </button>
+          )}
           {SYMBOLS.map((symbol) => (
             <button
               key={symbol.instId}
@@ -71,6 +82,9 @@ export function ChartScreen({
               {symbol.base}
             </button>
           ))}
+          <button type="button" className="chip" onClick={() => setPickerOpen(true)}>
+            전체 코인
+          </button>
         </div>
 
         <div className="quote-row">
@@ -179,6 +193,7 @@ export function ChartScreen({
           <LiveBadge status={status} />
         </div>
       </div>
+      <CoinPicker open={pickerOpen} selected={instId} onClose={() => setPickerOpen(false)} onPick={onSymbol} />
     </section>
   )
 }

@@ -1,10 +1,15 @@
 /**
- * Local, device-only accounts for the ChartMate mockup.
+ * ChartMate accounts.
  *
- * There is no server yet: accounts and the session live in this browser only,
- * and the password is kept as a one-way digest, never as plain text. Clearing
- * site data removes everything.
+ * Supabase env vars set  -> server accounts (Supabase Auth, real email +
+ * password + nickname metadata). 노인증: no email/phone verification —
+ * the dashboard "Confirm email" toggle must be OFF so signup logs in
+ * immediately. Env vars missing -> previous device-only localStorage
+ * accounts, so the app never crashes without a backend.
  */
+import type { User } from '@supabase/supabase-js'
+import { syncOwnProfile } from './admin'
+import { authRemember, setAuthRemember, supabase } from './supabase'
 
 const ACCOUNTS_KEY = 'tcapp.accounts.v1'
 const SESSION_KEY = 'tcapp.session.v1'
@@ -26,9 +31,37 @@ interface Account {
   digest: string
   nickname: string
   createdAt: number
+  lastSeenAt?: number
 }
 
-export type AuthError = 'EMAIL_TAKEN' | 'NO_ACCOUNT' | 'BAD_PASSWORD' | 'STORAGE'
+export interface LocalMember {
+  email: string
+  nickname: string
+  createdAt: number
+  lastSeenAt: number | null
+}
+
+/** Local-mode member list for the admin panel (never exposes digests). */
+export function listLocalMembers(): LocalMember[] {
+  return readAccounts()
+    .map((account) => ({
+      email: account.email,
+      nickname: account.nickname,
+      createdAt: account.createdAt,
+      lastSeenAt: account.lastSeenAt ?? null,
+    }))
+    .sort((a, b) => b.createdAt - a.createdAt)
+}
+
+export type AuthError =
+  | 'EMAIL_TAKEN'
+  | 'NO_ACCOUNT'
+  | 'BAD_PASSWORD'
+  | 'STORAGE'
+  | 'INVALID_CREDENTIALS'
+  | 'CONFIRM_EMAIL'
+  | 'RATE_LIMIT'
+  | 'NETWORK'
 
 export interface AuthResult {
   session?: Session
@@ -126,7 +159,7 @@ export function clearSession(): void {
   }
 }
 
-export function signUp(input: {
+function signUpLocal(input: {
   email: string
   password: string
   nickname: string
@@ -137,7 +170,13 @@ export function signUp(input: {
   const accounts = readAccounts()
   if (accounts.some((account) => account.email === email)) return { error: 'EMAIL_TAKEN' }
 
-  const account: Account = { email, digest: digestOf(email, input.password), nickname, createdAt: Date.now() }
+  const account: Account = {
+    email,
+    digest: digestOf(email, input.password),
+    nickname,
+    createdAt: Date.now(),
+    lastSeenAt: Date.now(),
+  }
   if (!writeAccounts([...accounts, account])) return { error: 'STORAGE' }
 
   const session: Session = { email, nickname, createdAt: account.createdAt, remember: input.remember }
@@ -145,23 +184,26 @@ export function signUp(input: {
   return { session }
 }
 
-export function signIn(input: { email: string; password: string; remember: boolean }): AuthResult {
+function signInLocal(input: { email: string; password: string; remember: boolean }): AuthResult {
   const email = normalizeEmail(input.email)
   const account = readAccounts().find((item) => item.email === email)
   if (!account) return { error: 'NO_ACCOUNT' }
   if (account.digest !== digestOf(email, input.password)) return { error: 'BAD_PASSWORD' }
+  writeAccounts(
+    readAccounts().map((item) => (item.email === email ? { ...item, lastSeenAt: Date.now() } : item)),
+  )
 
   const session: Session = { email, nickname: account.nickname, createdAt: account.createdAt, remember: input.remember }
   writeSession(session)
   return { session }
 }
 
-export function signOut(): void {
+function signOutLocal(): void {
   clearSession()
 }
 
 /** Renames the signed-in account and refreshes the stored session. */
-export function renameAccount(session: Session, nickname: string): Session {
+function renameLocalAccount(session: Session, nickname: string): Session {
   const trimmed = nickname.trim().slice(0, NICKNAME_MAX)
   const accounts = readAccounts().map((account) =>
     account.email === session.email ? { ...account, nickname: trimmed } : account,
@@ -170,4 +212,159 @@ export function renameAccount(session: Session, nickname: string): Session {
   const next: Session = { ...session, nickname: trimmed }
   writeSession(next)
   return next
+}
+
+/* ------------------------------------------------------------------ */
+/* Server accounts (Supabase Auth) — used when env vars are present.  */
+/* ------------------------------------------------------------------ */
+
+function sessionFromUser(user: User, remember: boolean): Session {
+  const meta = user.user_metadata as { nickname?: unknown } | undefined
+  const nickname =
+    typeof meta?.nickname === 'string' && meta.nickname.trim()
+      ? meta.nickname.trim().slice(0, NICKNAME_MAX)
+      : (user.email ?? '').split('@')[0].slice(0, NICKNAME_MAX)
+  const createdAt = user.created_at ? new Date(user.created_at).getTime() : Date.now()
+  return {
+    email: user.email ?? '',
+    nickname,
+    createdAt: Number.isNaN(createdAt) ? Date.now() : createdAt,
+    remember,
+  }
+}
+
+function mapServerError(message: string): AuthError {
+  const m = message.toLowerCase()
+  if (m.includes('already registered') || m.includes('already exists') || m.includes('already been registered'))
+    return 'EMAIL_TAKEN'
+  if (m.includes('invalid login credentials') || m.includes('invalid credentials')) return 'INVALID_CREDENTIALS'
+  if (m.includes('email not confirmed') || m.includes('not confirmed')) return 'CONFIRM_EMAIL'
+  if (m.includes('rate limit') || m.includes('too many')) return 'RATE_LIMIT'
+  if (m.includes('password')) return 'BAD_PASSWORD'
+  return 'NETWORK'
+}
+
+export async function signUp(input: {
+  email: string
+  password: string
+  nickname: string
+  remember: boolean
+}): Promise<AuthResult> {
+  if (!supabase) return signUpLocal(input)
+  setAuthRemember(input.remember)
+  try {
+    const { data, error } = await supabase.auth.signUp({
+      email: normalizeEmail(input.email),
+      password: input.password,
+      options: { data: { nickname: input.nickname.trim().slice(0, NICKNAME_MAX) } },
+    })
+    if (error) return { error: mapServerError(error.message) }
+    // Confirm email이 켜져 있으면 세션 없이 돌아온다 (노인증 위반 상태).
+    // 이미 가입된 이메일이면 identities가 비어 돌아오는 경우도 있다.
+    if (!data.session || !data.user) {
+      if (data.user && (data.user.identities?.length ?? 0) === 0) return { error: 'EMAIL_TAKEN' }
+      return { error: 'CONFIRM_EMAIL' }
+    }
+    const session = sessionFromUser(data.user, input.remember)
+    writeSession(session)
+    void syncOwnProfile(data.user, session.nickname)
+    return { session }
+  } catch {
+    return { error: 'NETWORK' }
+  }
+}
+
+export async function signIn(input: {
+  email: string
+  password: string
+  remember: boolean
+}): Promise<AuthResult> {
+  if (!supabase) return signInLocal(input)
+  setAuthRemember(input.remember)
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: normalizeEmail(input.email),
+      password: input.password,
+    })
+    if (error) return { error: mapServerError(error.message) }
+    if (!data.user) return { error: 'INVALID_CREDENTIALS' }
+    const session = sessionFromUser(data.user, input.remember)
+    writeSession(session)
+    void syncOwnProfile(data.user, session.nickname)
+    return { session }
+  } catch {
+    return { error: 'NETWORK' }
+  }
+}
+
+export async function signOut(): Promise<void> {
+  clearSession()
+  if (!supabase) {
+    signOutLocal()
+    return
+  }
+  try {
+    await supabase.auth.signOut()
+  } catch {
+    /* local session already cleared */
+  }
+}
+
+/** Renames the signed-in account (server metadata = feed author) and refreshes the stored session. */
+export async function renameAccount(session: Session, nickname: string): Promise<Session> {
+  const trimmed = nickname.trim().slice(0, NICKNAME_MAX)
+  if (!trimmed) return session
+  if (!supabase) return renameLocalAccount(session, trimmed)
+  try {
+    const { data, error } = await supabase.auth.updateUser({ data: { nickname: trimmed } })
+    if (error || !data.user) return session
+    // RLS가 JWT의 nickname을 보므로 새 토큰을 받아둔다.
+    await supabase.auth.refreshSession().catch(() => undefined)
+    const updated = sessionFromUser(data.user, session.remember)
+    writeSession(updated)
+    void syncOwnProfile(data.user, updated.nickname)
+    return updated
+  } catch {
+    return session
+  }
+}
+
+/**
+ * Restores the server session on load and follows auth changes.
+ * Returns an unsubscribe function. No-op (local mode) without env vars.
+ */
+export function watchServerSession(onSession: (session: Session | null) => void): () => void {
+  if (!supabase) return () => undefined
+  let cancelled = false
+  void supabase.auth
+    .getSession()
+    .then(({ data }) => {
+      if (cancelled) return
+      if (data.session?.user) {
+        const session = sessionFromUser(data.session.user, authRemember())
+        writeSession(session)
+        void syncOwnProfile(data.session.user, session.nickname)
+        onSession(session)
+      } else {
+        clearSession()
+        onSession(null)
+      }
+    })
+    .catch(() => undefined)
+  const { data: listener } = supabase.auth.onAuthStateChange((_event, authSession) => {
+    if (cancelled) return
+    if (authSession?.user) {
+      const session = sessionFromUser(authSession.user, authRemember())
+      writeSession(session)
+      void syncOwnProfile(authSession.user, session.nickname)
+      onSession(session)
+    } else {
+      clearSession()
+      onSession(null)
+    }
+  })
+  return () => {
+    cancelled = true
+    listener.subscription.unsubscribe()
+  }
 }

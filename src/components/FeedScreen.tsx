@@ -28,6 +28,9 @@ interface FeedScreenProps {
   onSettings: () => void
   onLogin: () => void
   onSendChat: (text: string) => void
+  /** Admin only: show delete buttons on every item. */
+  isAdmin?: boolean
+  onDeleteItem?: (id: string) => void
 }
 
 export function FeedScreen({
@@ -44,11 +47,14 @@ export function FeedScreen({
   onSettings,
   onLogin,
   onSendChat,
+  isAdmin = false,
+  onDeleteItem,
 }: FeedScreenProps) {
   const { prices } = useMarket()
   const now = useNow()
   const [filter, setFilter] = useState<Filter>('all')
   const [text, setText] = useState('')
+  const [pendingDelete, setPendingDelete] = useState<FeedItem | null>(null)
   const listRef = useRef<HTMLDivElement | null>(null)
   const stickRef = useRef(true)
 
@@ -144,7 +150,14 @@ export function FeedScreen({
         ) : (
           shown.map((item) =>
             item.kind === 'chat' ? (
-              <ChatRow key={item.id} item={item} mine={item.author === name} now={now} photo={photo} />
+              <ChatRow
+                key={item.id}
+                item={item}
+                mine={item.author === name}
+                now={now}
+                photo={photo}
+                onDelete={isAdmin && onDeleteItem ? () => setPendingDelete(item) : undefined}
+              />
             ) : (
               <SignalCard
                 key={item.id}
@@ -154,11 +167,40 @@ export function FeedScreen({
                 now={now}
                 photo={photo}
                 onOpen={onOpenSignal}
+                onDelete={isAdmin && onDeleteItem ? () => setPendingDelete(item) : undefined}
               />
             ),
           )
         )}
       </div>
+
+      {pendingDelete ? (
+        <div className="confirm-root">
+          <div className="confirm-backdrop" onClick={() => setPendingDelete(null)} aria-hidden="true" />
+          <div className="confirm-card" role="alertdialog" aria-modal="true" aria-label="글 삭제">
+            <h3 className="confirm-title">글 삭제</h3>
+            <p className="confirm-text">
+              {pendingDelete.author} 님의 {pendingDelete.kind === 'chat' ? '채팅' : '타점'}을 삭제합니다. 되돌릴 수
+              없습니다.
+            </p>
+            <div className="confirm-actions">
+              <button type="button" className="confirm-btn" onClick={() => setPendingDelete(null)}>
+                취소
+              </button>
+              <button
+                type="button"
+                className="confirm-btn confirm-btn--danger"
+                onClick={() => {
+                  onDeleteItem?.(pendingDelete.id)
+                  setPendingDelete(null)
+                }}
+              >
+                삭제
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <form className="composer" onSubmit={submit}>
         <button type="button" className="share-btn" onClick={onShareSignal}>

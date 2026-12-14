@@ -1,0 +1,199 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Trash2 } from 'lucide-react'
+import { ADMIN_EMAIL, fetchFeedCounts, fetchMembers, type MemberProfile } from '../lib/admin'
+import { listLocalMembers } from '../lib/auth'
+import { isSupabaseConfigured } from '../lib/supabase'
+import type { FeedItem } from '../lib/types'
+import { Sheet } from './Sheet'
+
+interface AdminPanelProps {
+  open: boolean
+  items: FeedItem[]
+  onClose: () => void
+  onDeleteItem: (id: string) => void
+}
+
+function fmtDate(ms: number | null): string {
+  if (!ms || Number.isNaN(ms)) return '—'
+  return new Date(ms).toLocaleString('ko-KR', {
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+function itemLabel(item: FeedItem): string {
+  return item.kind === 'chat'
+    ? item.text
+    : `${item.instId} ${item.side === 'long' ? '롱' : '숏'} ${item.leverage}x · 진입 ${item.entry}`
+}
+
+/**
+ * Admin-only panel: every member, totals, and every loaded feed item
+ * with delete. Rendered only when the signed-in email is the admin
+ * email; member emails are additionally protected by RLS (admin-only
+ * SELECT on profiles), so non-admins cannot read them via the API.
+ */
+export function AdminPanel({ open, items, onClose, onDeleteItem }: AdminPanelProps) {
+  const [members, setMembers] = useState<MemberProfile[]>([])
+  const [counts, setCounts] = useState<{ chat: number; signal: number } | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<FeedItem | null>(null)
+
+  const refresh = useCallback(async () => {
+    if (!isSupabaseConfigured) {
+      setMembers(
+        listLocalMembers().map((member) => ({
+          id: member.email,
+          email: member.email,
+          nickname: member.nickname,
+          createdAt: member.createdAt,
+          lastSeenAt: member.lastSeenAt,
+        })),
+      )
+      setCounts(null)
+      setError(null)
+      return
+    }
+    setLoading(true)
+    setError(null)
+    try {
+      const [memberRows, feedCounts] = await Promise.all([fetchMembers(), fetchFeedCounts()])
+      setMembers(memberRows)
+      setCounts(feedCounts)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '회원 목록을 불러오지 못했어요')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (open) void refresh()
+  }, [open, refresh])
+
+  const chatCount = counts?.chat ?? items.filter((item) => item.kind === 'chat').length
+  const signalCount = counts?.signal ?? items.filter((item) => item.kind === 'signal').length
+  const newestFirst = [...items].sort((a, b) => b.createdAt - a.createdAt)
+
+  return (
+    <Sheet open={open} title="어드민" tone="black" layer={60} onClose={onClose}>
+      <div className="settings-section">
+        <h2 className="settings-section-title">현황</h2>
+        <div className="settings-group">
+          <div className="settings-row">
+            <span className="settings-row-label">어드민 계정</span>
+            <span className="settings-row-value">{ADMIN_EMAIL}</span>
+          </div>
+          <div className="settings-row">
+            <span className="settings-row-label">회원 수</span>
+            <span className="settings-row-value num">{members.length}명</span>
+          </div>
+          <div className="settings-row">
+            <span className="settings-row-label">채팅 수</span>
+            <span className="settings-row-value num">{chatCount}개</span>
+          </div>
+          <div className="settings-row">
+            <span className="settings-row-label">타점 수</span>
+            <span className="settings-row-value num">{signalCount}개</span>
+          </div>
+          <button type="button" className="settings-row settings-row--link" onClick={() => void refresh()}>
+            <span className="settings-row-label settings-row-label--emphasis">
+              {loading ? '불러오는 중…' : '새로고침'}
+            </span>
+          </button>
+        </div>
+        {!isSupabaseConfigured ? (
+          <p className="sheet-hint">로컬 모드라 이 기기에 가입한 계정만 보입니다. Supabase를 연결하면 전체 회원이 보입니다.</p>
+        ) : null}
+        {error ? <p className="sheet-hint">회원 목록 오류: {error} (schema.sql을 다시 실행했는지 확인)</p> : null}
+      </div>
+
+      <div className="settings-section">
+        <h2 className="settings-section-title">가입 회원 ({members.length})</h2>
+        <div className="settings-group">
+          {members.length === 0 ? (
+            <div className="settings-row">
+              <span className="settings-row-label">아직 회원이 없습니다</span>
+            </div>
+          ) : (
+            members.map((member) => (
+              <div className="settings-row" key={member.id}>
+                <span className="settings-row-text">
+                  <span className="settings-row-label">{member.nickname}</span>
+                  <span className="settings-row-hint">{member.email}</span>
+                  <span className="settings-row-hint">
+                    가입 {fmtDate(member.createdAt)} · 최근 접속 {fmtDate(member.lastSeenAt)}
+                  </span>
+                </span>
+                {member.email.toLowerCase() === ADMIN_EMAIL ? <span className="account-badge">어드민</span> : null}
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      <div className="settings-section">
+        <h2 className="settings-section-title">피드 전체 ({items.length}개 표시 중)</h2>
+        <div className="settings-group">
+          {newestFirst.length === 0 ? (
+            <div className="settings-row">
+              <span className="settings-row-label">글이 없습니다</span>
+            </div>
+          ) : (
+            newestFirst.map((item) => (
+              <div className="settings-row" key={item.id}>
+                <span className="settings-row-text">
+                  <span className="settings-row-label">
+                    {item.author} · {item.kind === 'chat' ? '채팅' : '타점'}
+                  </span>
+                  <span className="settings-row-hint">{itemLabel(item)}</span>
+                  <span className="settings-row-hint">{fmtDate(item.createdAt)}</span>
+                </span>
+                <button
+                  type="button"
+                  className="icon-btn icon-btn--sm"
+                  aria-label="글 삭제"
+                  onClick={() => setPendingDelete(item)}
+                >
+                  <Trash2 size={16} strokeWidth={1.9} />
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {pendingDelete ? (
+        <div className="confirm-root">
+          <div className="confirm-backdrop" onClick={() => setPendingDelete(null)} aria-hidden="true" />
+          <div className="confirm-card" role="alertdialog" aria-modal="true" aria-label="글 삭제">
+            <h3 className="confirm-title">글 삭제</h3>
+            <p className="confirm-text">
+              {pendingDelete.author} 님의 {pendingDelete.kind === 'chat' ? '채팅' : '타점'}을 삭제합니다. 되돌릴 수
+              없습니다.
+            </p>
+            <div className="confirm-actions">
+              <button type="button" className="confirm-btn" onClick={() => setPendingDelete(null)}>
+                취소
+              </button>
+              <button
+                type="button"
+                className="confirm-btn confirm-btn--danger"
+                onClick={() => {
+                  onDeleteItem(pendingDelete.id)
+                  setPendingDelete(null)
+                }}
+              >
+                삭제
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </Sheet>
+  )
+}

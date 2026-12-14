@@ -26,14 +26,18 @@ const AUTH_MESSAGE: Record<AuthError, string> = {
   EMAIL_TAKEN: '이미 가입된 이메일입니다. 로그인해 주세요.',
   NO_ACCOUNT: '가입된 계정이 없습니다. 회원가입으로 만들어 주세요.',
   BAD_PASSWORD: '비밀번호가 맞지 않습니다.',
+  INVALID_CREDENTIALS: '이메일 또는 비밀번호가 맞지 않습니다. 처음이면 회원가입해 주세요.',
+  CONFIRM_EMAIL: '가입은 됐지만 바로 로그인되지 않았어요. Supabase 대시보드에서 Confirm email을 꺼야 해요.',
+  RATE_LIMIT: '시도가 너무 잦아요. 잠시 뒤 다시 해 주세요.',
+  NETWORK: '서버에 연결하지 못했어요. 네트워크를 확인해 주세요.',
   STORAGE: '이 브라우저에서 저장이 막혀 있습니다. 시크릿 모드를 끄고 다시 시도해 주세요.',
 }
 
 interface AuthSheetProps {
   initialMode?: Mode
   onClose: () => void
-  onSignIn: (input: { email: string; password: string; remember: boolean }) => AuthResult
-  onSignUp: (input: { email: string; password: string; nickname: string; remember: boolean }) => AuthResult
+  onSignIn: (input: { email: string; password: string; remember: boolean }) => Promise<AuthResult>
+  onSignUp: (input: { email: string; password: string; nickname: string; remember: boolean }) => Promise<AuthResult>
   onSignedIn: (session: Session, mode: Mode) => void
   onNotice: (message: string) => void
 }
@@ -55,6 +59,7 @@ export function AuthSheet({
   const [reveal, setReveal] = useState(false)
   const [errors, setErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState<{ message: string; switchTo?: Mode } | null>(null)
+  const [busy, setBusy] = useState(false)
   const uid = useId()
 
   useEffect(() => {
@@ -96,7 +101,8 @@ export function AuthSheet({
     return next
   }
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
+    if (busy) return
     event.preventDefault()
     const next = validate()
     setErrors(next)
@@ -105,15 +111,22 @@ export function AuthSheet({
       return
     }
 
+    setBusy(true)
     const result =
       mode === 'signup'
-        ? onSignUp({ email: email.trim(), password, nickname: nickname.trim(), remember: true })
-        : onSignIn({ email: email.trim(), password, remember })
+        ? await onSignUp({ email: email.trim(), password, nickname: nickname.trim(), remember: true })
+        : await onSignIn({ email: email.trim(), password, remember })
+    setBusy(false)
 
     if (result.error) {
       setFormError({
         message: AUTH_MESSAGE[result.error],
-        switchTo: result.error === 'NO_ACCOUNT' ? 'signup' : result.error === 'EMAIL_TAKEN' ? 'signin' : undefined,
+        switchTo:
+          result.error === 'NO_ACCOUNT' || result.error === 'INVALID_CREDENTIALS'
+            ? 'signup'
+            : result.error === 'EMAIL_TAKEN'
+              ? 'signin'
+              : undefined,
       })
       return
     }
@@ -123,7 +136,7 @@ export function AuthSheet({
     }
   }
 
-  const busyLabel = mode === 'signup' ? '가입하고 시작하기' : '로그인'
+  const busyLabel = busy ? '처리 중…' : mode === 'signup' ? '가입하고 시작하기' : '로그인'
   const switchLabel = mode === 'signup' ? '로그인' : '회원가입'
 
   return (
@@ -141,8 +154,8 @@ export function AuthSheet({
         <h2 className="auth-title">{mode === 'signin' ? '다시 오셨네요' : '계정을 만들어요'}</h2>
         <p className="auth-sub">
           {mode === 'signin'
-            ? '이 기기에 저장된 계정으로 이어서 씁니다.'
-            : '이메일만 있으면 30초면 끝나요.'}
+            ? '어느 기기에서든 같은 계정으로 이어서 씁니다.'
+            : '인증 없이 이메일만 있으면 30초면 끝나요.'}
         </p>
 
         <div className="auth-seg">
@@ -307,7 +320,7 @@ export function AuthSheet({
                 </p>
               ) : null}
 
-              <button type="submit" className="primary-btn auth-submit">
+              <button type="submit" className="primary-btn auth-submit" disabled={busy}>
                 {busyLabel}
               </button>
 
@@ -345,8 +358,7 @@ export function AuthSheet({
         </div>
 
         <p className="auth-terms">
-          계속하면 차트메이트 이용약관과 개인정보 처리방침에 동의하는 것으로 봅니다. 계정 정보는 이 기기에만
-          저장됩니다.
+          계속하면 차트메이트 이용약관과 개인정보 처리방침에 동의하는 것으로 봅니다.
         </p>
       </div>
     </div>

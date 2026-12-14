@@ -9,7 +9,9 @@ import { useAuth } from './hooks/useAuth'
 import { useAvatar } from './hooks/useAvatar'
 import { useSettings } from './hooks/useSettings'
 import { useFeed, type SignalDraft } from './hooks/useFeed'
+import { isSupabaseConfigured } from './lib/supabase'
 import { useMediaQuery } from './hooks/useUi'
+import { AdminPanel } from './components/AdminPanel'
 import { AuthSheet } from './components/AuthSheet'
 import { ChartScreen } from './components/ChartScreen'
 import { FeedScreen } from './components/FeedScreen'
@@ -20,7 +22,7 @@ import { SignalSheet } from './components/SignalSheet'
 import { TabBar, type Tab } from './components/TabBar'
 
 export default function App() {
-  const { prices, status } = useMarket()
+  const { prices, status, ensureTicker } = useMarket()
   const feed = useFeed(prices)
   const auth = useAuth()
   const avatar = useAvatar(auth.session?.email ?? null)
@@ -35,8 +37,16 @@ export default function App() {
   const [profileOpen, setProfileOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [authOpen, setAuthOpen] = useState(false)
+  const [adminOpen, setAdminOpen] = useState(false)
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin')
   const [toast, setToast] = useState<string | null>(null)
+
+  // Live PnL for trade cards of any coin in the feed, not just popular ones.
+  useEffect(() => {
+    for (const item of feed.items) {
+      if (item.kind === 'signal') ensureTicker(item.instId)
+    }
+  }, [feed.items, ensureTicker])
 
   useEffect(() => {
     if (!toast) return
@@ -45,6 +55,23 @@ export default function App() {
   }, [toast])
 
   const notify = useCallback((message: string) => setToast(message), [])
+
+  // Feed insert/load failures surface through the existing toast.
+  useEffect(() => {
+    const onToast = (event: Event) => {
+      const detail = (event as CustomEvent<{ message?: string }>).detail
+      if (detail?.message) notify(detail.message)
+    }
+    window.addEventListener('tcapp:toast', onToast)
+    return () => window.removeEventListener('tcapp:toast', onToast)
+  }, [notify])
+
+  // Server mode: feed author must equal the account nickname (RLS).
+  const sessionNickname = auth.session?.nickname
+  useEffect(() => {
+    if (sessionNickname && sessionNickname !== feed.name) feed.rename(sessionNickname)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionNickname])
 
   const openSettings = useCallback(() => {
     if (desktop) setSettingsOpen(true)
@@ -83,12 +110,28 @@ export default function App() {
     setActiveSignal((prev) => (prev && prev.instId !== next ? null : prev))
   }, [])
 
+  const requireLogin = useCallback(() => {
+    if (!isSupabaseConfigured || auth.session) return false
+    openAuth('signin')
+    notify('로그인하면 올릴 수 있어요')
+    return true
+  }, [auth.session, notify, openAuth])
+
   const submitSignal = useCallback(
     (draft: SignalDraft) => {
+      if (requireLogin()) return
       feed.shareSignal(draft)
       notify('피드에 올렸습니다')
     },
-    [feed, notify],
+    [feed, notify, requireLogin],
+  )
+
+  const sendChat = useCallback(
+    (text: string) => {
+      if (requireLogin()) return
+      feed.sendChat(text)
+    },
+    [feed, requireLogin],
   )
 
   const saveName = useCallback(
@@ -120,7 +163,7 @@ export default function App() {
 
   const clearFeed = useCallback(() => {
     feed.resetFeed()
-    notify('피드를 초기화했습니다')
+    notify(isSupabaseConfigured ? '피드를 새로 불러왔습니다' : '피드를 초기화했습니다')
   }, [feed, notify])
 
   const pickPhoto = useCallback(
@@ -180,6 +223,8 @@ export default function App() {
       onEditProfile={() => setProfileOpen(true)}
       onClearFeed={clearFeed}
       onTogglePush={togglePush}
+      isAdmin={auth.isAdmin}
+      onOpenAdmin={() => setAdminOpen(true)}
     />
   )
 
@@ -208,10 +253,15 @@ export default function App() {
           hidden={!desktop && tab !== 'chat'}
           followingOnly={settings.followingOnly}
           onOpenSignal={openSignal}
-          onShareSignal={() => setShareOpen(true)}
+          onShareSignal={() => { if (!requireLogin()) setShareOpen(true) }}
           onSettings={openSettings}
           onLogin={() => openAuth('signin')}
-          onSendChat={feed.sendChat}
+          onSendChat={sendChat}
+          isAdmin={auth.isAdmin}
+          onDeleteItem={(id) => {
+            feed.deleteItem(id)
+            notify('삭제했습니다')
+          }}
         />
         {!desktop ? settingsScreen('pane', tab !== 'settings') : null}
       </div>
@@ -241,6 +291,18 @@ export default function App() {
         <Sheet open={settingsOpen} title="설정" tone="black" onClose={() => setSettingsOpen(false)}>
           {settingsScreen('sheet')}
         </Sheet>
+      ) : null}
+
+      {auth.isAdmin ? (
+        <AdminPanel
+          open={adminOpen}
+          items={feed.items}
+          onClose={() => setAdminOpen(false)}
+          onDeleteItem={(id) => {
+            feed.deleteItem(id)
+            notify('삭제했습니다')
+          }}
+        />
       ) : null}
 
       {authOpen ? (

@@ -4,10 +4,11 @@ export interface SymbolMeta {
   instId: string
   /** 'BTC-USDT-SWAP' -> 'BTC' */
   base: string
-  /** price used only when the live socket has not delivered yet */
+  /** price used only when the live socket has not delivered yet (0 = unknown) */
   fallbackPrice: number
 }
 
+/** Popular quick chips + offline fallback. Full universe loads from OKX dynamically; this is NOT the limit. */
 export const SYMBOLS: SymbolMeta[] = [
   { instId: 'BTC-USDT-SWAP', base: 'BTC', fallbackPrice: 46857.8 },
   { instId: 'ETH-USDT-SWAP', base: 'ETH', fallbackPrice: 1460.5 },
@@ -21,8 +22,17 @@ export const SYMBOLS: SymbolMeta[] = [
 
 export const DEFAULT_INST = SYMBOLS[0].instId
 
+const registry = new Map<string, SymbolMeta>(SYMBOLS.map((s) => [s.instId, s]))
+
+/** Register instruments fetched from OKX so any coin resolves to metadata. */
+export function registerInstruments(instIds: string[]): void {
+  for (const instId of instIds) {
+    if (!registry.has(instId)) registry.set(instId, { instId, base: baseOf(instId), fallbackPrice: 0 })
+  }
+}
+
 export function symbolMeta(instId: string): SymbolMeta {
-  return SYMBOLS.find((s) => s.instId === instId) ?? SYMBOLS[0]
+  return registry.get(instId) ?? { instId, base: baseOf(instId), fallbackPrice: 0 }
 }
 
 export function baseOf(instId: string): string {

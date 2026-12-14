@@ -28,6 +28,9 @@ interface SettingsScreenProps {
   onEditProfile: () => void
   onClearFeed: () => void
   onTogglePush: (on: boolean) => void
+  /** Admin only: show the admin panel entry. */
+  isAdmin?: boolean
+  onOpenAdmin?: () => void
 }
 
 export function SettingsScreen({
@@ -42,6 +45,8 @@ export function SettingsScreen({
   onEditProfile,
   onClearFeed,
   onTogglePush,
+  isAdmin = false,
+  onOpenAdmin,
 }: SettingsScreenProps) {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const confirmId = useId()
@@ -103,13 +108,16 @@ export function SettingsScreen({
             <p className="account-name">{session ? session.nickname : '로그인하지 않았습니다'}</p>
             <p className="account-mail">{session ? session.email : '로그인하면 닉네임과 설정이 이 기기에 남습니다'}</p>
           </div>
-          {session ? <span className="account-badge">로그인됨</span> : null}
+          {session ? <span className="account-badge">{isAdmin ? '어드민' : '로그인됨'}</span> : null}
         </div>
 
         <div className="settings-group settings-group--account">
           {session ? (
             <>
               <SettingsRow label="프로필 수정" chevron onClick={onEditProfile} />
+              {isAdmin && onOpenAdmin ? (
+                <SettingsRow label="어드민 패널 (회원·피드 전체)" chevron emphasis onClick={onOpenAdmin} />
+              ) : null}
               <SettingsRow label="로그아웃" chevron onClick={onSignOut} />
             </>
           ) : (
