@@ -3,6 +3,9 @@ import type { ChatItem, FeedItem, SignalItem, Ticker } from '../lib/types'
 import { MAX_ITEMS, newId, readFeed, readName, writeFeed, writeName } from '../lib/store'
 import { buildSeed } from '../lib/seed'
 import { supabase } from '../lib/supabase'
+import type { PreparedImage } from '../lib/image'
+
+export const CHAT_IMAGE_BUCKET = 'chat-images'
 
 export type SignalDraft = Omit<SignalItem, 'id' | 'kind' | 'author' | 'createdAt'>
 
@@ -10,7 +13,8 @@ interface FeedState {
   items: FeedItem[]
   name: string
   ready: boolean
-  sendChat: (text: string) => void
+  /** Resolves false when sending failed (composer keeps text/preview). */
+  sendChat: (text: string, image?: PreparedImage) => Promise<boolean>
   shareSignal: (draft: SignalDraft) => void
   rename: (name: string) => void
   /** Local mode: clears the stored feed and rebuilds the seed. Server mode: reloads the shared feed. */
@@ -31,6 +35,7 @@ interface FeedRow {
   sl: number | string | null
   leverage: number | null
   note: string | null
+  image_url: string | null
   created_at: string
 }
 
@@ -38,8 +43,10 @@ function rowToItem(row: FeedRow): FeedItem | null {
   const createdAt = new Date(row.created_at).getTime()
   if (!row.id || !row.author || Number.isNaN(createdAt)) return null
   if (row.kind === 'chat') {
-    if (typeof row.text !== 'string') return null
-    const item: ChatItem = { id: row.id, kind: 'chat', author: row.author, text: row.text, createdAt }
+    const text = typeof row.text === 'string' ? row.text : ''
+    const imageUrl = typeof row.image_url === 'string' && row.image_url ? row.image_url : undefined
+    if (!text && !imageUrl) return null
+    const item: ChatItem = { id: row.id, kind: 'chat', author: row.author, text, imageUrl, createdAt }
     return item
   }
   if (
@@ -106,6 +113,10 @@ export function useFeed(prices: Record<string, Ticker>): FeedState {
 
   const removeItem = useCallback((id: string) => {
     setItems((prev) => prev.filter((item) => item.id !== id))
+  }, [])
+
+  const replaceItem = useCallback((next: FeedItem) => {
+    setItems((prev) => prev.map((item) => (item.id === next.id ? next : item)))
   }, [])
 
   // Existing localStorage / seed behaviour, used when Supabase env vars are
@@ -195,28 +206,65 @@ export function useFeed(prices: Record<string, Ticker>): FeedState {
   }, [items])
 
   const sendChat = useCallback(
-    (text: string) => {
-      const trimmed = text.trim()
-      if (!trimmed) return
+    async (text: string, image?: PreparedImage): Promise<boolean> => {
+      const trimmed = text.trim().slice(0, 280)
+      if (!trimmed && !image) return false
       const item: ChatItem = {
         id: newId(),
         kind: 'chat',
         author: name,
-        text: trimmed.slice(0, 280),
+        text: trimmed,
+        // Optimistic preview; swapped for the public URL after upload.
+        imageUrl: image?.dataUrl,
         createdAt: Date.now(),
       }
+
+      if (!supabase) {
+        // Local mode keeps the (compressed) data URL in localStorage.
+        // Guard the ~5MB storage quota so one photo cannot break the feed.
+        if (image && image.dataUrl.length > 1_500_000) {
+          notifyError('사진이 너무 커서 이 기기에 저장할 수 없어요')
+          return false
+        }
+        append(item)
+        return true
+      }
+
       append(item)
-      if (!supabase) return
-      void supabase
-        .from('feed_items')
-        .insert({ id: item.id, kind: 'chat', author: item.author, text: item.text })
-        .then(({ error }) => {
-          if (!error) return
-          removeItem(item.id)
-          notifyError(`메시지를 보내지 못했어요: ${error.message}`)
+      let storagePath: string | null = null
+      try {
+        let imageUrl: string | null = null
+        if (image) {
+          const { data: userData, error: userError } = await supabase.auth.getUser()
+          if (userError || !userData.user) throw new Error('로그인이 필요해요')
+          storagePath = `${userData.user.id}/${item.id}.${image.ext}`
+          const { error: uploadError } = await supabase.storage
+            .from(CHAT_IMAGE_BUCKET)
+            .upload(storagePath, image.blob, { contentType: image.blob.type, upsert: false })
+          if (uploadError) throw uploadError
+          imageUrl = supabase.storage.from(CHAT_IMAGE_BUCKET).getPublicUrl(storagePath).data.publicUrl
+        }
+        const { error } = await supabase.from('feed_items').insert({
+          id: item.id,
+          kind: 'chat',
+          author: item.author,
+          text: item.text || null,
+          image_url: imageUrl,
         })
+        if (error) throw error
+        if (imageUrl) replaceItem({ ...item, imageUrl })
+        return true
+      } catch (error) {
+        removeItem(item.id)
+        if (storagePath) {
+          void supabase.storage.from(CHAT_IMAGE_BUCKET).remove([storagePath]).catch(() => undefined)
+        }
+        const message = error instanceof Error ? error.message : '알 수 없는 오류'
+        notifyError(`메시지를 보내지 못했어요: ${message}`)
+        return false
+      }
     },
-    [append, name, removeItem],
+    [append, name, removeItem, replaceItem],
   )
 
   const shareSignal = useCallback(
@@ -296,15 +344,27 @@ export function useFeed(prices: Record<string, Ticker>): FeedState {
     (id: string) => {
       const removed = itemsRef.current.find((item) => item.id === id)
       removeItem(id)
-      if (!supabase) return
-      void supabase
+      const client = supabase
+      if (!client) return
+      void client
         .from('feed_items')
         .delete()
         .eq('id', id)
         .then(({ error }) => {
-          if (!error) return
-          if (removed) mergeItems([removed])
-          notifyError(`삭제하지 못했어요: ${error.message}`)
+          if (error) {
+            if (removed) mergeItems([removed])
+            notifyError(`삭제하지 못했어요: ${error.message}`)
+            return
+          }
+          // Best-effort: drop the uploaded photo with its chat row.
+          if (removed?.kind === 'chat' && removed.imageUrl) {
+            const marker = `/storage/v1/object/public/${CHAT_IMAGE_BUCKET}/`
+            const at = removed.imageUrl.indexOf(marker)
+            if (at >= 0) {
+              const path = decodeURIComponent(removed.imageUrl.slice(at + marker.length))
+              void client.storage.from(CHAT_IMAGE_BUCKET).remove([path]).catch(() => undefined)
+            }
+          }
         })
     },
     [mergeItems, removeItem],
