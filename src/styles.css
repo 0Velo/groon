@@ -3028,3 +3028,47 @@ body { overscroll-behavior: none; }
 .rank-sub { font-size: 11.5px; color: var(--text-3); }
 .rank-total { flex: none; font-size: 15px; font-weight: 800; }
 .rank-note { margin-top: 14px; font-size: 11.5px; line-height: 1.5; color: var(--text-3); }
+
+/* v0.4.1: segmented menu flush with feed — no gap under 전체/채팅/타점 */
+.feed-filter { padding-bottom: 0; margin-bottom: 0; }
+.feed-list {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 1px solid var(--line-soft);
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.feed-list > :first-child { margin-top: 0; }
+.feed-list > .chat-row:first-child { padding-top: 8px; }
+.feed-list > .signal-card:first-child,
+.feed-list > .close-card-wrap:first-child { margin-top: 0; }
+@media (min-width: 1024px) {
+  .feed-filter { padding-bottom: 0; }
+  .feed-list { padding-top: 0; }
+  .feed-list > .signal-card:first-child,
+  .feed-list > .close-card-wrap:first-child { margin-top: 0; }
+}
+
+/* v0.4.2: latest card must be visible — "새 글 보기" floating button */
+.feed-pane { position: relative; }
+.new-below-btn {
+  position: absolute;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(28, 28, 30, 0.92);
+  backdrop-filter: blur(14px);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  animation: rowIn 0.22s var(--ease-out) both;
+}
+.new-below-btn:active { transform: translateX(-50%) scale(0.96); }
