@@ -12,6 +12,7 @@ import { Segmented } from './Segmented'
 import { Toggle } from './Toggle'
 
 const DISCORD_URL = 'https://discord.gg/bitback'
+const ALPHAX_URL = 'https://www.alphax.com/partner/A97KvA'
 const APP_VERSION = `v${pkg.version} (Mono Black)`
 
 type ToggleKey = 'showEma' | 'showRsi' | 'showLevels' | 'haptics' | 'sound' | 'followingOnly'
@@ -183,15 +184,28 @@ export function SettingsScreen({
           />
         </SettingsSection>
 
+        <SettingsSection title="BITBACK">
+          <a className="settings-row settings-row--link" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">
+            <span className="settings-row-text">
+              <span className="settings-row-label">BITBACK 디스코드</span>
+              <span className="settings-row-hint">커뮤니티 참여하기</span>
+            </span>
+            <ExternalLink size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
+          </a>
+          <a className="settings-row settings-row--link" href={ALPHAX_URL} target="_blank" rel="noopener noreferrer">
+            <span className="settings-row-text">
+              <span className="settings-row-label">AlphaX 가입</span>
+              <span className="settings-row-hint">비트백 파트너 링크</span>
+            </span>
+            <ExternalLink size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
+          </a>
+        </SettingsSection>
+
         <SettingsSection title="앱 정보">
           <div className="settings-row">
             <span className="settings-row-label">버전</span>
             <span className="settings-row-value num">{APP_VERSION}</span>
           </div>
-          <a className="settings-row settings-row--link" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">
-            <span className="settings-row-label">비트백 디스코드</span>
-            <ExternalLink size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
-          </a>
           <button type="button" className="settings-row settings-row--link" onClick={() => setConfirmOpen(true)}>
             <span className="settings-row-label settings-row-label--danger">캐시 데이터 삭제</span>
           </button>

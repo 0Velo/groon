@@ -102,7 +102,12 @@ export function CoinPicker({ open, selected, layer = 60, onClose, onPick }: Coin
             </button>
           )
         })}
-        {visible.length === 0 ? <p className="sheet-hint">검색 결과가 없습니다</p> : null}
+        {visible.length === 0 ? (
+          <div className="picker-empty">
+            <p className="feed-empty-title">검색 결과가 없습니다</p>
+            <p className="feed-empty-hint">심볼을 다시 확인해보세요</p>
+          </div>
+        ) : null}
         {rows.length > visible.length ? (
           <p className="sheet-hint">
             {rows.length}종 중 거래량 상위 {visible.length}종 표시 중 · 검색하면 나머지도 찾을 수 있어요

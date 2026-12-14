@@ -176,7 +176,13 @@ export function ChartScreen({
               showLevels={showLevels}
             />
           ) : null}
-          {state === 'loading' ? <div className="chart-notice">시세 불러오는 중</div> : null}
+          {state === 'loading' ? (
+            <div className="chart-notice chart-skeleton" aria-label="시세 불러오는 중">
+              <span className="skeleton-line skeleton-line--wide" />
+              <span className="skeleton-line" />
+              <span className="skeleton-line skeleton-line--short" />
+            </div>
+          ) : null}
           {state === 'error' ? (
             <div className="chart-notice chart-notice--error">
               <p>시세를 불러오지 못했습니다</p>

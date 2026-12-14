@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUp, Settings2 } from 'lucide-react'
+import { ArrowUp, ImagePlus, Settings2, X } from 'lucide-react'
 import targetIcon from '../assets/icons/target.png'
 import type { FeedItem, SignalItem, SocketStatus } from '../lib/types'
 import { cn } from '../lib/format'
@@ -11,6 +11,7 @@ import { ChatRow } from './ChatRow'
 import { LiveBadge } from './LiveBadge'
 import { Segmented } from './Segmented'
 import { SignalCard } from './SignalCard'
+import { prepareChatImage, type PreparedImage } from '../lib/image'
 
 type Filter = 'all' | 'chat' | 'signal'
 
@@ -27,7 +28,9 @@ interface FeedScreenProps {
   onShareSignal: () => void
   onSettings: () => void
   onLogin: () => void
-  onSendChat: (text: string) => void
+  onSendChat: (text: string, image?: PreparedImage) => Promise<boolean>
+  /** Returns true when a guest was sent to login instead of the picker. */
+  onRequireLogin?: () => boolean
   /** Admin only: show delete buttons on every item. */
   isAdmin?: boolean
   onDeleteItem?: (id: string) => void
@@ -47,6 +50,7 @@ export function FeedScreen({
   onSettings,
   onLogin,
   onSendChat,
+  onRequireLogin,
   isAdmin = false,
   onDeleteItem,
 }: FeedScreenProps) {
@@ -55,6 +59,10 @@ export function FeedScreen({
   const [filter, setFilter] = useState<Filter>('all')
   const [text, setText] = useState('')
   const [pendingDelete, setPendingDelete] = useState<FeedItem | null>(null)
+  const [pendingImage, setPendingImage] = useState<PreparedImage | null>(null)
+  const [preparingImage, setPreparingImage] = useState(false)
+  const [sending, setSending] = useState(false)
+  const fileRef = useRef<HTMLInputElement | null>(null)
   const listRef = useRef<HTMLDivElement | null>(null)
   const stickRef = useRef(true)
   const prevCountRef = useRef(0)
@@ -104,13 +112,41 @@ export function FeedScreen({
     stickRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 96
   }
 
-  const submit = (event: React.FormEvent) => {
+  const pickImage = async (file: File | undefined) => {
+    if (!file) return
+    setPreparingImage(true)
+    try {
+      setPendingImage(await prepareChatImage(file))
+      stickRef.current = true
+    } catch (error) {
+      const code = error instanceof Error ? error.message : ''
+      const message =
+        code === 'TYPE'
+          ? '이미지 파일만 올릴 수 있어요'
+          : code === 'SIZE'
+            ? '사진은 5MB 이하만 올릴 수 있어요'
+            : '사진을 읽지 못했어요'
+      window.dispatchEvent(new CustomEvent('tcapp:toast', { detail: { message, type: 'error' } }))
+    } finally {
+      setPreparingImage(false)
+    }
+  }
+
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     const trimmed = text.trim()
-    if (!trimmed) return
-    onSendChat(trimmed)
-    setText('')
-    stickRef.current = true
+    if ((!trimmed && !pendingImage) || sending) return
+    setSending(true)
+    try {
+      const sent = await onSendChat(trimmed, pendingImage ?? undefined)
+      if (sent) {
+        setText('')
+        setPendingImage(null)
+        stickRef.current = true
+      }
+    } finally {
+      setSending(false)
+    }
   }
 
   return (
@@ -153,9 +189,14 @@ export function FeedScreen({
 
       <div className="feed-list" ref={listRef} onScroll={handleScroll}>
         {shown.length === 0 ? (
-          <p className="feed-empty">
-            {followingOnly ? '팔로우한 트레이더의 글이 없습니다' : '아직 글이 없습니다'}
-          </p>
+          <div className="feed-empty">
+            <p className="feed-empty-title">
+              {followingOnly ? '팔로우한 트레이더의 글이 없습니다' : filter === 'signal' ? '아직 공유된 타점이 없습니다' : '아직 글이 없습니다'}
+            </p>
+            <p className="feed-empty-hint">
+              {filter === 'signal' ? '타점 버튼으로 첫 진입 구간을 공유해보세요' : '첫 메시지를 남겨 대화를 시작해보세요'}
+            </p>
+          </div>
         ) : (
           shown.map((item, index) => {
             const prev = shown[index - 1]
@@ -219,27 +260,73 @@ export function FeedScreen({
       ) : null}
 
       <form className="composer" onSubmit={submit}>
-        <button type="button" className="share-btn" onClick={onShareSignal} aria-label="타점 공유">
-          <img className="share-icon" src={targetIcon} alt="" aria-hidden="true" width={18} height={18} draggable={false} />
-          타점
-        </button>
-        <input
-          className="composer-input"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onFocus={() => {
-            stickRef.current = true
-            window.setTimeout(() => pinToBottom(true), 250)
-          }}
-          placeholder="메시지"
-          aria-label="메시지"
-          enterKeyHint="send"
-          maxLength={280}
-          autoComplete="off"
-        />
-        <button type="submit" className="send-btn" disabled={!text.trim()} aria-label="보내기">
-          <ArrowUp size={17} strokeWidth={2.4} aria-hidden="true" />
-        </button>
+        {pendingImage ? (
+          <div className="composer-preview">
+            <img className="composer-preview-img" src={pendingImage.dataUrl} alt="첨부 사진 미리보기" />
+            <span className="composer-preview-name">{pendingImage.name}</span>
+            <button
+              type="button"
+              className="icon-btn icon-btn--sm"
+              onClick={() => setPendingImage(null)}
+              aria-label="첨부 사진 제거"
+              disabled={sending}
+            >
+              <X size={15} strokeWidth={2} />
+            </button>
+          </div>
+        ) : null}
+        <div className="composer-row">
+          <button type="button" className="share-btn" onClick={onShareSignal} aria-label="타점 공유">
+            <img className="share-icon" src={targetIcon} alt="" aria-hidden="true" width={18} height={18} draggable={false} />
+            타점
+          </button>
+          <button
+            type="button"
+            className="attach-btn"
+            aria-label="사진 첨부"
+            disabled={preparingImage || sending}
+            onClick={() => {
+              if (onRequireLogin?.()) return
+              fileRef.current?.click()
+            }}
+          >
+            <ImagePlus size={19} strokeWidth={1.9} aria-hidden="true" />
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            hidden
+            aria-hidden="true"
+            tabIndex={-1}
+            onChange={(event) => {
+              void pickImage(event.target.files?.[0])
+              event.target.value = ''
+            }}
+          />
+          <input
+            className="composer-input"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            onFocus={() => {
+              stickRef.current = true
+              window.setTimeout(() => pinToBottom(true), 250)
+            }}
+            placeholder="메시지"
+            aria-label="메시지"
+            enterKeyHint="send"
+            maxLength={280}
+            autoComplete="off"
+          />
+          <button
+            type="submit"
+            className="send-btn"
+            disabled={(!text.trim() && !pendingImage) || sending || preparingImage}
+            aria-label="보내기"
+          >
+            <ArrowUp size={17} strokeWidth={2.4} aria-hidden="true" />
+          </button>
+        </div>
       </form>
     </section>
   )

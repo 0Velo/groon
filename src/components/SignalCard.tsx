@@ -39,6 +39,7 @@ export function SignalCard({ signal, price, mine, now, photo = null, onOpen, onD
         <span key={tone} className={cn('sig-pnl num', tone)}>{fmtPnl(pnl)}</span>
         {onDelete ? (
           <span
+            className="sig-delete"
             role="button"
             tabIndex={0}
             aria-label="타점 삭제"

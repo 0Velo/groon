@@ -26,7 +26,7 @@ function fmtDate(ms: number | null): string {
 
 function itemLabel(item: FeedItem): string {
   return item.kind === 'chat'
-    ? item.text
+    ? item.text || (item.imageUrl ? '[사진]' : '')
     : `${item.instId} ${item.side === 'long' ? '롱' : '숏'} ${item.leverage}x · 진입 ${item.entry}`
 }
 
