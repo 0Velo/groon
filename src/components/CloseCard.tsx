@@ -22,6 +22,7 @@ interface CloseCardProps {
   commentCount?: number
   onLike?: () => void
   onComments?: () => void
+  onReply?: () => void
 }
 
 const REASON_LABEL = { tp: '익절', sl: '손절', manual: '수동 종료' } as const
@@ -35,7 +36,7 @@ function parseAnnouncement(text: string) {
 }
 
 /** Position-close announcement as a card in signal-card design language. */
-export function CloseCard({ item, signal, mine, now, photo = null, authorIsAdmin = false, onOpenProfile, onOpen, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments }: CloseCardProps) {
+export function CloseCard({ item, signal, mine, now, photo = null, authorIsAdmin = false, onOpenProfile, onOpen, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply }: CloseCardProps) {
   const parsed = signal ? null : parseAnnouncement(item.text)
   const symbol = signal ? baseOf(signal.instId) : parsed?.symbol ?? ''
   const sideLabel = signal ? (signal.side === 'long' ? '롱' : '숏') : parsed?.sideLabel ?? ''
@@ -50,6 +51,7 @@ export function CloseCard({ item, signal, mine, now, photo = null, authorIsAdmin
 
   return (
     <article
+      data-item-id={item.id}
       className="close-card"
       role={onOpen ? 'button' : undefined}
       tabIndex={onOpen ? 0 : undefined}
@@ -106,7 +108,7 @@ export function CloseCard({ item, signal, mine, now, photo = null, authorIsAdmin
         </div>
       ) : null}
       {onLike && onComments ? (
-        <SocialBar likeCount={likeCount} liked={liked} commentCount={commentCount} onLike={onLike} onComments={onComments} className="social-bar--card" />
+        <SocialBar likeCount={likeCount} liked={liked} commentCount={commentCount} onLike={onLike} onComments={onComments} onReply={onReply} className="social-bar--card" />
       ) : null}
     </article>
   )

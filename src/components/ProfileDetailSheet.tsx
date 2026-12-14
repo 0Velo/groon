@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ChevronLeft } from 'lucide-react'
 import type { FeedItem, SignalItem } from '../lib/types'
 import { fetchPublicProfile } from '../lib/avatarRemote'
 import { supabase } from '../lib/supabase'
 import { baseOf } from '../lib/symbols'
-import { fmtPct, fmtPnl, timeAgo } from '../lib/format'
+import { cn, fmtPct, fmtPnl, timeAgo } from '../lib/format'
 import { pnlPct } from '../lib/signal'
+import { bioOf } from '../lib/profile'
 import { useMarket } from '../hooks/useMarket'
 import { useAnimatedNumber } from '../hooks/useAnimatedNumber'
 import { useNow } from '../hooks/useUi'
+import type { FollowsState } from '../hooks/useFollows'
 import { AdminBadge } from './AdminBadge'
 import { Avatar } from './Avatar'
 import { Sheet } from './Sheet'
@@ -24,8 +27,13 @@ interface ProfileDetailSheetProps {
   target: ProfileTarget | null
   /** Local feed items, used in local mode / as instant fallback. */
   items: FeedItem[]
+  /** My nickname: never offer a follow button for myself. */
+  me: string
+  follows: FollowsState
+  onToggleFollow: (author: string) => void
   onClose: () => void
   onOpenSignal: (signal: SignalItem) => void
+  onOpenProfile?: (target: ProfileTarget) => void
   onEditProfile?: () => void
 }
 
@@ -83,15 +91,27 @@ function fmtJoined(ms: number | null): string | null {
 }
 
 /**
- * Profile detail: avatar/nickname/admin crown, join date, and stats over
- * the author's signals (latest 200) at live prices. Guests can open it.
+ * Profile detail: avatar/nickname/admin crown, bio, 팔로워·팔로잉 counts that
+ * open their own list, a follow toggle for other people, and stats over the
+ * author's signals (latest 200) at live prices. Guests can open it.
  */
-export function ProfileDetailSheet({ target, items, onClose, onOpenSignal, onEditProfile }: ProfileDetailSheetProps) {
+export function ProfileDetailSheet({
+  target,
+  items,
+  me,
+  follows,
+  onToggleFollow,
+  onClose,
+  onOpenSignal,
+  onOpenProfile,
+  onEditProfile,
+}: ProfileDetailSheetProps) {
   const { prices, ensureTicker } = useMarket()
   const now = useNow()
   const [signals, setSignals] = useState<SignalItem[]>([])
   const [loading, setLoading] = useState(false)
   const [profile, setProfile] = useState<ProfileTarget | null>(null)
+  const [listMode, setListMode] = useState<'followers' | 'following' | null>(null)
 
   const author = target?.author ?? null
 
@@ -99,8 +119,10 @@ export function ProfileDetailSheet({ target, items, onClose, onOpenSignal, onEdi
     if (!target) {
       setProfile(null)
       setSignals([])
+      setListMode(null)
       return
     }
+    setListMode(null)
     setProfile(target)
     // Instant stats from whatever is already loaded, then the full fetch.
     setSignals(
@@ -189,104 +211,190 @@ export function ProfileDetailSheet({ target, items, onClose, onOpenSignal, onEdi
   const shown = profile ?? target
   const joined = fmtJoined(shown.joinedAt ?? null)
   const tone = (value: number | null) => (value === null || Math.abs(value) < 0.05 ? '' : value > 0 ? ' up' : ' down')
+  const isMe = shown.mine || shown.author.trim() === me.trim()
+  const following = follows.isFollowing(shown.author)
+  const bio = bioOf(shown.author)
+  const followerCount = follows.followerCount(shown.author)
+  const followingCount = follows.followingCount(shown.author)
+  const people = listMode === 'followers' ? follows.followersOf(shown.author) : follows.followingOf(shown.author)
 
   return (
     <Sheet open title="프로필" layer={58} onClose={onClose}>
       <div className="profile-detail-head">
-        <Avatar name={shown.author} size={72} mine={shown.mine} photo={shown.avatarUrl ?? null} />
+        <Avatar name={shown.author} size={72} mine={isMe} photo={shown.avatarUrl ?? null} />
         <div className="profile-detail-name-row">
-          <span className="profile-detail-name">{shown.mine ? `${shown.author} (나)` : shown.author}</span>
+          <span className="profile-detail-name">{isMe ? `${shown.author} (나)` : shown.author}</span>
           {shown.isAdmin ? <AdminBadge /> : null}
         </div>
         {joined ? <p className="profile-detail-joined">{joined} 가입</p> : null}
-        {shown.mine && onEditProfile ? (
+        {bio ? <p className="profile-detail-bio">{bio}</p> : null}
+
+        <div className="follow-stats">
+          <button type="button" className="follow-stat" onClick={() => setListMode('followers')}>
+            <b className="num">{followerCount}</b>
+            <span>팔로워</span>
+          </button>
+          <span className="follow-stat-divider" aria-hidden="true" />
+          <button type="button" className="follow-stat" onClick={() => setListMode('following')}>
+            <b className="num">{followingCount}</b>
+            <span>팔로잉</span>
+          </button>
+        </div>
+
+        {!isMe ? (
+          <button
+            type="button"
+            className={cn('follow-btn', following ? 'is-following' : 'is-follow')}
+            aria-pressed={following}
+            onClick={() => onToggleFollow(shown.author)}
+          >
+            {following ? '팔로잉' : '팔로우'}
+          </button>
+        ) : shown.mine && onEditProfile ? (
           <button type="button" className="ghost-btn" onClick={onEditProfile}>
             프로필 수정
           </button>
         ) : null}
       </div>
 
-      <div className="profile-stats">
-        <div className="profile-stat profile-stat--wide">
-          <span className="profile-stat-label">총 수익률</span>
-          <span className={`profile-stat-value num${tone(stats.priced ? stats.total : null)}`}>
-            {animTotal === null ? '—' : fmtPct(animTotal, 1)}
-          </span>
+      {listMode ? (
+        <div className="follow-list">
+          <div className="follow-list-head">
+            <button
+              type="button"
+              className="icon-btn icon-btn--sm"
+              onClick={() => setListMode(null)}
+              aria-label="프로필로 돌아가기"
+            >
+              <ChevronLeft size={16} strokeWidth={2.4} />
+            </button>
+            <span className="follow-list-title">{listMode === 'followers' ? '팔로워' : '팔로잉'}</span>
+            <span className="follow-list-count num">{people.length}</span>
+          </div>
+          {people.length === 0 ? (
+            <p className="sheet-hint">
+              {listMode === 'followers' ? '아직 팔로워가 없습니다.' : '아직 팔로우한 사람이 없습니다.'}
+            </p>
+          ) : (
+            <div className="follow-list-rows">
+              {people.map((person) => {
+                const personIsMe = person.trim() === me.trim()
+                const personFollowing = follows.isFollowing(person)
+                return (
+                  <div key={person} className="follow-row">
+                    <button
+                      type="button"
+                      className="follow-row-main"
+                      onClick={() => onOpenProfile?.({ author: person, mine: personIsMe })}
+                    >
+                      <Avatar name={person} size={32} mine={personIsMe} />
+                      <span className="follow-row-name">
+                        {person}
+                        {personIsMe ? <span className="me-suffix"> (나)</span> : null}
+                      </span>
+                    </button>
+                    {!personIsMe ? (
+                      <button
+                        type="button"
+                        className={cn('follow-pill', personFollowing ? 'is-following' : 'is-follow')}
+                        aria-pressed={personFollowing}
+                        aria-label={personFollowing ? `${person} 팔로우 취소` : `${person} 팔로우`}
+                        onClick={() => onToggleFollow(person)}
+                      >
+                        {personFollowing ? '팔로잉' : '팔로우'}
+                      </button>
+                    ) : null}
+                  </div>
+                )
+              })}
+            </div>
+          )}
         </div>
-        <div className="profile-stat">
-          <span className="profile-stat-label">타점 수</span>
-          <span className="profile-stat-value num">{stats.count}개</span>
-        </div>
-        <div className="profile-stat">
-          <span className="profile-stat-label">평균 수익률</span>
-          <span className={`profile-stat-value num${tone(stats.avg)}`}>
-            {animAvg === null ? '—' : fmtPct(animAvg, 1)}
-          </span>
-        </div>
-        <div className="profile-stat">
-          <span className="profile-stat-label">최고</span>
-          <span className={`profile-stat-value num${tone(stats.best)}`}>
-            {animBest === null ? '—' : fmtPct(animBest, 1)}
-          </span>
-        </div>
-        <div className="profile-stat">
-          <span className="profile-stat-label">최악</span>
-          <span className={`profile-stat-value num${tone(stats.worst)}`}>
-            {animWorst === null ? '—' : fmtPct(animWorst, 1)}
-          </span>
-        </div>
-        <div className="profile-stat">
-          <span className="profile-stat-label">롱 / 숏</span>
-          <span className="profile-stat-value num">
-            {stats.longPct === null ? '—' : `${stats.longPct}% / ${100 - stats.longPct}%`}
-          </span>
-        </div>
-        <div className="profile-stat">
-          <span className="profile-stat-label">진행 중 / 종료</span>
-          <span className="profile-stat-value num">
-            {stats.open} / {stats.closed}
-          </span>
-        </div>
-        <div className="profile-stat profile-stat--winrate">
-          <span className="profile-stat-label">승률 (종료 기준)</span>
-          <span className="profile-stat-value num">{animWin === null ? '—' : `${Math.round(animWin)}%`}</span>
-        </div>
-      </div>
-      <p className="sheet-hint">
-        최근 타점 최대 200개, 레버리지 반영. 진행 중 타점은 현재가 기준, 종료된 타점은 종료가 기준 최종
-        수익률입니다.
-      </p>
-
-      <h3 className="profile-recent-title">최근 타점</h3>
-      {loading && signals.length === 0 ? (
-        <p className="sheet-hint">불러오는 중…</p>
-      ) : signals.length === 0 ? (
-        <p className="sheet-hint">아직 공유한 타점이 없습니다.</p>
       ) : (
-        <div className="profile-recent">
-          {signals.slice(0, 10).map((signal) => {
-            const pnl = pnlPct(
-              signal,
-              signal.status === 'closed' ? signal.closePrice : prices[signal.instId]?.last,
-            )
-            return (
-              <button
-                key={signal.id}
-                type="button"
-                className="profile-recent-row"
-                onClick={() => onOpenSignal(signal)}
-                aria-label={`${baseOf(signal.instId)} 타점을 차트로 열기`}
-              >
-                <span className="profile-recent-symbol">{baseOf(signal.instId)}</span>
-                <span className={`side-pill ${signal.side}`}>{signal.side === 'long' ? '롱' : '숏'}</span>
-                <span className="profile-recent-lev num">{signal.leverage}x</span>
-                {signal.status === 'closed' ? <span className="closed-badge">종료</span> : null}
-                <span className="profile-recent-time">{timeAgo(signal.createdAt, now)}</span>
-                <span className={`profile-recent-pnl num${tone(pnl)}`}>{fmtPnl(pnl)}</span>
-              </button>
-            )
-          })}
-        </div>
+        <>
+          <div className="profile-stats">
+            <div className="profile-stat profile-stat--wide">
+              <span className="profile-stat-label">총 수익률</span>
+              <span className={`profile-stat-value num${tone(stats.priced ? stats.total : null)}`}>
+                {animTotal === null ? '—' : fmtPct(animTotal, 1)}
+              </span>
+            </div>
+            <div className="profile-stat">
+              <span className="profile-stat-label">타점 수</span>
+              <span className="profile-stat-value num">{stats.count}개</span>
+            </div>
+            <div className="profile-stat">
+              <span className="profile-stat-label">평균 수익률</span>
+              <span className={`profile-stat-value num${tone(stats.avg)}`}>
+                {animAvg === null ? '—' : fmtPct(animAvg, 1)}
+              </span>
+            </div>
+            <div className="profile-stat">
+              <span className="profile-stat-label">최고</span>
+              <span className={`profile-stat-value num${tone(stats.best)}`}>
+                {animBest === null ? '—' : fmtPct(animBest, 1)}
+              </span>
+            </div>
+            <div className="profile-stat">
+              <span className="profile-stat-label">최악</span>
+              <span className={`profile-stat-value num${tone(stats.worst)}`}>
+                {animWorst === null ? '—' : fmtPct(animWorst, 1)}
+              </span>
+            </div>
+            <div className="profile-stat">
+              <span className="profile-stat-label">롱 / 숏</span>
+              <span className="profile-stat-value num">
+                {stats.longPct === null ? '—' : `${stats.longPct}% / ${100 - stats.longPct}%`}
+              </span>
+            </div>
+            <div className="profile-stat">
+              <span className="profile-stat-label">진행 중 / 종료</span>
+              <span className="profile-stat-value num">
+                {stats.open} / {stats.closed}
+              </span>
+            </div>
+            <div className="profile-stat profile-stat--winrate">
+              <span className="profile-stat-label">승률 (종료 기준)</span>
+              <span className="profile-stat-value num">{animWin === null ? '—' : `${Math.round(animWin)}%`}</span>
+            </div>
+          </div>
+          <p className="sheet-hint">
+            최근 타점 최대 200개, 레버리지 반영. 진행 중 타점은 현재가 기준, 종료된 타점은 종료가 기준 최종
+            수익률입니다.
+          </p>
+
+          <h3 className="profile-recent-title">최근 타점</h3>
+          {loading && signals.length === 0 ? (
+            <p className="sheet-hint">불러오는 중…</p>
+          ) : signals.length === 0 ? (
+            <p className="sheet-hint">아직 공유한 타점이 없습니다.</p>
+          ) : (
+            <div className="profile-recent">
+              {signals.slice(0, 10).map((signal) => {
+                const pnl = pnlPct(
+                  signal,
+                  signal.status === 'closed' ? signal.closePrice : prices[signal.instId]?.last,
+                )
+                return (
+                  <button
+                    key={signal.id}
+                    type="button"
+                    className="profile-recent-row"
+                    onClick={() => onOpenSignal(signal)}
+                    aria-label={`${baseOf(signal.instId)} 타점을 차트로 열기`}
+                  >
+                    <span className="profile-recent-symbol">{baseOf(signal.instId)}</span>
+                    <span className={`side-pill ${signal.side}`}>{signal.side === 'long' ? '롱' : '숏'}</span>
+                    <span className="profile-recent-lev num">{signal.leverage}x</span>
+                    {signal.status === 'closed' ? <span className="closed-badge">종료</span> : null}
+                    <span className="profile-recent-time">{timeAgo(signal.createdAt, now)}</span>
+                    <span className={`profile-recent-pnl num${tone(pnl)}`}>{fmtPnl(pnl)}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </>
       )}
     </Sheet>
   )

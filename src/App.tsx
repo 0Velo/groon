@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { notificationsSupported, showLocalNotification, subscribePush } from './lib/notify'
 import { clearAvatarRemote, fetchOwnAvatarUrl, syncAvatarUrl, uploadAvatar } from './lib/avatarRemote'
-import type { SignalItem, TimeframeKey } from './lib/types'
+import type { QuoteRef, SignalItem, TimeframeKey } from './lib/types'
 import type { PreparedImage } from './lib/image'
 import type { Session } from './lib/auth'
 import { DEFAULT_INST } from './lib/symbols'
@@ -12,6 +12,7 @@ import { useAuth } from './hooks/useAuth'
 import { useAvatar } from './hooks/useAvatar'
 import { useSettings } from './hooks/useSettings'
 import { useFeed, type SignalDraft } from './hooks/useFeed'
+import { useFollows } from './hooks/useFollows'
 import { isSupabaseConfigured } from './lib/supabase'
 import { isTopLayer, popLayer, pushLayer } from './lib/layers'
 import { useMediaQuery } from './hooks/useUi'
@@ -25,6 +26,9 @@ import { isLocalNicknameTaken } from './lib/auth'
 import { isNicknameTaken } from './lib/avatarRemote'
 import { SettingsScreen } from './components/SettingsScreen'
 import { Sheet } from './components/Sheet'
+import { Toast } from './components/Toast'
+import { bioOf, moveBio, saveBio, syncBio } from './lib/profile'
+import type { ToastTone } from './lib/toast'
 import { SignalSheet } from './components/SignalSheet'
 import { TabBar, type Tab } from './components/TabBar'
 
@@ -33,6 +37,7 @@ export default function App() {
   const auth = useAuth()
   const avatar = useAvatar(auth.session?.email ?? null)
   const feed = useFeed(prices, avatar.photo?.startsWith('http') ? avatar.photo : null, auth.isAdmin)
+  const follows = useFollows(feed.name, !!auth.session)
   const { settings, update } = useSettings()
   const desktop = useMediaQuery('(min-width: 1024px)')
 
@@ -47,7 +52,7 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false)
   const [adminOpen, setAdminOpen] = useState(false)
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin')
-  const [toast, setToast] = useState<string | null>(null)
+  const [toast, setToast] = useState<{ message: string; tone: ToastTone } | null>(null)
   const [hitPrompt, setHitPrompt] = useState<{ signal: SignalItem; reason: 'tp' | 'sl'; price: number } | null>(null)
   const hitPromptedRef = useRef<Set<string>>(new Set())
   /** A guest tapped 타점 공유 / 사진 첨부: replay it right after sign-in. */
@@ -56,16 +61,12 @@ export default function App() {
   const hitPromptId = useId()
 
   // Keep the composer above the on-screen keyboard. Only shrink the app
-  // when the visual viewport is clearly keyboard-sized: pinning --vvh to
-  // visualViewport.height unconditionally left a dead black band under the
-  // tab bar on iOS standalone (visualViewport can report less than the
-  // screen even with no keyboard). No keyboard -> 100dvh fills the screen.
-  //
-  // iOS standalone (홈 화면에 추가한 앱)는 fixed inset:0 박스를 상태바 높이만큼
-  // 짧은 초기 컨테이닝 블록에 배치한다(iPhone 14 기준 874 - 59 = 815px). 그래서
-  // y=0부터 시작하는 .app 이 물리 화면 바닥 위에서 끝나 탭바 밑에 검은 띠가 남았다.
-  // 키보드가 없고 짧아진 길이가 상태바 높이 정도(<=100px)일 때만 물리 화면 높이로
-  // 늘려 채운다. 그보다 크게 짧으면 스플릿뷰/멀티태스킹이므로 그대로 둔다.
+  // when the visual viewport is clearly keyboard-sized (v0.4.5 behaviour).
+  // v0.4.6 grew --vvh to the physical screen height in iOS standalone and the
+  // real webview clipped everything below innerHeight, cutting the tab bar
+  // icons in half — so that branch is gone for good. With no keyboard the
+  // shell keeps its fixed inset:0 box; with a keyboard it follows the
+  // visual viewport exactly.
   useEffect(() => {
     const viewport = window.visualViewport
     if (!viewport) return
@@ -73,29 +74,9 @@ export default function App() {
       const keyboard = window.innerHeight - viewport.height > 80
       if (keyboard) {
         document.documentElement.style.setProperty('--vvh', `${viewport.height}px`)
-        return
+      } else {
+        document.documentElement.style.removeProperty('--vvh')
       }
-      // iOS WebKit 계열에서만 이 상태바만큼 짧은 ICB가 발생한다. Android standalone은
-      // 뷰포트가 실제로 상태바·내비바를 뺀 크기라, 여기서 화면 높이로 늘리면
-      // 탭바 아래가 화면 밖으로 밀려 잘린다. 그래서 iOS로 한정한다.
-      const nav = window.navigator
-      const isIos =
-        /iPad|iPhone|iPod/.test(nav.userAgent) ||
-        (nav.platform === 'MacIntel' && (nav.maxTouchPoints ?? 0) > 1)
-      const standalone =
-        window.matchMedia('(display-mode: standalone)').matches ||
-        (nav as { standalone?: boolean }).standalone === true
-      if (isIos && standalone) {
-        const isLandscape = window.matchMedia('(orientation: landscape)').matches
-        const screenH = isLandscape
-          ? Math.min(window.screen.width, window.screen.height)
-          : Math.max(window.screen.width, window.screen.height)
-        if (screenH > window.innerHeight && screenH - window.innerHeight <= 100) {
-          document.documentElement.style.setProperty('--vvh', `${screenH}px`)
-          return
-        }
-      }
-      document.documentElement.style.removeProperty('--vvh')
     }
     apply()
     const timer = window.setTimeout(apply, 300)
@@ -135,11 +116,11 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return
-    const timer = window.setTimeout(() => setToast(null), 2200)
+    const timer = window.setTimeout(() => setToast(null), 1800)
     return () => window.clearTimeout(timer)
   }, [toast])
 
-  const notify = useCallback((message: string) => setToast(message), [])
+  const notify = useCallback((message: string, tone: ToastTone = 'info') => setToast({ message, tone }), [])
 
   // PWA notifications: new signals (and chat mentions of my nickname) from
   // other people, only while the app is in the background. Initial load
@@ -200,8 +181,8 @@ export default function App() {
   // Feed insert/load failures surface through the existing toast.
   useEffect(() => {
     const onToast = (event: Event) => {
-      const detail = (event as CustomEvent<{ message?: string }>).detail
-      if (detail?.message) notify(detail.message)
+      const detail = (event as CustomEvent<{ message?: string; tone?: ToastTone; type?: string }>).detail
+      if (detail?.message) notify(detail.message, detail.tone ?? (detail.type === 'error' ? 'error' : 'info'))
     }
     window.addEventListener('tcapp:toast', onToast)
     return () => window.removeEventListener('tcapp:toast', onToast)
@@ -280,11 +261,48 @@ export default function App() {
   )
 
   const sendChat = useCallback(
-    async (text: string, image?: PreparedImage) => {
+    async (text: string, image?: PreparedImage, quote?: QuoteRef) => {
       if (requireLogin()) return false
-      return feed.sendChat(text, image)
+      return feed.sendChat(text, image, quote)
     },
     [feed, requireLogin],
+  )
+
+  // Chart header "타점 공유": the coin on screen opens SignalSheet pre-selected.
+  const requestShare = useCallback(() => {
+    if (requireLogin()) {
+      pendingActionRef.current = 'share'
+      return
+    }
+    setShareOpen(true)
+  }, [requireLogin])
+
+  // Follow is an account feature: a guest tapping it is sent to sign-in.
+  const grantFollow = useCallback(
+    (author: string) => {
+      if (!auth.session) {
+        openAuth('signin')
+        notify('로그인하면 팔로우할 수 있어요')
+        return
+      }
+      if (!author.trim() || author.trim() === feed.name.trim()) return
+      const wasFollowing = follows.isFollowing(author)
+      void follows.toggleFollow(author).then((ok) => {
+        if (!ok) return
+        if (wasFollowing) notify(`${author} 님 팔로우를 취소했습니다`)
+        else notify(`${author} 님을 팔로우합니다`, 'success')
+      })
+    },
+    [auth.session, feed.name, follows, notify, openAuth],
+  )
+
+  const changeBio = useCallback(
+    (next: string) => {
+      saveBio(feed.name, next)
+      void syncBio(feed.name, next)
+      notify(next.trim() ? '한줄 소개를 저장했습니다' : '한줄 소개를 지웠습니다')
+    },
+    [feed.name, notify],
   )
 
   // Returns an error message to show in the sheet, or null on success.
@@ -292,6 +310,7 @@ export default function App() {
     async (name: string): Promise<string | null> => {
       const next = name.trim().slice(0, auth.session ? 12 : 16)
       if (!next) return '닉네임을 입력해 주세요'
+      const previous = feed.name
       if (auth.session) {
         const result = await auth.rename(next)
         if (result.error === 'NICKNAME_TAKEN') return '이미 사용 중인 닉네임이에요'
@@ -304,6 +323,7 @@ export default function App() {
         }
         feed.rename(next)
       }
+      moveBio(previous, next)
       setProfileOpen(false)
       notify('닉네임을 저장했습니다')
       return null
@@ -430,6 +450,7 @@ export default function App() {
       onEditProfile={() => setProfileOpen(true)}
       onClearFeed={clearFeed}
       onTogglePush={togglePush}
+      followingCount={follows.followingList.length}
       isAdmin={auth.isAdmin}
       onOpenAdmin={() => setAdminOpen(true)}
       onOpenProfile={() =>
@@ -460,6 +481,7 @@ export default function App() {
           onSymbol={chooseSymbol}
           onTimeframe={setTimeframe}
           onClearSignal={() => setActiveSignal(null)}
+          onShareSignal={requestShare}
         />
         <FeedScreen
           items={feed.items}
@@ -470,14 +492,10 @@ export default function App() {
           status={status}
           hidden={!desktop && tab !== 'chat'}
           followingOnly={settings.followingOnly}
+          follows={follows}
+          onToggleFollow={grantFollow}
           onOpenSignal={openSignal}
-          onShareSignal={() => {
-            if (requireLogin()) {
-              pendingActionRef.current = 'share'
-              return
-            }
-            setShareOpen(true)
-          }}
+          onShareSignal={requestShare}
           onGuestAttach={() => {
             pendingActionRef.current = 'attach'
           }}
@@ -522,6 +540,10 @@ export default function App() {
       <ProfileDetailSheet
         target={profileTarget}
         items={feed.items}
+        me={feed.name}
+        follows={follows}
+        onToggleFollow={grantFollow}
+        onOpenProfile={setProfileTarget}
         onClose={() => setProfileTarget(null)}
         onOpenSignal={(signal) => {
           setProfileTarget(null)
@@ -536,11 +558,13 @@ export default function App() {
       <ProfileSheet
         open={profileOpen}
         name={feed.name}
+        bio={bioOf(feed.name)}
         authed={!!auth.session}
         isAdmin={auth.isAdmin}
         photo={avatar.photo}
         onClose={() => setProfileOpen(false)}
         onSave={saveName}
+        onSaveBio={changeBio}
         onPickPhoto={pickPhoto}
         onRemovePhoto={removePhoto}
       />
@@ -611,9 +635,7 @@ export default function App() {
         </div>
       ) : null}
 
-      <div className={toast ? 'toast is-visible' : 'toast'} role="status" aria-live="polite">
-        {toast ?? ''}
-      </div>
+      <Toast message={toast?.message ?? null} tone={toast?.tone} />
     </div>
   )
 }

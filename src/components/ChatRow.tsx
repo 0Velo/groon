@@ -1,8 +1,9 @@
 import { useEffect, useId, useState } from 'react'
-import { MoreHorizontal, Trash2, X } from 'lucide-react'
+import { Download, MoreHorizontal, Trash2, X } from 'lucide-react'
 import type { ChatItem, SignalItem } from '../lib/types'
 import { cn, timeAgo } from '../lib/format'
 import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
+import { pushToast } from '../lib/toast'
 import { AdminBadge } from './AdminBadge'
 import { Avatar } from './Avatar'
 import { CloseCard } from './CloseCard'
@@ -29,9 +30,13 @@ interface ChatRowProps {
   commentCount?: number
   onLike?: () => void
   onComments?: () => void
+  /** Reply to this message (opens the quote composer). */
+  onReply?: () => void
+  /** Tap on the quoted row: scroll back to the original. */
+  onJumpToQuote?: () => void
 }
 
-export function ChatRow({ item, mine, now, photo = null, grouped = false, authorIsAdmin = false, onOpenProfile, replySignal = null, onOpenReply, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments }: ChatRowProps) {
+export function ChatRow({ item, mine, now, photo = null, grouped = false, authorIsAdmin = false, onOpenProfile, replySignal = null, onOpenReply, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onJumpToQuote }: ChatRowProps) {
   const [viewerOpen, setViewerOpen] = useState(false)
   const viewerId = useId()
   // A plain message with no likes/comments keeps its action row collapsed so
@@ -64,6 +69,20 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
     if (!next && event.detail > 0) event.currentTarget.blur()
   }
 
+  // Photo viewer: keep the photo (camera roll on iOS, downloads elsewhere).
+  const saveImage = () => {
+    if (!item.imageUrl) return
+    const link = document.createElement('a')
+    link.href = item.imageUrl
+    link.download = `chartmate-${item.id.slice(0, 8)}.jpg`
+    link.target = '_blank'
+    link.rel = 'noopener'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    pushToast('사진을 저장했습니다', 'success')
+  }
+
   // Position-close announcement renders as a card, not plain chat text.
   if (item.replyTo) {
     return (
@@ -79,7 +98,7 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
           onOpen={onOpenReply}
           onDelete={onDelete}
           likeCount={likeCount} liked={liked} commentCount={commentCount}
-          onLike={onLike} onComments={onComments}
+          onLike={onLike} onComments={onComments} onReply={onReply}
         />
       </div>
     )
@@ -104,6 +123,7 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
 
   return (
     <article
+      data-item-id={item.id}
       className={cn('chat-row', grouped && 'is-grouped', quietSocial && 'is-social-quiet', socialOpen && 'is-social-open')}
       onClick={
         quietSocial
@@ -160,6 +180,15 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
             {socialToggle}
           </>
         )}
+        {item.quote ? (
+          <button type="button" className="chat-quote" onClick={onJumpToQuote} aria-label={`${item.quote.author} 님의 원글 보기`}>
+            <span className="chat-quote-bar" aria-hidden="true" />
+            <span className="chat-quote-body">
+              <span className="chat-quote-author">{item.quote.author}</span>
+              <span className="chat-quote-text">{item.quote.text || '사진'}</span>
+            </span>
+          </button>
+        ) : null}
         {item.text ? <p className="chat-text">{item.text}</p> : null}
         {item.imageUrl ? (
           <button
@@ -173,13 +202,17 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
         ) : null}
         {onLike && onComments ? (
           <div className={cn('chat-social', quietSocial && 'is-quiet')}>
-            <SocialBar likeCount={likeCount} liked={liked} commentCount={commentCount} onLike={onLike} onComments={onComments} className="social-bar--chat" />
+            <SocialBar likeCount={likeCount} liked={liked} commentCount={commentCount} onLike={onLike} onComments={onComments} onReply={onReply} className="social-bar--chat" />
           </div>
         ) : null}
         {viewerOpen && item.imageUrl ? (
           <div className="image-viewer" role="dialog" aria-modal="true" aria-label="사진">
             <div className="confirm-backdrop" onClick={() => setViewerOpen(false)} aria-hidden="true" />
             <img className="image-viewer-img" src={item.imageUrl} alt="채팅 사진" />
+            <button type="button" className="image-viewer-save" onClick={saveImage}>
+              <Download size={15} strokeWidth={2.1} aria-hidden="true" />
+              저장
+            </button>
             <button
               type="button"
               className="image-viewer-close"

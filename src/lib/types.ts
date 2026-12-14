@@ -1,5 +1,12 @@
 export type Side = 'long' | 'short'
 
+/** Snapshot of the message a chat replies to (quote row above the text). */
+export interface QuoteRef {
+  id: string
+  author: string
+  text: string
+}
+
 export interface ChatItem {
   id: string
   kind: 'chat'
@@ -13,6 +20,8 @@ export interface ChatItem {
   imageUrl?: string
   /** Set on position-close announcements: the signal they reply to. */
   replyTo?: string
+  /** Generic reply: the quoted original (tap scrolls back to it). */
+  quote?: QuoteRef
   createdAt: number
 }
 

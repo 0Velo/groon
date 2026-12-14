@@ -10,6 +10,7 @@ import { Segmented } from './Segmented'
 import { Avatar } from './Avatar'
 import { AdminBadge } from './AdminBadge'
 import type { ProfileTarget } from './ProfileDetailSheet'
+import type { FollowsState } from '../hooks/useFollows'
 
 type Period = 'all' | 'week' | 'month'
 type Mode = 'all' | 'closed'
@@ -28,11 +29,13 @@ interface RankingSheetProps {
   open: boolean
   items: FeedItem[]
   name: string
+  follows: FollowsState
+  onToggleFollow: (author: string) => void
   onClose: () => void
   onOpenProfile?: (target: ProfileTarget) => void
 }
 
-export function RankingSheet({ open, items, name, onClose, onOpenProfile }: RankingSheetProps) {
+export function RankingSheet({ open, items, name, follows, onToggleFollow, onClose, onOpenProfile }: RankingSheetProps) {
   const { prices, ensureTicker } = useMarket()
   const [period, setPeriod] = useState<Period>('all')
   const [mode, setMode] = useState<Mode>('all')
@@ -122,10 +125,24 @@ export function RankingSheet({ open, items, name, onClose, onOpenProfile }: Rank
   const rowEl = (row: RankRow, rank: number) => {
     const mine = row.author === name
     const winRate = winRateOf(row)
+    const following = follows.isFollowing(row.author)
+    const open = () =>
+      onOpenProfile?.({ author: row.author, avatarUrl: row.avatarUrl, isAdmin: row.isAdmin, mine })
     return (
-      <button
-        type="button" key={row.author} className={cn('rank-row', mine && 'is-mine')}
-        onClick={() => onOpenProfile?.({ author: row.author, avatarUrl: row.avatarUrl, isAdmin: row.isAdmin, mine })}
+      <div
+        key={row.author}
+        className={cn('rank-row', mine && 'is-mine')}
+        role="button"
+        tabIndex={0}
+        aria-label={`${row.author} 프로필 보기`}
+        onClick={open}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            open()
+          }
+        }}
       >
         <span className={cn('rank-num num', rank <= 3 && `rank-num--${rank}`)}>{rank}</span>
         <Avatar name={row.author} size={32} mine={mine} photo={row.avatarUrl} />
@@ -134,7 +151,21 @@ export function RankingSheet({ open, items, name, onClose, onOpenProfile }: Rank
           <span className="rank-sub num">타점 {row.count} · 종료 {row.closedCount}{winRate !== null ? ` · 승률 ${winRate}%` : ''}</span>
         </span>
         <span className={cn('rank-total num', row.total > 0 ? 'up' : row.total < 0 ? 'down' : '')}>{fmtPnl(row.total)}</span>
-      </button>
+        {!mine ? (
+          <button
+            type="button"
+            className={cn('follow-pill', following ? 'is-following' : 'is-follow')}
+            aria-pressed={following}
+            aria-label={following ? `${row.author} 팔로우 취소` : `${row.author} 팔로우`}
+            onClick={(event) => {
+              event.stopPropagation()
+              onToggleFollow(row.author)
+            }}
+          >
+            {following ? '팔로잉' : '팔로우'}
+          </button>
+        ) : null}
+      </div>
     )
   }
 

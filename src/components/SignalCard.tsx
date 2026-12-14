@@ -26,9 +26,10 @@ interface SignalCardProps {
   commentCount?: number
   onLike?: () => void
   onComments?: () => void
+  onReply?: () => void
 }
 
-export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdmin = false, onOpenProfile, onManage, onOpen, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments }: SignalCardProps) {
+export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdmin = false, onOpenProfile, onManage, onOpen, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply }: SignalCardProps) {
   const closed = signal.status === 'closed'
   const live = price?.last
   // Closed positions freeze PnL at the close price.
@@ -66,6 +67,7 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
     // Card is an <article> acting as a button (same pattern as CloseCard), so
     // the author / manage / delete / social controls can be real <buttons>.
     <article
+      data-item-id={signal.id}
       className={cn('signal-card', stopped && 'is-stopped', closed && 'is-closed', beam)}
       role="button"
       tabIndex={0}
@@ -191,7 +193,7 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
         </span>
       </div>
       {onLike && onComments ? (
-        <SocialBar likeCount={likeCount} liked={liked} commentCount={commentCount} onLike={onLike} onComments={onComments} className="social-bar--card" />
+        <SocialBar likeCount={likeCount} liked={liked} commentCount={commentCount} onLike={onLike} onComments={onComments} onReply={onReply} className="social-bar--card" />
       ) : null}
     </article>
   )

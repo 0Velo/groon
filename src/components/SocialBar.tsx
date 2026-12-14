@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Heart, MessageCircle } from 'lucide-react'
+import { Heart, MessageCircle, Reply } from 'lucide-react'
 import { cn } from '../lib/format'
 
 interface SocialBarProps {
@@ -8,11 +8,13 @@ interface SocialBarProps {
   commentCount: number
   onLike: () => void
   onComments: () => void
+  /** Opens the reply (quote) composer for this message. */
+  onReply?: () => void
   className?: string
 }
 
 /** Like / comment row. Always plain buttons; the parent is never a <button>. */
-export function SocialBar({ likeCount, liked, commentCount, onLike, onComments, className }: SocialBarProps) {
+export function SocialBar({ likeCount, liked, commentCount, onLike, onComments, onReply, className }: SocialBarProps) {
   const [burst, setBurst] = useState(0)
   const handleLike = () => { if (!liked) setBurst((b) => b + 1); onLike() }
   const stop = (fn: () => void) => (event: React.SyntheticEvent) => {
@@ -22,6 +24,16 @@ export function SocialBar({ likeCount, liked, commentCount, onLike, onComments, 
 
   return (
     <div className={cn('social-bar', className)}>
+      {onReply ? (
+        <button
+          type="button"
+          className="social-btn social-btn--reply"
+          aria-label="답장"
+          onClick={stop(onReply)}
+        >
+          <Reply size={15} strokeWidth={2} aria-hidden="true" />
+        </button>
+      ) : null}
       <button
         type="button"
         className={cn('social-btn', liked && 'is-liked')}

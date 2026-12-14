@@ -30,6 +30,8 @@ interface SettingsScreenProps {
   onEditProfile: () => void
   onClearFeed: () => void
   onTogglePush: (on: boolean) => void
+  /** How many people I follow (the feed filter uses the same list). */
+  followingCount?: number
   /** Admin only: show the admin panel entry. */
   isAdmin?: boolean
   onOpenAdmin?: () => void
@@ -48,6 +50,7 @@ export function SettingsScreen({
   onEditProfile,
   onClearFeed,
   onTogglePush,
+  followingCount = 0,
   isAdmin = false,
   onOpenAdmin,
   onOpenProfile,
@@ -234,7 +237,7 @@ export function SettingsScreen({
           />
           <ToggleRow
             label="팔로우한 트레이더만"
-            hint="피드에서 팔로우한 글만 보기"
+            hint={`${followingCount}명 팔로우 중 · 피드에서 팔로우한 글만 보기`}
             checked={settings.followingOnly}
             onChange={(value) => toggle('followingOnly', value)}
           />

@@ -1,10 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, ImagePlus, Settings2, Trophy, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, CornerUpLeft, ImagePlus, Settings2, Trophy, X } from 'lucide-react'
 import targetIcon from '../assets/icons/target.png'
-import type { FeedItem, SignalItem, SocketStatus } from '../lib/types'
+import type { FeedItem, QuoteRef, SignalItem, SocketStatus } from '../lib/types'
 import { cn } from '../lib/format'
 import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
-import { FOLLOWED_AUTHORS } from '../lib/seed'
+import { baseOf } from '../lib/symbols'
+import { pushToast } from '../lib/toast'
+import type { FollowsState } from '../hooks/useFollows'
 import { useMarket } from '../hooks/useMarket'
 import { useNow } from '../hooks/useUi'
 import { Avatar } from './Avatar'
@@ -21,8 +23,20 @@ import { useSocial } from '../hooks/useSocial'
 import { CommentsSheet } from './CommentsSheet'
 import { RankingSheet } from './RankingSheet'
 
-type Filter = 'all' | 'chat' | 'signal'
+type Filter = 'all' | 'following' | 'chat' | 'signal'
 
+/** Snapshot shown in the quote row of a reply. */
+function quoteOf(item: FeedItem): QuoteRef {
+  if (item.kind === 'signal') {
+    return {
+      id: item.id,
+      author: item.author,
+      text: `${baseOf(item.instId)} ${item.side === 'long' ? '롱' : '숏'} ${item.leverage}x`,
+    }
+  }
+  const body = item.text.trim() || (item.imageUrl ? '사진' : '')
+  return { id: item.id, author: item.author, text: body.slice(0, 80) }
+}
 interface FeedScreenProps {
   items: FeedItem[]
   name: string
@@ -32,11 +46,14 @@ interface FeedScreenProps {
   status: SocketStatus
   hidden: boolean
   followingOnly: boolean
+  /** Real follow graph (server table or local fallback). */
+  follows: FollowsState
+  onToggleFollow: (author: string) => void
   onOpenSignal: (signal: SignalItem) => void
   onShareSignal: () => void
   onSettings: () => void
   onLogin: () => void
-  onSendChat: (text: string, image?: PreparedImage) => Promise<boolean>
+  onSendChat: (text: string, image?: PreparedImage, quote?: QuoteRef) => Promise<boolean>
   /** Returns true when a guest was sent to login instead of the picker. */
   onRequireLogin?: () => boolean
   /** Called when a guest's 사진 첨부 was sent to login: replay it after sign-in. */
@@ -60,6 +77,8 @@ export function FeedScreen({
   status,
   hidden,
   followingOnly,
+  follows,
+  onToggleFollow,
   onOpenSignal,
   onShareSignal,
   onSettings,
@@ -78,6 +97,8 @@ export function FeedScreen({
   const now = useNow()
   const [filter, setFilter] = useState<Filter>('all')
   const [text, setText] = useState('')
+  /** Message being answered: the composer shows a quote bar until sent/cleared. */
+  const [replyTo, setReplyTo] = useState<FeedItem | null>(null)
   const [pendingDelete, setPendingDelete] = useState<FeedItem | null>(null)
   const deleteId = useId()
   const [manageSignal, setManageSignal] = useState<SignalItem | null>(null)
@@ -126,11 +147,26 @@ export function FeedScreen({
   }, [attachRequest])
 
   const shown = useMemo(() => {
-    const base = followingOnly
-      ? items.filter((item) => item.author === name || FOLLOWED_AUTHORS.includes(item.author))
-      : items
+    const mineOrFollowed = (item: FeedItem) =>
+      item.author === name || follows.followingList.includes(item.author)
+    const followed = items.filter(mineOrFollowed)
+    if (filter === 'following') return followed
+    const base = followingOnly ? followed : items
     return filter === 'all' ? base : base.filter((item) => item.kind === filter)
-  }, [items, filter, followingOnly, name])
+  }, [items, filter, followingOnly, name, follows.followingList])
+
+  const emptyText =
+    filter === 'following' || followingOnly
+      ? '팔로우한 트레이더의 글이 없습니다'
+      : filter === 'signal'
+        ? '아직 공유된 타점이 없습니다'
+        : '아직 글이 없습니다'
+  const emptyHint =
+    filter === 'following' || followingOnly
+      ? '프로필이나 랭킹에서 팔로우를 눌러 모아 보세요'
+      : filter === 'signal'
+        ? '타점 버튼으로 첫 진입 구간을 공유해보세요'
+        : '첫 메시지를 남겨 대화를 시작해보세요'
 
   // Other users' profile photos (guests included) via public_profiles view.
   const authorKey = useMemo(() => [...new Set(items.map((i) => i.author))].sort().join(','), [items])
@@ -180,7 +216,9 @@ export function FeedScreen({
     const ownFresh = fresh.some((item) => item.author === name)
     if (ownFresh) {
       // Sharing a signal while on the 채팅 filter hid the new card entirely.
-      if (filter !== 'all' && fresh.some((item) => item.kind !== filter)) setFilter('all')
+      const hiddenByFilter =
+        filter === 'chat' || filter === 'signal' ? fresh.some((item) => item.kind !== filter) : false
+      if (hiddenByFilter) setFilter('all')
       pinAfterLayout(true)
     } else if (stickRef.current) {
       pinAfterLayout(true)
@@ -251,15 +289,44 @@ export function FeedScreen({
     if ((!trimmed && !pendingImage) || sending) return
     setSending(true)
     try {
-      const sent = await onSendChat(trimmed, pendingImage ?? undefined)
+      const quote = replyTo ? quoteOf(replyTo) : undefined
+      const sent = await onSendChat(trimmed, pendingImage ?? undefined, quote)
       if (sent) {
         setText('')
         setPendingImage(null)
+        setReplyTo(null)
         stickRef.current = true
+        if (quote) pushToast(`${quote.author} 님에게 답장을 보냈습니다`, 'success')
       }
     } finally {
       setSending(false)
     }
+  }
+
+  // Quote row tap: jump back to the original message (signal opens its chart).
+  const jumpToQuote = (quote: QuoteRef) => {
+    const original = items.find((item) => item.id === quote.id)
+    if (original?.kind === 'signal') {
+      onOpenSignal(original)
+      return
+    }
+    const node = listRef.current?.querySelector<HTMLElement>(`[data-item-id="${quote.id}"]`)
+    if (!node) {
+      pushToast('원글을 찾을 수 없어요', 'error')
+      return
+    }
+    stickRef.current = false
+    node.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    node.classList.remove('is-flash')
+    void node.offsetWidth
+    node.classList.add('is-flash')
+    window.setTimeout(() => node.classList.remove('is-flash'), 1200)
+  }
+
+  const startReply = (item: FeedItem) => {
+    setReplyTo(item)
+    stickRef.current = true
+    window.setTimeout(() => pinToBottom(true), 120)
   }
 
   return (
@@ -270,8 +337,9 @@ export function FeedScreen({
           <LiveBadge status={status} />
         </div>
         <div className="feed-actions">
-          <button type="button" className="icon-btn rank-btn" onClick={() => setRankingOpen(true)} aria-label="랭킹">
-            <Trophy size={18} strokeWidth={1.9} />
+          <button type="button" className="rank-btn" onClick={() => setRankingOpen(true)} aria-label="랭킹">
+            <Trophy size={15} strokeWidth={2.1} aria-hidden="true" />
+            <span>랭킹</span>
           </button>
           {desktop ? (
             <button type="button" className="icon-btn" onClick={onSettings} aria-label="설정">
@@ -304,6 +372,7 @@ export function FeedScreen({
           label="피드 필터"
           options={[
             { value: 'all', label: '전체' },
+            { value: 'following', label: '팔로잉' },
             { value: 'chat', label: '채팅' },
             { value: 'signal', label: '타점' },
           ]}
@@ -315,12 +384,8 @@ export function FeedScreen({
       <div className="feed-list" ref={listRef} onScroll={handleScroll}>
         {shown.length === 0 ? (
           <div className="feed-empty">
-            <p className="feed-empty-title">
-              {followingOnly ? '팔로우한 트레이더의 글이 없습니다' : filter === 'signal' ? '아직 공유된 타점이 없습니다' : '아직 글이 없습니다'}
-            </p>
-            <p className="feed-empty-hint">
-              {filter === 'signal' ? '타점 버튼으로 첫 진입 구간을 공유해보세요' : '첫 메시지를 남겨 대화를 시작해보세요'}
-            </p>
+            <p className="feed-empty-title">{emptyText}</p>
+            <p className="feed-empty-hint">{emptyHint}</p>
           </div>
         ) : (
           shown.map((item, index) => {
@@ -383,6 +448,8 @@ export function FeedScreen({
                 commentCount={social.commentCounts[item.id] ?? 0}
                 onLike={() => { if (!requireAuth()) void social.toggleLike(item.id) }}
                 onComments={() => setCommentItem(item)}
+                onReply={() => startReply(item)}
+                onJumpToQuote={item.quote ? () => jumpToQuote(item.quote!) : undefined}
               />
             ) : (
               <SignalCard
@@ -402,6 +469,7 @@ export function FeedScreen({
                 commentCount={social.commentCounts[item.id] ?? 0}
                 onLike={() => { if (!requireAuth()) void social.toggleLike(item.id) }}
                 onComments={() => setCommentItem(item)}
+                onReply={() => startReply(item)}
               />
             )
           })
@@ -451,6 +519,8 @@ export function FeedScreen({
         open={rankingOpen}
         items={items}
         name={name}
+        follows={follows}
+        onToggleFollow={onToggleFollow}
         onClose={() => setRankingOpen(false)}
         onOpenProfile={(target) => { setRankingOpen(false); onOpenProfile?.(target) }}
       />
@@ -476,6 +546,22 @@ export function FeedScreen({
       ) : null}
 
       <form className="composer" onSubmit={submit}>
+        {replyTo ? (
+          <div className="reply-bar" role="status">
+            <CornerUpLeft size={13} strokeWidth={2.2} aria-hidden="true" />
+            <span className="reply-bar-text">
+              <b>{replyTo.author}</b>에게 답장
+            </span>
+            <button
+              type="button"
+              className="reply-bar-close"
+              onClick={() => setReplyTo(null)}
+              aria-label="답장 취소"
+            >
+              <X size={13} strokeWidth={2.4} />
+            </button>
+          </div>
+        ) : null}
         {pendingImage ? (
           <div className="composer-preview">
             <img className="composer-preview-img" src={pendingImage.dataUrl} alt="첨부 사진 미리보기" />

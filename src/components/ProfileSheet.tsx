@@ -7,12 +7,15 @@ import { Sheet } from './Sheet'
 interface ProfileSheetProps {
   open: boolean
   name: string
+  /** Current one-line bio (max 40 chars). */
+  bio: string | null
   authed: boolean
   isAdmin?: boolean
   photo: string | null
   onClose: () => void
   /** Resolves an error message to display, or null on success. */
   onSave: (name: string) => Promise<string | null>
+  onSaveBio: (bio: string) => void
   onPickPhoto: (file: File) => void
   onRemovePhoto: () => void
 }
@@ -20,15 +23,18 @@ interface ProfileSheetProps {
 export function ProfileSheet({
   open,
   name,
+  bio,
   authed,
   isAdmin = false,
   photo,
   onClose,
   onSave,
+  onSaveBio,
   onPickPhoto,
   onRemovePhoto,
 }: ProfileSheetProps) {
   const [value, setValue] = useState(name)
+  const [bioValue, setBioValue] = useState(bio ?? '')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const fileRef = useRef<HTMLInputElement | null>(null)
@@ -36,15 +42,18 @@ export function ProfileSheet({
   useEffect(() => {
     if (open) {
       setValue(name)
+      setBioValue(bio ?? '')
       setError(null)
     }
-  }, [open, name])
+  }, [open, name, bio])
 
   const save = async () => {
     if (!trimmed || saving) return
     setSaving(true)
     try {
-      setError(await onSave(trimmed))
+      const nextError = await onSave(trimmed)
+      setError(nextError)
+      if (!nextError && bioValue.trim() !== (bio ?? '').trim()) onSaveBio(bioValue)
     } finally {
       setSaving(false)
     }
@@ -118,10 +127,28 @@ export function ProfileSheet({
           {error}
         </p>
       ) : null}
+
+      <div className="field">
+        <div className="field-head">
+          <label className="field-label" htmlFor="profile-bio">
+            한줄 소개
+          </label>
+          <span className="field-count num">{bioValue.length}/40</span>
+        </div>
+        <input
+          id="profile-bio"
+          className="field-input"
+          autoComplete="off"
+          maxLength={40}
+          value={bioValue}
+          onChange={(event) => setBioValue(event.target.value)}
+          placeholder="어떤 트레이더인지 한 줄로"
+        />
+      </div>
       <p className="sheet-hint">
         {authed
-          ? '닉네임과 사진은 계정과 이 기기에 함께 저장되고, OKX 계정과는 연결되지 않습니다.'
-          : '닉네임은 이 기기에만 저장되고, OKX 계정과는 연결되지 않습니다.'}
+          ? '닉네임·사진·한줄 소개는 계정과 이 기기에 함께 저장되고, OKX 계정과는 연결되지 않습니다.'
+          : '닉네임과 한줄 소개는 이 기기에만 저장되고, OKX 계정과는 연결되지 않습니다.'}
       </p>
     </Sheet>
   )

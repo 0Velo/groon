@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { RotateCw, X } from 'lucide-react'
+import targetIcon from '../assets/icons/target.png'
 import type { SignalItem, TimeframeKey } from '../lib/types'
 import { SYMBOLS, TIMEFRAMES, baseOf, fallbackPrice } from '../lib/symbols'
 import { analyze } from '../lib/indicators'
 import { useCandles } from '../hooks/useCandles'
 import { useMarket } from '../hooks/useMarket'
-import { cn, fmtPct, fmtPnl, fmtPrice, precisionFor } from '../lib/format'
+import { cn, clamp, fmtPct, fmtPnl, fmtPrice, precisionFor } from '../lib/format'
 import { pnlPct } from '../lib/signal'
 import { CoinPicker } from './CoinPicker'
 import { LiveBadge } from './LiveBadge'
@@ -24,6 +25,8 @@ interface ChartScreenProps {
   onSymbol: (instId: string) => void
   onTimeframe: (timeframe: TimeframeKey) => void
   onClearSignal: () => void
+  /** Opens SignalSheet pre-filled with the coin currently on screen. */
+  onShareSignal?: () => void
 }
 
 export function ChartScreen({
@@ -38,6 +41,7 @@ export function ChartScreen({
   onSymbol,
   onTimeframe,
   onClearSignal,
+  onShareSignal,
 }: ChartScreenProps) {
   const { prices, status, ensureTicker } = useMarket()
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -62,6 +66,14 @@ export function ChartScreen({
   const subText = [emaPosition ? `EMA20 ${emaPosition}` : null, levelText].filter(Boolean).join(' · ')
 
   const changeTone = !ticker ? 'flat' : ticker.changePct > 0 ? 'up' : ticker.changePct < 0 ? 'down' : 'flat'
+
+  // 24h low–high rail with the live price as a dot (same source as the legend).
+  const low24 = ticker?.low24h ?? analysis.levels?.low
+  const high24 = ticker?.high24h ?? analysis.levels?.high
+  const rangePos =
+    price !== undefined && low24 !== undefined && high24 !== undefined && high24 > low24
+      ? clamp(((price - low24) / (high24 - low24)) * 100, 0, 100)
+      : null
   const openSignal = signal && signal.status !== 'closed' ? signal : null
   const signalPnl = openSignal ? pnlPct(openSignal, price) : null
   const tfLabel = TIMEFRAMES.find((t) => t.key === timeframe)?.label ?? timeframe
@@ -96,7 +108,32 @@ export function ChartScreen({
             <span className="quote-price num">{price === undefined ? '—' : fmtPrice(price, precision)}</span>
             <span className={cn('quote-change num', changeTone)}>{ticker ? fmtPct(ticker.changePct) : '—'}</span>
           </div>
+          {onShareSignal ? (
+            <button
+              type="button"
+              className="chart-share-btn"
+              onClick={onShareSignal}
+              aria-label={`${baseOf(instId)} 타점 공유`}
+            >
+              <img className="share-icon" src={targetIcon} alt="" aria-hidden="true" width={15} height={15} draggable={false} />
+              타점 공유
+            </button>
+          ) : null}
         </div>
+        {rangePos !== null && low24 !== undefined && high24 !== undefined ? (
+          <div
+            className="range24"
+            role="img"
+            aria-label={`24시간 범위 ${fmtPrice(low24, precision)} ~ ${fmtPrice(high24, precision)}, 현재 ${fmtPrice(price ?? 0, precision)}`}
+          >
+            <span className="range24-end num">{fmtPrice(low24, precision)}</span>
+            <span className="range24-track">
+              <span className="range24-fill" style={{ width: `${rangePos}%` }} />
+              <span className={cn('range24-dot', changeTone)} style={{ left: `${rangePos}%` }} />
+            </span>
+            <span className="range24-end num">{fmtPrice(high24, precision)}</span>
+          </div>
+        ) : null}
         <div className="tf-row">
           <div className="tf-bar" role="tablist" aria-label="타임프레임">
             {TIMEFRAMES.filter((item) => visibleTimeframes.includes(item.key)).map((item) => (

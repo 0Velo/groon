@@ -422,3 +422,65 @@ begin
   alter publication supabase_realtime add table public.feed_comments;
 exception when duplicate_object then null;
 end $$;
+
+-- =====================================================================
+-- 팔로우 (v0.5.0)
+-- ★ 이 섹션을 포함해 schema.sql을 다시 실행해야 서버 팔로우가 켜진다.
+-- 그 전까지 앱은 localStorage('chartmate.follows') 폴백으로 동작한다.
+-- follower_name = 팔로우를 누른 사람, following_name = 팔로우 대상.
+-- 조회는 누구나(공개 소셜 그래프), 쓰기는 인증 유저가 자기 닉네임으로만.
+-- =====================================================================
+create table if not exists public.follows (
+  follower_name text not null check (char_length(btrim(follower_name)) between 1 and 16),
+  following_name text not null check (char_length(btrim(following_name)) between 1 and 16),
+  created_at timestamptz not null default now(),
+  primary key (follower_name, following_name),
+  constraint follows_no_self check (btrim(follower_name) <> btrim(following_name))
+);
+
+create index if not exists follows_following_idx
+  on public.follows (following_name);
+
+alter table public.follows enable row level security;
+alter table public.follows replica identity full;
+
+drop policy if exists "follows_select_public" on public.follows;
+create policy "follows_select_public"
+  on public.follows for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "follows_insert_own" on public.follows;
+create policy "follows_insert_own"
+  on public.follows for insert
+  to authenticated
+  with check (auth.jwt() -> 'user_metadata' ->> 'nickname' = follower_name);
+
+drop policy if exists "follows_delete_own" on public.follows;
+create policy "follows_delete_own"
+  on public.follows for delete
+  to authenticated
+  using (auth.jwt() -> 'user_metadata' ->> 'nickname' = follower_name);
+
+do $$
+begin
+  alter publication supabase_realtime add table public.follows;
+exception
+  when duplicate_object then null;
+end $$;
+
+-- =====================================================================
+-- 답장(인용) + 한줄 소개 (v0.5.0)
+-- reply_to 는 기존 "포지션 종료 공지"용 신호 참조이고, reply_to_id 는
+-- 일반 답장이 인용한 원글이다. reply_to_author/text 는 원글이 지워져도
+-- 인용 줄이 남도록 스냅샷으로 저장한다.
+-- =====================================================================
+alter table public.feed_items add column if not exists reply_to_id uuid
+  references public.feed_items (id) on delete set null;
+alter table public.feed_items add column if not exists reply_to_author text
+  check (reply_to_author is null or char_length(reply_to_author) <= 16);
+alter table public.feed_items add column if not exists reply_to_text text
+  check (reply_to_text is null or char_length(reply_to_text) <= 120);
+
+alter table public.profiles add column if not exists bio text
+  check (bio is null or char_length(bio) <= 40);

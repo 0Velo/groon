@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { ChatItem, FeedItem, SignalItem, Ticker } from '../lib/types'
+import type { ChatItem, FeedItem, QuoteRef, SignalItem, Ticker } from '../lib/types'
 import { MAX_ITEMS, newId, readFeed, readName, writeFeed, writeName } from '../lib/store'
 import { buildSeed } from '../lib/seed'
 import { supabase } from '../lib/supabase'
@@ -22,7 +22,7 @@ interface FeedState {
   name: string
   ready: boolean
   /** Resolves false when sending failed (composer keeps text/preview). */
-  sendChat: (text: string, image?: PreparedImage) => Promise<boolean>
+  sendChat: (text: string, image?: PreparedImage, quote?: QuoteRef) => Promise<boolean>
   shareSignal: (draft: SignalDraft) => void
   rename: (name: string) => void
   /** Local mode: clears the stored feed and rebuilds the seed. Server mode: reloads the shared feed. */
@@ -51,11 +51,19 @@ interface FeedRow {
   author_avatar: string | null
   author_is_admin?: boolean | null
   reply_to?: string | null
+  reply_to_id?: string | null
+  reply_to_author?: string | null
+  reply_to_text?: string | null
   status?: string | null
   close_price?: number | string | null
   close_reason?: string | null
   closed_at?: string | null
   created_at: string
+}
+
+function rowToQuote(row: FeedRow): QuoteRef | undefined {
+  if (!row.reply_to_id || !row.reply_to_author) return undefined
+  return { id: row.reply_to_id, author: row.reply_to_author, text: row.reply_to_text ?? '' }
 }
 
 function rowToItem(row: FeedRow): FeedItem | null {
@@ -65,7 +73,7 @@ function rowToItem(row: FeedRow): FeedItem | null {
     const text = typeof row.text === 'string' ? row.text : ''
     const imageUrl = typeof row.image_url === 'string' && row.image_url ? row.image_url : undefined
     if (!text && !imageUrl) return null
-    const item: ChatItem = { id: row.id, kind: 'chat', author: row.author, authorAvatar: row.author_avatar ?? undefined, authorIsAdmin: row.author_is_admin === true, text, imageUrl, replyTo: row.reply_to ?? undefined, createdAt }
+    const item: ChatItem = { id: row.id, kind: 'chat', author: row.author, authorAvatar: row.author_avatar ?? undefined, authorIsAdmin: row.author_is_admin === true, text, imageUrl, replyTo: row.reply_to ?? undefined, quote: rowToQuote(row), createdAt }
     return item
   }
   if (
@@ -251,7 +259,7 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
   }, [items])
 
   const sendChat = useCallback(
-    async (text: string, image?: PreparedImage): Promise<boolean> => {
+    async (text: string, image?: PreparedImage, quote?: QuoteRef): Promise<boolean> => {
       const trimmed = text.trim().slice(0, 280)
       if (!trimmed && !image) return false
       const item: ChatItem = {
@@ -263,6 +271,7 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
         text: trimmed,
         // Optimistic preview; swapped for the public URL after upload.
         imageUrl: image?.dataUrl,
+        quote: quote ? { ...quote, text: quote.text.slice(0, 120) } : undefined,
         createdAt: Date.now(),
       }
 
@@ -291,7 +300,7 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
           if (uploadError) throw uploadError
           imageUrl = supabase.storage.from(CHAT_IMAGE_BUCKET).getPublicUrl(storagePath).data.publicUrl
         }
-        const { error } = await supabase.from('feed_items').insert({
+        const payload = {
           id: item.id,
           kind: 'chat',
           author: item.author,
@@ -299,7 +308,22 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
           author_is_admin: item.authorIsAdmin === true,
           text: item.text || null,
           image_url: imageUrl,
-        })
+        }
+        const withQuote = item.quote
+          ? {
+              ...payload,
+              reply_to_id: item.quote.id,
+              reply_to_author: item.quote.author,
+              reply_to_text: item.quote.text.slice(0, 120),
+            }
+          : payload
+        let { error } = await supabase.from('feed_items').insert(withQuote)
+        if (error && item.quote) {
+          // reply_* columns may not be migrated yet: keep the message, drop the
+          // server-side quote instead of failing the send.
+          const retry = await supabase.from('feed_items').insert(payload)
+          error = retry.error
+        }
         if (error) throw error
         if (imageUrl) replaceItem({ ...item, imageUrl })
         return true
