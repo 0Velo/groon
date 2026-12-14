@@ -82,7 +82,7 @@ function fmtJoined(ms: number | null): string | null {
 }
 
 /**
- * Profile detail: avatar/nickname/ADMIN badge, join date, and stats over
+ * Profile detail: avatar/nickname/admin crown, join date, and stats over
  * the author's signals (latest 200) at live prices. Guests can open it.
  */
 export function ProfileDetailSheet({ target, items, onClose, onOpenSignal, onEditProfile }: ProfileDetailSheetProps) {

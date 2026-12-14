@@ -13,7 +13,6 @@ import { Segmented } from './Segmented'
 import { SignalCard } from './SignalCard'
 import { prepareChatImage, type PreparedImage } from '../lib/image'
 import { fetchProfileMap, type PublicProfile } from '../lib/avatarRemote'
-import { Crown } from 'lucide-react'
 import type { ProfileTarget } from './ProfileDetailSheet'
 import { SignalManageSheet } from './SignalManageSheet'
 import type { CloseReason } from '../hooks/useFeed'
@@ -198,11 +197,6 @@ export function FeedScreen({
               aria-label="내 프로필"
             >
               <Avatar name={name} size={30} mine photo={photo} />
-              {isAdmin ? (
-                <span className="avatar-crown" aria-hidden="true">
-                  <Crown size={10} strokeWidth={2.6} />
-                </span>
-              ) : null}
             </button>
           ) : (
             <button type="button" className="login-pill" onClick={onLogin}>
@@ -240,7 +234,9 @@ export function FeedScreen({
             const prev = shown[index - 1]
             const grouped =
               item.kind === 'chat' &&
+              !item.replyTo &&
               prev?.kind === 'chat' &&
+              !prev.replyTo &&
               prev.author === item.author &&
               item.createdAt - prev.createdAt < 5 * 60 * 1000
             const pub = profileMap[item.author]
@@ -267,6 +263,14 @@ export function FeedScreen({
                 grouped={grouped}
                 authorIsAdmin={authorIsAdmin}
                 onOpenProfile={openProfile}
+                replySignal={
+                  item.replyTo
+                    ? items.find(
+                        (candidate): candidate is SignalItem =>
+                          candidate.kind === 'signal' && candidate.id === item.replyTo,
+                      ) ?? null
+                    : null
+                }
                 onOpenReply={
                   item.replyTo
                     ? () => {

@@ -126,14 +126,13 @@ export function AdminPanel({ open, items, onClose, onDeleteItem }: AdminPanelPro
                 <span className="settings-row-text">
                   <span className="settings-row-label settings-row-label--inline">
                     {member.nickname}
-                    {member.email.toLowerCase() === ADMIN_EMAIL ? <AdminBadge compact /> : null}
                   </span>
                   <span className="settings-row-hint">{member.email}</span>
                   <span className="settings-row-hint">
                     가입 {fmtDate(member.createdAt)} · 최근 접속 {fmtDate(member.lastSeenAt)}
                   </span>
                 </span>
-                {member.email.toLowerCase() === ADMIN_EMAIL ? <AdminBadge /> : null}
+                {member.email.toLowerCase() === ADMIN_EMAIL ? <AdminBadge variant="operator" /> : null}
               </div>
             ))
           )}
@@ -153,7 +152,7 @@ export function AdminPanel({ open, items, onClose, onDeleteItem }: AdminPanelPro
                 <span className="settings-row-text">
                   <span className="settings-row-label settings-row-label--inline">
                     {item.author}
-                    {item.authorIsAdmin ? <AdminBadge compact /> : null}
+                    {item.authorIsAdmin ? <AdminBadge /> : null}
                     <span>· {item.kind === 'chat' ? '채팅' : '타점'}</span>
                   </span>
                   <span className="settings-row-hint">{itemLabel(item)}</span>

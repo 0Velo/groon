@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Trash2, X } from 'lucide-react'
-import type { ChatItem } from '../lib/types'
+import type { ChatItem, SignalItem } from '../lib/types'
 import { timeAgo } from '../lib/format'
 import { AdminBadge } from './AdminBadge'
 import { Avatar } from './Avatar'
+import { CloseCard } from './CloseCard'
 
 interface ChatRowProps {
   item: ChatItem
@@ -12,16 +13,18 @@ interface ChatRowProps {
   photo?: string | null
   /** Same author as the previous chat within a few minutes: hide avatar/meta. */
   grouped?: boolean
-  /** Author is the designated admin: show the ADMIN badge. */
+  /** Author is the designated admin: show 운영자 text. */
   authorIsAdmin?: boolean
   onOpenProfile?: () => void
+  /** Original signal for a position-close announcement card. */
+  replySignal?: SignalItem | null
   /** Position-close announcement: tap to open the original signal. */
   onOpenReply?: () => void
   /** Admin only: request deletion (parent confirms). */
   onDelete?: () => void
 }
 
-export function ChatRow({ item, mine, now, photo = null, grouped = false, authorIsAdmin = false, onOpenProfile, onOpenReply, onDelete }: ChatRowProps) {
+export function ChatRow({ item, mine, now, photo = null, grouped = false, authorIsAdmin = false, onOpenProfile, replySignal = null, onOpenReply, onDelete }: ChatRowProps) {
   const [viewerOpen, setViewerOpen] = useState(false)
 
   useEffect(() => {
@@ -32,6 +35,29 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [viewerOpen])
+
+  // Position-close announcement renders as a card, not plain chat text.
+  if (item.replyTo) {
+    return (
+      <div className="close-card-wrap">
+        <CloseCard
+          item={item}
+          signal={replySignal}
+          mine={mine}
+          now={now}
+          photo={photo}
+          authorIsAdmin={authorIsAdmin}
+          onOpenProfile={onOpenProfile}
+          onOpen={onOpenReply}
+        />
+        {onDelete ? (
+          <button type="button" className="chat-delete close-card-delete" aria-label="종료 공지 삭제" title="삭제" onClick={onDelete}>
+            <Trash2 size={13} strokeWidth={1.9} />
+          </button>
+        ) : null}
+      </div>
+    )
+  }
 
   return (
     <article className={grouped ? 'chat-row is-grouped' : 'chat-row'}>
@@ -52,7 +78,7 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
           <div className="chat-meta">
             <button type="button" className="author-name-btn" onClick={onOpenProfile}>
               <span className="chat-name">{mine ? '나' : item.author}</span>
-              {authorIsAdmin ? <AdminBadge compact /> : null}
+              {authorIsAdmin ? <AdminBadge /> : null}
             </button>
             <span className="chat-time">{timeAgo(item.createdAt, now)}</span>
             {onDelete ? (
@@ -75,11 +101,6 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
           </button>
         ) : null}
         {item.text ? <p className="chat-text">{item.text}</p> : null}
-        {item.replyTo && onOpenReply ? (
-          <button type="button" className="reply-quote" onClick={onOpenReply}>
-            원본 타점 보기
-          </button>
-        ) : null}
         {item.imageUrl ? (
           <button
             type="button"

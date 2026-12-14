@@ -83,7 +83,7 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
         >
           <Avatar name={mine ? '나' : signal.author} size={24} mine={mine} photo={photo} />
           <span className="sig-author">{mine ? '나' : signal.author}</span>
-          {authorIsAdmin ? <AdminBadge compact /> : null}
+          {authorIsAdmin ? <AdminBadge /> : null}
         </span>
         <span className="sig-time">{timeAgo(signal.createdAt, now)}</span>
         {closed ? (

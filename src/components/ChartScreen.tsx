@@ -62,7 +62,8 @@ export function ChartScreen({
   const subText = [emaPosition ? `EMA20 ${emaPosition}` : null, levelText].filter(Boolean).join(' · ')
 
   const changeTone = !ticker ? 'flat' : ticker.changePct > 0 ? 'up' : ticker.changePct < 0 ? 'down' : 'flat'
-  const signalPnl = signal ? pnlPct(signal, price) : null
+  const openSignal = signal && signal.status !== 'closed' ? signal : null
+  const signalPnl = openSignal ? pnlPct(openSignal, price) : null
   const tfLabel = TIMEFRAMES.find((t) => t.key === timeframe)?.label ?? timeframe
 
   return (
@@ -95,6 +96,8 @@ export function ChartScreen({
             <span className="quote-price num">{price === undefined ? '—' : fmtPrice(price, precision)}</span>
             <span className={cn('quote-change num', changeTone)}>{ticker ? fmtPct(ticker.changePct) : '—'}</span>
           </div>
+        </div>
+        <div className="tf-row">
           <div className="tf-bar" role="tablist" aria-label="타임프레임">
             {TIMEFRAMES.filter((item) => visibleTimeframes.includes(item.key)).map((item) => (
               <button
@@ -131,13 +134,13 @@ export function ChartScreen({
           <p className="summary-sub num">{state === 'ready' ? subText : 'OKX 무기한 실시간 시세'}</p>
         </div>
 
-        {signal ? (
+        {openSignal ? (
           <div className="signal-banner">
             <div className="signal-banner-row">
-              <span className={cn('side-pill', signal.side)}>{signal.side === 'long' ? '롱' : '숏'}</span>
+              <span className={cn('side-pill', openSignal.side)}>{openSignal.side === 'long' ? '롱' : '숏'}</span>
               <span className="signal-banner-title">
-                <b className="sig-symbol">{baseOf(signal.instId)}</b>
-                <span className="num"> {signal.leverage}x · 진입 {fmtPrice(signal.entry, precision)}</span>
+                <b className="sig-symbol">{baseOf(openSignal.instId)}</b>
+                <span className="num"> {openSignal.leverage}x · 진입 {fmtPrice(openSignal.entry, precision)}</span>
               </span>
               <span className={cn('signal-banner-pnl num', signalPnl === null ? 'flat' : signalPnl > 0 ? 'up' : signalPnl < 0 ? 'down' : 'flat')}>
                 {fmtPnl(signalPnl)}
@@ -147,7 +150,7 @@ export function ChartScreen({
               </button>
             </div>
             <div className="signal-banner-sub num">
-              목표 {fmtPrice(signal.tp, precision)} · 손절 {fmtPrice(signal.sl, precision)}
+              목표 {fmtPrice(openSignal.tp, precision)} · 손절 {fmtPrice(openSignal.sl, precision)}
             </div>
           </div>
         ) : null}
@@ -188,7 +191,7 @@ export function ChartScreen({
               analysis={analysis}
               instId={instId}
               timeframe={timeframe}
-              signal={signal}
+              signal={openSignal}
               showEma={showEma}
               showRsi={showRsi}
               showLevels={showLevels}

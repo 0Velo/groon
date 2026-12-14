@@ -124,7 +124,7 @@ export function SettingsScreen({
           <div className="account-text">
             <p className="account-name">
               {session ? session.nickname : '로그인하지 않았습니다'}
-              {session && isAdmin ? <AdminBadge /> : null}
+              {session && isAdmin ? <AdminBadge variant="operator" /> : null}
             </p>
             <p className="account-mail">{session ? session.email : '로그인하면 닉네임과 설정이 이 기기에 남습니다'}</p>
           </div>
