@@ -60,6 +60,12 @@ export default function App() {
   // visualViewport.height unconditionally left a dead black band under the
   // tab bar on iOS standalone (visualViewport can report less than the
   // screen even with no keyboard). No keyboard -> 100dvh fills the screen.
+  //
+  // iOS standalone (홈 화면에 추가한 앱)는 fixed inset:0 박스를 상태바 높이만큼
+  // 짧은 초기 컨테이닝 블록에 배치한다(iPhone 14 기준 874 - 59 = 815px). 그래서
+  // y=0부터 시작하는 .app 이 물리 화면 바닥 위에서 끝나 탭바 밑에 검은 띠가 남았다.
+  // 키보드가 없고 짧아진 길이가 상태바 높이 정도(<=100px)일 때만 물리 화면 높이로
+  // 늘려 채운다. 그보다 크게 짧으면 스플릿뷰/멀티태스킹이므로 그대로 둔다.
   useEffect(() => {
     const viewport = window.visualViewport
     if (!viewport) return
@@ -67,9 +73,29 @@ export default function App() {
       const keyboard = window.innerHeight - viewport.height > 80
       if (keyboard) {
         document.documentElement.style.setProperty('--vvh', `${viewport.height}px`)
-      } else {
-        document.documentElement.style.removeProperty('--vvh')
+        return
       }
+      // iOS WebKit 계열에서만 이 상태바만큼 짧은 ICB가 발생한다. Android standalone은
+      // 뷰포트가 실제로 상태바·내비바를 뺀 크기라, 여기서 화면 높이로 늘리면
+      // 탭바 아래가 화면 밖으로 밀려 잘린다. 그래서 iOS로 한정한다.
+      const nav = window.navigator
+      const isIos =
+        /iPad|iPhone|iPod/.test(nav.userAgent) ||
+        (nav.platform === 'MacIntel' && (nav.maxTouchPoints ?? 0) > 1)
+      const standalone =
+        window.matchMedia('(display-mode: standalone)').matches ||
+        (nav as { standalone?: boolean }).standalone === true
+      if (isIos && standalone) {
+        const isLandscape = window.matchMedia('(orientation: landscape)').matches
+        const screenH = isLandscape
+          ? Math.min(window.screen.width, window.screen.height)
+          : Math.max(window.screen.width, window.screen.height)
+        if (screenH > window.innerHeight && screenH - window.innerHeight <= 100) {
+          document.documentElement.style.setProperty('--vvh', `${screenH}px`)
+          return
+        }
+      }
+      document.documentElement.style.removeProperty('--vvh')
     }
     apply()
     const timer = window.setTimeout(apply, 300)
