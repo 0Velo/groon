@@ -103,9 +103,9 @@ export function PredictCard({
   const liveInstId = autoLiveInstIdOf(prediction)
   const autoLive = autoLiveOf(prediction, liveInstId ? prices[liveInstId]?.last : undefined)
   useEffect(() => {
-    if (!liveInstId || prediction.status !== 'open') return
+    if (!liveInstId || !open) return
     ensureTicker(liveInstId)
-  }, [liveInstId, prediction.status, ensureTicker])
+  }, [liveInstId, open, ensureTicker])
   const liveParts = autoLive ? autoLiveParts(autoLive) : null
 
   useEffect(() => {
@@ -130,7 +130,7 @@ export function PredictCard({
       <h3 className="pred-question">{prediction.title}</h3>
       {prediction.description ? <p className="pred-desc">{prediction.description.replace(/`/g, '')}</p> : null}
 
-      {auto && autoLive && liveParts && autoLive.line !== null ? (
+      {auto && open && autoLive && liveParts && autoLive.line !== null ? (
         <div className="pred-market">
           {autoLive.live !== null ? (
             <>
@@ -161,7 +161,7 @@ export function PredictCard({
                   line={autoLive.line}
                   live={autoLive.live ?? undefined}
                   tone={autoLive.tone}
-                  paused={!active || prediction.status !== 'open'}
+                  paused={!active}
                 />
               ) : null}
             </>
