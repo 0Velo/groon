@@ -525,6 +525,30 @@ export default function App() {
     [askNotifyPermission, settings.notificationsEnabled, update],
   )
 
+  /**
+   * 테스트 알림 — 권한을 확인하고 Web Push 구독을 한 번 더 시도한 뒤, 이 기기로 알림을 띄운다.
+   * 앱을 닫아 둔 알림은 VAPID 공개키·로그인·구독이 모두 있어야 오므로, 그 사실을 토스트로 구분해 알린다.
+   */
+  const testNotification = useCallback(async () => {
+    const next = await askNotifyPermission()
+    if (next === 'unsupported') {
+      notify('이 브라우저는 알림을 지원하지 않아요')
+      return
+    }
+    if (next === 'denied') {
+      notify('브라우저/iOS 설정에서 알림이 차단돼 있어요')
+      return
+    }
+    if (next !== 'granted') {
+      notify('알림을 허용해야 테스트 알림을 보낼 수 있어요')
+      return
+    }
+    const subscribed = await subscribePush()
+    await showLocalNotification('Pickt 테스트 알림', '알림이 정상 동작해요!', 'test-push')
+    if (subscribed) notify('테스트 알림을 보냈어요')
+    else notify('알림은 보냈어요 · 앱을 닫아도 받으려면 로그인 후 알림을 다시 켜 주세요')
+  }, [askNotifyPermission, notify])
+
   const settingsScreen = (variant: 'pane' | 'sheet', hidden?: boolean) => (
     <SettingsScreen
       variant={variant}
@@ -539,6 +563,7 @@ export default function App() {
       onClearFeed={clearFeed}
       onToggleNotifications={toggleNotifications}
       onToggleNotify={toggleNotify}
+      onTestNotification={testNotification}
       pushPermission={permission}
       isAdmin={auth.isAdmin}
       onOpenAdmin={() => setAdminOpen(true)}
@@ -606,6 +631,24 @@ export default function App() {
             if (ok) {
               setActiveSignal((prev) => (prev && prev.id === id ? null : prev))
               notify('포지션을 종료했습니다')
+            }
+            return ok
+          }}
+          onAddPosition={async (id, addPrice, addPercent) => {
+            const ok = await feed.addToPosition(id, addPrice, addPercent)
+            if (ok) notify('추가매수했어요. 평단을 다시 계산했습니다')
+            return ok
+          }}
+          onChangeLeverage={async (id, leverage) => {
+            const ok = await feed.changeLeverage(id, leverage)
+            if (ok) notify(`레버리지를 ${leverage}x로 바꿨습니다`)
+            return ok
+          }}
+          onSwitchSignal={async (id, live) => {
+            const ok = await feed.switchSignal(id, live)
+            if (ok) {
+              setActiveSignal((prev) => (prev && prev.id === id ? null : prev))
+              notify('포지션을 스위칭했습니다')
             }
             return ok
           }}

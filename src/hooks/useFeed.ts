@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { ChatItem, FeedItem, QuoteRef, SignalItem, Ticker } from '../lib/types'
+import type { ChatItem, FeedItem, QuoteRef, Side, SignalItem, Ticker } from '../lib/types'
 import { ensureFeedNickname } from '../lib/auth'
 import { MAX_ITEMS, newId, readFeed, readName, writeFeed, writeName } from '../lib/store'
 import { buildSeed } from '../lib/seed'
 import { supabase } from '../lib/supabase'
 import type { PreparedImage } from '../lib/image'
 import { baseOf } from '../lib/symbols'
-import { copyNote, isCopyOf, isOpenSignal, pnlPct } from '../lib/signal'
+import { averageEntry, copyNote, isCopyOf, isOpenSignal, pnlPct, switchLevels } from '../lib/signal'
 import { precisionFor, roundTo, fmtPnl } from '../lib/format'
 
 export const CHAT_IMAGE_BUCKET = 'chat-images'
@@ -38,8 +38,20 @@ interface FeedState {
   deleteItem: (id: string) => void
   /** Owner only (RLS): edit TP/SL of my open signal. */
   updateSignalLevels: (id: string, tp: number, sl: number) => Promise<boolean>
+  /**
+   * Owner only: 추가매수 — 추가 진입가와 비중(%)으로 평단을 다시 계산해 entry 를 올린다.
+   * 열린 포지션에서만.
+   */
+  addToPosition: (id: string, addPrice: number, addPercent: number) => Promise<boolean>
+  /** Owner only: 레버리지 변경(1~100) — 열린 포지션에서만. */
+  changeLeverage: (id: string, leverage: number) => Promise<boolean>
+  /**
+   * Owner only: 스위칭 — 현재가로 이 포지션을 종료하고, 반대 방향으로 같은 종목·레버리지의
+   * 새 타점을 올린다(목표·손절은 기존 거리 비율을 옮겨 계산).
+   */
+  switchSignal: (id: string, live: number) => Promise<boolean>
   /** Owner only: close my signal + post a close announcement reply. */
-  closeSignal: (id: string, closePrice: number, reason: CloseReason) => Promise<boolean>
+  closeSignal: (id: string, closePrice: number, reason: CloseReason, switchTo?: Side) => Promise<boolean>
 }
 
 interface FeedRow {
@@ -618,8 +630,64 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
     [replaceItem],
   )
 
+  /**
+   * 열린 포지션의 진입가·레버리지를 서버에 반영한다. 화면을 먼저 고쳐 두고
+   * 실패하면 원래 값으로 되돌린다 — 카드의 수익률이 곰바로 새 평단을 따른다.
+   */
+  const patchPosition = useCallback(
+    async (
+      id: string,
+      patch: Partial<Pick<SignalItem, 'entry' | 'leverage'>>,
+      failureText: string,
+    ): Promise<boolean> => {
+      const target = itemsRef.current.find(
+        (item): item is SignalItem => item.kind === 'signal' && item.id === id,
+      )
+      if (!target || target.status === 'closed') return false
+      const updated: SignalItem = { ...target, ...patch }
+      replaceItem(updated)
+      if (!supabase) return true
+      const { error } = await supabase.from('feed_items').update(patch).eq('id', id)
+      if (error) {
+        replaceItem(target)
+        notifyError(`${failureText}: ${error.message}`)
+        return false
+      }
+      return true
+    },
+    [replaceItem],
+  )
+
+  const addToPosition = useCallback(
+    async (id: string, addPrice: number, addPercent: number): Promise<boolean> => {
+      const target = itemsRef.current.find(
+        (item): item is SignalItem => item.kind === 'signal' && item.id === id,
+      )
+      if (!target || target.status === 'closed') return false
+      if (!(addPrice > 0) || !(addPercent > 0)) return false
+      const precision = precisionFor(addPrice)
+      const entry = roundTo(averageEntry(target.entry, addPrice, addPercent), precision)
+      if (!(entry > 0)) return false
+      return patchPosition(id, { entry }, '평단을 반영하지 못했어요')
+    },
+    [patchPosition],
+  )
+
+  const changeLeverage = useCallback(
+    async (id: string, leverage: number): Promise<boolean> => {
+      const target = itemsRef.current.find(
+        (item): item is SignalItem => item.kind === 'signal' && item.id === id,
+      )
+      if (!target || target.status === 'closed') return false
+      const next = Math.min(100, Math.max(1, Math.round(leverage)))
+      if (!Number.isFinite(next) || next === target.leverage) return false
+      return patchPosition(id, { leverage: next }, '레버리지를 바꾸지 못했어요')
+    },
+    [patchPosition],
+  )
+
   const closeSignal = useCallback(
-    async (id: string, closePrice: number, reason: CloseReason): Promise<boolean> => {
+    async (id: string, closePrice: number, reason: CloseReason, switchTo?: Side): Promise<boolean> => {
       const target = itemsRef.current.find(
         (item): item is SignalItem => item.kind === 'signal' && item.id === id,
       )
@@ -634,13 +702,17 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
       }
       const pnl = pnlPct(target, closePrice)
       const reasonLabel = reason === 'tp' ? '익절' : reason === 'sl' ? '손절' : '수동 종료'
+      const sideLabel = target.side === 'long' ? '롱' : '숏'
       const announcement: ChatItem = {
         id: newId(),
         kind: 'chat',
         author: name,
         authorAvatar: authorAvatarRef.current ?? undefined,
         authorIsAdmin: authorIsAdminRef.current || undefined,
-        text: `포지션 종료 · ${baseOf(target.instId)} ${target.side === 'long' ? '롱' : '숏'} ${fmtPnl(pnl)} (${reasonLabel})`,
+        // 스위칭은 종료와 반대 타점이 한 번에 생기는 일이라, 공지에도 그 사실을 남긴다.
+        text: switchTo
+          ? `포지션 스위칭 · ${baseOf(target.instId)} ${sideLabel} → ${switchTo === 'long' ? '롱' : '숏'} ${fmtPnl(pnl)}`
+          : `포지션 종료 · ${baseOf(target.instId)} ${sideLabel} ${fmtPnl(pnl)} (${reasonLabel})`,
         replyTo: target.id,
         createdAt: closedAt,
       }
@@ -681,6 +753,39 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
     [append, name, removeItem, replaceItem],
   )
 
+  /**
+   * 스위칭(롱 ↔ 숏) — 지금 가격으로 이 포지션을 종료하고, 바로 반대 방향으로 새 타점을
+   * 올린다. 종목·레버리지는 그대로, 목표·손절은 기존 거리 비율을 새 진입가에 옮긴다.
+   * 종료가 됐는데 새 타점이 실패하면 그 사실을 따로 알린다(되돌리지 않고 상태를 밝힌다).
+   */
+  const switchSignal = useCallback(
+    async (id: string, live: number): Promise<boolean> => {
+      const target = itemsRef.current.find(
+        (item): item is SignalItem => item.kind === 'signal' && item.id === id,
+      )
+      if (!target || target.status === 'closed' || !(live > 0)) return false
+      const nextSide: Side = target.side === 'long' ? 'short' : 'long'
+      const precision = precisionFor(live)
+      const entry = roundTo(live, precision)
+      const levels = switchLevels(entry, nextSide, target.entry, target.tp, target.sl, precision)
+      if (!(levels.tp > 0) || !(levels.sl > 0)) return false
+      const closed = await closeSignal(id, live, 'manual', nextSide)
+      if (!closed) return false
+      const posted = await shareSignal({
+        instId: target.instId,
+        side: nextSide,
+        entry,
+        tp: levels.tp,
+        sl: levels.sl,
+        leverage: target.leverage,
+        note: `${target.side === 'long' ? '롱' : '숏'} → ${nextSide === 'long' ? '롱' : '숏'} 스위칭`,
+      })
+      if (!posted) notifyError('기존 포지션은 종료됐어요. 반대 타점은 올리지 못했어요')
+      return posted
+    },
+    [closeSignal, shareSignal],
+  )
+
   return useMemo(
     () => ({
       items,
@@ -695,8 +800,28 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
       resetFeed,
       deleteItem,
       updateSignalLevels,
+      addToPosition,
+      changeLeverage,
+      switchSignal,
       closeSignal,
     }),
-    [items, name, ready, stale, reload, sendChat, shareSignal, copySignal, rename, resetFeed, deleteItem, updateSignalLevels, closeSignal],
+    [
+      items,
+      name,
+      ready,
+      stale,
+      reload,
+      sendChat,
+      shareSignal,
+      copySignal,
+      rename,
+      resetFeed,
+      deleteItem,
+      updateSignalLevels,
+      addToPosition,
+      changeLeverage,
+      switchSignal,
+      closeSignal,
+    ],
   )
 }

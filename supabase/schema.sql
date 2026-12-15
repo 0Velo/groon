@@ -354,8 +354,9 @@ create unique index if not exists profiles_email_lower_unique
 -- =====================================================================
 -- 내 타점 관리: 익절/손절 수정 + 포지션 종료 + 종료 공지 답장
 -- ★ 이 섹션을 포함해 schema.sql을 다시 실행해야 켜진다.
--- UPDATE는 본인 타점만 (author = 계정 닉네임). 진입가/방향/코인 등
--- 핵심 필드는 트리거로 변경을 막고, tp/sl/status/close_*만 바꿀 수 있다.
+-- UPDATE는 본인 타점만 (author = 계정 닉네임). 방향/코인/작성자는 트리거로 변경을 막고,
+-- tp/sl/status/close_* 와 더불어 열린 포지션의 entry·leverage(추가매수·레버리지 변경)만
+-- 바꿀 수 있다.
 -- =====================================================================
 alter table public.feed_items add column if not exists reply_to uuid
   references public.feed_items (id) on delete set null;
@@ -381,6 +382,9 @@ create policy "feed_items_update_own_signal"
     and (author_is_admin = false or public.is_operator())
   );
 
+-- 핵심 필드는 계속 불변. 다만 **열린 포지션**이면 소유자가 진입가(추가매수·평단
+-- 재계산)와 레버리지(변경)를 고칠 수 있다 — v0.7.3. RLS(feed_items_update_own_signal)
+-- 가 본인 타점만 UPDATE 하게 막고, 이 트리거는 그 위에서 값의 범위와 시점을 지킨다.
 create or replace function public.feed_items_guard_update()
 returns trigger
 language plpgsql
@@ -392,11 +396,23 @@ begin
      or new.author_is_admin <> old.author_is_admin
      or new.inst_id is distinct from old.inst_id
      or new.side is distinct from old.side
-     or new.entry is distinct from old.entry
-     or new.leverage is distinct from old.leverage
      or new.created_at <> old.created_at then
     raise exception 'feed_items core fields are immutable';
   end if;
+
+  if new.entry is distinct from old.entry or new.leverage is distinct from old.leverage then
+    -- 종료된 타점의 진입가·레버리지는 성적 기록이라 손대지 않는다.
+    if coalesce(old.status, 'open') <> 'open' or coalesce(new.status, 'open') <> 'open' then
+      raise exception 'feed_items entry/leverage are locked after close';
+    end if;
+    if new.entry is null or not (new.entry > 0) then
+      raise exception 'feed_items entry must be > 0';
+    end if;
+    if new.leverage is null or new.leverage < 1 or new.leverage > 100 then
+      raise exception 'feed_items leverage must be between 1 and 100';
+    end if;
+  end if;
+
   return new;
 end;
 $$;
@@ -1142,3 +1158,89 @@ grant execute on function public.fail_payout(uuid, text, boolean) to service_rol
 grant execute on function public.place_prediction_bet(uuid, text, integer) to anon, authenticated, service_role;
 grant execute on function public.request_sol_payout(text, integer) to anon, authenticated, service_role;
 grant execute on function public.resolve_prediction(uuid, text) to authenticated, service_role;
+
+-- =====================================================================
+-- 앱을 닫아 둔 폰으로 오는 웹 푸시 (2026-12-15 추가)
+-- feed_items 에 새 글(타점·채팅)이 들어오면 pg_net 으로 Edge Function
+-- `send-push` 를 호출해 push_subscriptions 의 기기들에 알림을 보낸다.
+--
+-- ★ 대시보드에서 한 번만 준비할 것:
+--   1) Edge Functions > send-push 배포 (supabase/functions/send-push)
+--   2) Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY,
+--      VAPID_SUBJECT=mailto:hwangjunseong970@gmail.com,
+--      PICKT_SERVICE_KEY(서비스 롤 키)
+--   3) 프론트 빌드에 VITE_VAPID_PUBLIC_KEY=공개키 (Vercel 환경변수·.env.production)
+--   서비스 롤 키는 이 파일에 적지 않는다 — 아래 함수는 Vault 에서 읽는다.
+-- =====================================================================
+create extension if not exists pg_net with schema extensions;
+
+create or replace function public.notify_feed_push()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, extensions
+as $fn$
+declare
+  v_key text;
+  v_title text;
+  v_body text;
+  v_exclude uuid;
+  v_inst text;
+  v_side text;
+begin
+  if new.kind not in ('signal', 'chat') then
+    return new;
+  end if;
+
+  select decrypted_secret into v_key
+    from vault.decrypted_secrets
+   where name = 'send_push_service_key'
+   limit 1;
+  if v_key is null or btrim(v_key) = '' then
+    return new;
+  end if;
+
+  -- 글쓴이 본인 기기에는 보내지 않는다 (닉네임 → 계정)
+  select id into v_exclude
+    from public.profiles
+   where btrim(coalesce(nickname, '')) = btrim(new.author)
+   limit 1;
+
+  if new.kind = 'signal' then
+    v_title := '새 타점';
+    v_inst := replace(coalesce(new.inst_id, ''), '-USDT-SWAP', '');
+    v_side := case new.side when 'long' then '롱' when 'short' then '숏' else '' end;
+    v_body := btrim(coalesce(new.author, '') || ' 님이 ' || v_inst || ' ' || v_side || ' 타점을 공유했어요');
+  else
+    v_title := case when btrim(coalesce(new.author, '')) = '' then '새 채팅' else btrim(new.author) end;
+    v_body := case
+                when new.text is not null and btrim(new.text) <> '' then left(btrim(new.text), 120)
+                when new.image_url is not null then '사진을 보냈어요'
+                else '새 메시지'
+              end;
+  end if;
+
+  perform net.http_post(
+    url := 'https://egvgrjrfirkoegvscohw.supabase.co/functions/v1/send-push',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || v_key
+    ),
+    body := jsonb_build_object(
+      'title', v_title,
+      'body', v_body,
+      'excludeUserId', v_exclude,
+      'record', to_jsonb(new)
+    ),
+    timeout_milliseconds := 5000
+  );
+
+  return new;
+end
+$fn$;
+
+drop trigger if exists feed_items_send_push on public.feed_items;
+create trigger feed_items_send_push
+  after insert on public.feed_items
+  for each row
+  execute function public.notify_feed_push();

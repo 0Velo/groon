@@ -10,6 +10,7 @@ import type { Candle } from '../src/lib/types'
 import { mergeCandle, tickCandle } from '../src/lib/liveCandle'
 import { endpointFor } from '../src/lib/okxSocket'
 import { defaultStop, pctText, ratioLabel, rrNumbers } from '../src/lib/rr'
+import { averageEntry, switchLevels } from '../src/lib/signal'
 
 let failures = 0
 let checks = 0
@@ -115,6 +116,27 @@ eq('손실 % 표기', pctText(-wide.lossPct), '-5.00%')
 eq('수익 % 표기', pctText(wide.profitPct), '+20.00%')
 eq('손절=진입이면 비율 없음', ratioLabel(rrNumbers('long', 100, 110, 100).ratio), '1 : —')
 eq('목표가 진입 아래인 롱은 음수 수익률', Number(rrNumbers('long', 100, 90, 105).profitPct.toFixed(2)), -10)
+
+/* ------------------------------------------------- 추가매수 평단 · 스위칭 (v0.7.3) */
+
+const near = (value: number, expected: number) => Math.abs(value - expected) < 1e-6
+
+check('추가매수 +100%면 진입가·추가가의 중간', near(averageEntry(100, 120, 100), 110), averageEntry(100, 120, 100))
+check('추가매수 +50%는 기존 비중이 두 배', near(averageEntry(100, 130, 50), (100 * 100 + 130 * 50) / 150), averageEntry(100, 130, 50))
+check('추가매수 +200%는 추가가 쪽으로 더 기운다', near(averageEntry(100, 130, 200), (100 * 100 + 130 * 200) / 300), averageEntry(100, 130, 200))
+check('물타기면 평단이 내려간다', averageEntry(100, 80, 100) < 100)
+check('불타기면 평단이 올라간다', averageEntry(100, 120, 100) > 100)
+check('추가가가 같으면 평단 그대로', near(averageEntry(100, 100, 300), 100))
+check('비중 0·음수는 원래 평단', averageEntry(100, 120, 0) === 100 && averageEntry(100, 120, -50) === 100)
+check('추가가 0 이하는 원래 평단', averageEntry(100, 0, 100) === 100)
+
+const flipped = switchLevels(200, 'short', 100, 110, 99, 1)
+check('스위칭 숏 목표는 진입 아래 (기존 +10% 거리)', flipped.tp === 180, flipped)
+check('스위칭 숏 손절은 진입 위 (기존 -1% 거리)', flipped.sl === 202, flipped)
+const flippedLong = switchLevels(50, 'long', 60, 54, 61.2, 2)
+check('스위칭 롱 목표·손절 방향', flippedLong.tp > 50 && flippedLong.sl < 50, flippedLong)
+const fallback = switchLevels(100, 'long', 100, 100, 100, 2)
+check('기존 목표·손절이 진입과 같으면 기본 2%/1%', fallback.tp === 102 && fallback.sl === 99, fallback)
 
 /* ------------------------------------------------------------------ 결과 */
 

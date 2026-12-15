@@ -33,6 +33,8 @@ interface SettingsScreenProps {
   onToggleNotifications: (on: boolean) => void
   /** 세부 알림 토글 — 켜는 순간 알림 권한이 미요청이면 권한을 묻는다. */
   onToggleNotify: (key: NotifyKey, value: boolean) => void
+  /** 테스트 알림 — 권한 확인 + 구독 재시도 후 이 기기로 한 번 보낸다. */
+  onTestNotification: () => Promise<void>
   /** 이 기기의 알림 권한 상태 — 마스터 스위치 힌트에 쓰인다. */
   pushPermission: PushPermission
   /** Admin only: show the admin panel entry. */
@@ -54,13 +56,27 @@ export function SettingsScreen({
   onClearFeed,
   onToggleNotifications,
   onToggleNotify,
+  onTestNotification,
   pushPermission,
   isAdmin = false,
   onOpenAdmin,
   onOpenProfile,
 }: SettingsScreenProps) {
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [testing, setTesting] = useState(false)
   const confirmId = useId()
+
+  /** 테스트 알림 — 권한 요청·구독은 App 이 처리하고, 여기서는 중복 눌림만 막는다. */
+  const sendTest = async () => {
+    if (testing) return
+    setTesting(true)
+    if (settings.haptics) haptic()
+    try {
+      await onTestNotification()
+    } finally {
+      setTesting(false)
+    }
+  }
 
   useEffect(() => {
     if (!confirmOpen) return
@@ -292,6 +308,20 @@ export function SettingsScreen({
             onChange={(value) => notifyToggle('mentionNotify', value)}
             disabled={notifyOff}
           />
+          <button
+            type="button"
+            className="settings-row settings-row--link"
+            onClick={() => void sendTest()}
+            disabled={testing}
+          >
+            <span className="settings-row-text">
+              <span className="settings-row-label">테스트 알림</span>
+              <span className="settings-row-hint">
+                {testing ? '보내는 중…' : '지금 이 기기로 알림을 한 번 보내요'}
+              </span>
+            </span>
+            <ChevronRight size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
+          </button>
         </SettingsSection>
 
         <SettingsSection title="BITBACK">

@@ -70,6 +70,10 @@ interface FeedScreenProps {
   onOpenProfile?: (target: ProfileTarget) => void
   onUpdateSignalLevels?: (id: string, tp: number, sl: number) => Promise<boolean>
   onCloseSignal?: (id: string, closePrice: number, reason: CloseReason) => Promise<boolean>
+  /** 추가매수(평단 재계산) · 레버리지 변경 · 스위칭 — 내 타점 관리 시트에서 쓴다. */
+  onAddPosition?: (id: string, addPrice: number, addPercent: number) => Promise<boolean>
+  onChangeLeverage?: (id: string, leverage: number) => Promise<boolean>
+  onSwitchSignal?: (id: string, live: number) => Promise<boolean>
   /** 원클릭 따라타기 — 같은 타점을 내 것으로 올린다(로그인 확인은 이 화면에서 끝낸다). */
   onCopySignal?: (signal: SignalItem) => void
   /** 서버 피드를 다시 읽기 — 오프라인·조회 실패 배너의 '다시 시도'. */
@@ -102,6 +106,9 @@ export function FeedScreen({
   onOpenProfile,
   onUpdateSignalLevels,
   onCloseSignal,
+  onAddPosition,
+  onChangeLeverage,
+  onSwitchSignal,
   onCopySignal,
   onRetryLoad,
   stale = false,
@@ -597,6 +604,13 @@ export function FeedScreen({
         onClosePosition={async (id, closePrice, reason) =>
           onCloseSignal ? onCloseSignal(id, closePrice, reason) : false
         }
+        onAddPosition={async (id, addPrice, addPercent) =>
+          onAddPosition ? onAddPosition(id, addPrice, addPercent) : false
+        }
+        onChangeLeverage={async (id, leverage) =>
+          onChangeLeverage ? onChangeLeverage(id, leverage) : false
+        }
+        onSwitch={async (id, live) => (onSwitchSignal ? onSwitchSignal(id, live) : false)}
       />
 
       {newBelow ? (

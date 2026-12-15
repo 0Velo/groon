@@ -2819,9 +2819,34 @@ html, body, #root { height: 100%; }
 .manage-fields { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:12px 0; }
 .manage-confirm { display:flex; gap:8px; }
 .manage-confirm .confirm-btn { flex:1; }
+/* 두 버튼이 한 줄에 서면 '확인이 길어 줄바꿈된다 — 이 단계는 두 줄로 풀어 쓴다. */
+.manage-confirm--stack { flex-direction:column; }
 .danger-btn { width:100%; height:50px; border-radius:14px; background:rgba(255,69,58,.14); border:1px solid rgba(255,69,58,.35); color:var(--red); font-size:15px; font-weight:700; transition:transform .12s ease,background .14s ease; }
 .danger-btn:active:not(:disabled) { transform:scale(.985); }
 .danger-btn:disabled { opacity:.45; cursor:default; }
+
+/* 관리 도구 — 추가매수 · 레버리지 변경 · 스위칭 (접이식 한 줄) */
+.manage-tools { display:flex; flex-direction:column; gap:8px; margin:18px 0 4px; }
+.manage-tool { border-radius:14px; background:rgba(44,44,46,.55); overflow:hidden; transition:background .16s ease; }
+.manage-tool.is-open { background:var(--surface-2); }
+.manage-tool-head { display:flex; align-items:center; gap:8px; width:100%; min-height:50px; padding:0 14px; text-align:left; }
+.manage-tool-title { font-size:14px; font-weight:650; color:var(--text); letter-spacing:-.01em; }
+.manage-tool-value { margin-left:auto; font-size:12.5px; color:var(--text-3); }
+.manage-tool-chev { flex:none; color:var(--text-3); transition:transform .2s var(--ease-out); }
+.manage-tool.is-open .manage-tool-chev { transform:rotate(90deg); }
+.manage-tool-body { display:flex; flex-direction:column; gap:12px; padding:2px 14px 14px; }
+.manage-preview { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 6px; padding:10px 12px; border-radius:10px; background:rgba(0,0,0,.25); font-size:12.5px; line-height:1.5; color:var(--text-2); }
+.manage-preview b { color:var(--text); font-weight:700; }
+.manage-preview b.up-text, .manage-preview b.down-text { font-weight:700; }
+.manage-preview-sep { color:var(--text-3); }
+.manage-arrow { margin:0 6px; color:var(--text-3); font-size:11px; }
+.manage-note { font-size:12px; line-height:1.5; color:var(--text-3); }
+.manage-pct { position:relative; display:inline-flex; align-items:center; flex:none; }
+.manage-pct-input { width:76px; height:28px; padding:0 22px 0 10px; border-radius:999px; font-size:13px; text-align:right; }
+.manage-pct-unit { position:absolute; right:10px; font-size:12px; color:var(--text-3); pointer-events:none; }
+/* 도구 안의 보조 버튼은 눌러야 하는 것으로 보이게 — 기본 confirm-btn 은 회색면이라 꺼진 것처럼 읽힌다. */
+.manage-tool-body .confirm-btn { background:rgba(255,255,255,.10); color:var(--text); border:1px solid var(--line-soft); }
+.manage-tool-body .confirm-btn--danger { background:rgba(255,69,58,.16); color:var(--red); border-color:transparent; }
 
 /* ---------------------------------------------------------------- component patterns
    Adopted tastefully from the user's reference list, implemented in the
@@ -4276,8 +4301,9 @@ body { overscroll-behavior: none; }
   flex: none;
   align-items: center;
   gap: 2px;
-  /* 하단 여백 없이 화면 바닥에 붙인다 (v0.6.1). */
-  margin: 4px 18px 0;
+  /* 아이폰 홈 인디케이터(회색 줄) 바로 위로 띄운다 (v0.7.3) — 노치 기기는
+     안전영역(보통 34px)만큼, 그 밖에는 16px. 줄에 겹치지 않게 최소 16px. */
+  margin: 4px 18px max(16px, env(safe-area-inset-bottom));
   padding: 4px;
   border: 0.5px solid rgba(255, 255, 255, 0.14);
   border-radius: 999px;

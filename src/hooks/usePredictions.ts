@@ -88,6 +88,79 @@ export function usePredictions(discordId: string | null, notifySettled = true): 
     }
   }, [reload, discordId])
 
+  /**
+   * iOS 는 앱을 다시 열어도 Realtime 웹소켓이 끊긴 채 남는 일이 있어, 화면이 보이는
+   * 동안에는 15초마다 직접 다시 읽는다 — 새 5분 마켓과 정산이 웹소켓 없이도 따라온다.
+   * 앱으로 돌아오거나 창이 포커스를 받으면 그 자리에서 한 번 먼저 읽는다.
+   */
+  const lastLoadAt = useRef(0)
+  const refreshNow = useCallback(() => {
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+    // focus 와 visibilitychange 가 같이 오므로 1.5초 안의 중복은 버린다.
+    const at = Date.now()
+    if (at - lastLoadAt.current < 1500) return
+    lastLoadAt.current = at
+    void reload()
+  }, [reload])
+
+  useEffect(() => {
+    let poll = 0
+    const startPolling = () => {
+      window.clearInterval(poll)
+      poll = window.setInterval(refreshNow, 15_000)
+    }
+    const stopPolling = () => {
+      window.clearInterval(poll)
+      poll = 0
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        refreshNow()
+        startPolling()
+        return
+      }
+      stopPolling()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('focus', refreshNow)
+    if (document.visibilityState === 'visible') startPolling()
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('focus', refreshNow)
+      stopPolling()
+    }
+  }, [refreshNow])
+
+  /**
+   * 마감 직후 자동 추적 — 마감된 마켓이 보이면 +10초·+18초에 한 번씩 더 읽는다.
+   * 봇 정산이 9~11초 걸리고 그 직후 다음 5분 마켓이 열리므로, 그 두 순간을
+   * 사용자가 새로고침을 누르지 않아도 잡아 준다. 마켓(closesAt)마다 한 번만 예약한다.
+   */
+  const closeTracked = useRef<Set<number>>(new Set())
+  const closeTimers = useRef<number[]>([])
+  useEffect(() => {
+    const list = feed?.predictions ?? []
+    for (const prediction of list) {
+      const closesAt = prediction.closesAt
+      if (!closesAt || closesAt > now) continue
+      // 한참 전에 끝난 마켓(앱을 오래 닫아 둔 경우)은 이미 정산돼 있다 — 예약하지 않는다.
+      if (now - closesAt > 60_000) continue
+      if (closeTracked.current.has(closesAt)) continue
+      closeTracked.current.add(closesAt)
+      for (const delay of [10_000, 18_000]) {
+        closeTimers.current.push(window.setTimeout(() => void reload(), delay))
+      }
+    }
+  }, [feed, now, reload])
+
+  useEffect(
+    () => () => {
+      for (const timer of closeTimers.current) window.clearTimeout(timer)
+      closeTimers.current = []
+    },
+    [],
+  )
+
   // 정산 순간 한 번만 알린다 — 목록을 다시 읽는 사이 상태가 사라지므로
   // 알림은 여기(피드가 갱신되는 한 곳)에서 만든다.
   useEffect(() => {

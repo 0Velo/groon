@@ -21,6 +21,54 @@ export function defaultTpSl(entry: number, side: Side, precision: number): { tp:
   return { tp: roundTo(target, precision), sl: roundTo(stop, precision) }
 }
 
+/* ------------------------------------------------------------------ */
+/* 추가매수(평단 재계산) · 포지션 스위칭 — v0.7.3                        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 추가매수 뒤 새 평단가. 기존 비중을 100 으로 두고 추가 비중(%)을 더한다.
+ *   (기존 진입가 × 100 + 추가가 × 추가비중%) / (100 + 추가비중%)
+ * 예) 100 에 100, 50% 더하면 (10000 + 50×50)/150 = 83.33.
+ */
+export function averageEntry(entry: number, addPrice: number, addPercent: number): number {
+  if (!(entry > 0) || !(addPrice > 0) || !(addPercent > 0)) return entry
+  const total = 100 + addPercent
+  if (!(total > 0)) return entry
+  return (entry * 100 + addPrice * addPercent) / total
+}
+
+/** 추가 비중 칩 — 자주 쓰는 값만. 직접 입력은 별도 필드. */
+export const ADD_PCT_PRESETS = [50, 100, 200] as const
+
+export const MAX_ADD_PCT = 1000
+
+/**
+ * 스위칭(롱↔숏 반전) 새 타점의 목표·손절가.
+ * 기존 타점이 진입가에서 떨어져 있던 **비율**을 그대로 새 진입가에 옮긴다.
+ * 기존 값이 진입가와 같거나 비어 있으면 기본 2% / 1% 거리.
+ */
+export function switchLevels(
+  entry: number,
+  side: Side,
+  prevEntry: number,
+  prevTp: number,
+  prevSl: number,
+  precision: number,
+): { tp: number; sl: number } {
+  const ratio = (value: number): number | null => {
+    if (!(prevEntry > 0) || !(value > 0)) return null
+    const r = Math.abs(value - prevEntry) / prevEntry
+    return r > 0.00001 && r < 2 ? r : null
+  }
+  const tpRatio = ratio(prevTp) ?? 0.02
+  const slRatio = ratio(prevSl) ?? 0.01
+  const dir = side === 'long' ? 1 : -1
+  return {
+    tp: roundTo(entry * (1 + dir * tpRatio), precision),
+    sl: roundTo(entry * (1 - dir * slRatio), precision),
+  }
+}
+
 /** Where the current price sits between SL (0) and TP (1). */
 export function trackPosition(price: number | undefined, sl: number, tp: number): number | null {
   if (!price || tp === sl) return null
