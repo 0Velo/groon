@@ -508,19 +508,44 @@ as $$
   ), '')
 $$;
 
--- 운영자 판정 — service_role(봇·서버) · 디스코드 username the_d0rian · 어드민 이메일.
+-- 운영자 판정 — service_role(봇·서버) · 디스코드 username the_d0rian · 어드민 이메일 ·
+--              app_admins 에 등록된 디스코드 ID(표시 이름 변경으로는 못 뚫는다).
+create table if not exists public.app_admins (
+  discord_id text primary key,
+  note text,
+  created_at timestamptz not null default now()
+);
+alter table public.app_admins enable row level security;
+drop policy if exists "app_admins_select_self" on public.app_admins;
+create policy "app_admins_select_self"
+  on public.app_admins for select
+  to authenticated
+  using (discord_id = public.current_discord_id());
+
 create or replace function public.is_operator()
 returns boolean
 language sql
 stable
+security definer
+set search_path = public
 as $$
   select (
     auth.role() = 'service_role'
     or lower(coalesce(auth.jwt() -> 'user_metadata' ->> 'username', '')) = 'the_d0rian'
     or lower(coalesce(auth.jwt() -> 'user_metadata' ->> 'preferred_username', '')) = 'the_d0rian'
+    or lower(coalesce(auth.jwt() -> 'user_metadata' ->> 'user_name', '')) = 'the_d0rian'
     or lower(coalesce(auth.jwt() ->> 'email', '')) = 'admin@chartmate.app'
+    or exists (
+      select 1 from public.app_admins a
+       where a.discord_id = public.current_discord_id()
+    )
   )
 $$;
+
+-- 준성 님(디스코드 Dorian) 계정을 운영자로 등록 — 예측 마켓 생성·정산 권한
+insert into public.app_admins (discord_id, note) values
+  ('1185166784005947432', 'Dorian (운영자)')
+on conflict (discord_id) do nothing;
 
 -- ---------------------------------------------------------------
 -- 1) point_wallets — 웹·봇 공통 포인트 원장
