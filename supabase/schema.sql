@@ -484,3 +484,617 @@ alter table public.feed_items add column if not exists reply_to_text text
 
 alter table public.profiles add column if not exists bio text
   check (bio is null or char_length(bio) <= 40);
+
+-- =====================================================================
+-- 예측 시장 (Prediction Market) + 포인트 지갑 + SOL 환전  (2026-12-15)
+-- ★ 이 섹션을 포함해 schema.sql을 다시 실행해야 예측·포인트 기능이 켜진다.
+-- 포인트 원장(point_wallets)은 웹(차트메이트)과 비트백 디스코드 봇이 함께 쓰는
+-- **단일 원장**이다. 앱은 anon/authenticated 키로 읽기만 하고, 포인트가 실제로
+-- 움직이는 곳(베팅·정산·환전 신청)은 전부 아래 security definer 함수 안에서
+-- 원자적으로 처리한다. 봇은 service_role 키로 bot_* 함수만 부를 수 있다.
+-- =====================================================================
+create extension if not exists pgcrypto;
+
+-- JWT 에서 디스코드 ID 를 꺼낸다 (Discord OAuth → user_metadata.provider_id = Discord id).
+create or replace function public.current_discord_id()
+returns text
+language sql
+stable
+as $$
+  select nullif(coalesce(
+    auth.jwt() -> 'user_metadata' ->> 'provider_id',
+    auth.jwt() -> 'user_metadata' ->> 'sub',
+    auth.jwt() ->> 'sub'
+  ), '')
+$$;
+
+-- 운영자 판정 — service_role(봇·서버) · 디스코드 username the_d0rian · 어드민 이메일.
+create or replace function public.is_operator()
+returns boolean
+language sql
+stable
+as $$
+  select (
+    auth.role() = 'service_role'
+    or lower(coalesce(auth.jwt() -> 'user_metadata' ->> 'username', '')) = 'the_d0rian'
+    or lower(coalesce(auth.jwt() -> 'user_metadata' ->> 'preferred_username', '')) = 'the_d0rian'
+    or lower(coalesce(auth.jwt() ->> 'email', '')) = 'admin@chartmate.app'
+  )
+$$;
+
+-- ---------------------------------------------------------------
+-- 1) point_wallets — 웹·봇 공통 포인트 원장
+-- ---------------------------------------------------------------
+create table if not exists public.point_wallets (
+  discord_id text primary key,
+  username text not null default '',
+  points integer not null default 0 check (points >= 0),
+  is_member boolean not null default false,
+  has_tag boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+create index if not exists point_wallets_points_idx on public.point_wallets (points desc);
+alter table public.point_wallets enable row level security;
+drop policy if exists "point_wallets_select_public" on public.point_wallets;
+create policy "point_wallets_select_public"
+  on public.point_wallets for select
+  to anon, authenticated
+  using (true);
+-- INSERT/UPDATE/DELETE 정책 없음 = 클라이언트 직접 쓰기 차단(service_role·RPC 전용).
+
+-- ---------------------------------------------------------------
+-- 2) predictions — 예측 마켓
+-- ---------------------------------------------------------------
+create table if not exists public.predictions (
+  id uuid primary key default gen_random_uuid(),
+  category text not null check (category in ('crypto', 'macro', 'politics', 'etc')),
+  title text not null,
+  description text,
+  yes_label text not null default 'YES',
+  no_label text not null default 'NO',
+  closes_at timestamptz not null,
+  resolves_at timestamptz,
+  status text not null default 'open' check (status in ('open', 'locked', 'resolved', 'canceled')),
+  outcome text check (outcome in ('yes', 'no')),
+  yes_pool integer not null default 0,
+  no_pool integer not null default 0,
+  fee_bps integer not null default 500,
+  auto_kind text,
+  auto_inst_id text,
+  auto_target_price numeric,
+  created_by text,
+  created_at timestamptz not null default now()
+);
+create index if not exists predictions_status_idx on public.predictions (status, closes_at);
+create index if not exists predictions_category_idx on public.predictions (category, created_at desc);
+create index if not exists predictions_auto_idx on public.predictions (auto_kind, auto_inst_id, closes_at desc);
+alter table public.predictions enable row level security;
+alter table public.predictions replica identity full;
+drop policy if exists "predictions_select_public" on public.predictions;
+create policy "predictions_select_public"
+  on public.predictions for select
+  to anon, authenticated
+  using (true);
+-- 운영자만 마켓을 만들 수 있다 (앱의 `+ 예측 추가`).
+drop policy if exists "predictions_insert_operator" on public.predictions;
+create policy "predictions_insert_operator"
+  on public.predictions for insert
+  to authenticated
+  with check (public.is_operator());
+-- 수정·삭제 정책 없음 = 정산(resolve_prediction RPC)·service_role 만 바꾼다.
+
+-- ---------------------------------------------------------------
+-- 3) prediction_bets — 베팅 기록
+-- ---------------------------------------------------------------
+create table if not exists public.prediction_bets (
+  id uuid primary key default gen_random_uuid(),
+  prediction_id uuid not null references public.predictions (id) on delete cascade,
+  discord_id text not null,
+  author text not null,
+  side text not null check (side in ('yes', 'no')),
+  amount integer not null check (amount >= 100),
+  payout integer not null default 0,
+  settled boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists prediction_bets_market_idx on public.prediction_bets (prediction_id, created_at desc);
+create index if not exists prediction_bets_user_idx on public.prediction_bets (discord_id, created_at desc);
+alter table public.prediction_bets enable row level security;
+alter table public.prediction_bets replica identity full;
+drop policy if exists "prediction_bets_select_own" on public.prediction_bets;
+create policy "prediction_bets_select_own"
+  on public.prediction_bets for select
+  to authenticated
+  using (discord_id = public.current_discord_id());
+-- 쓰기 정책 없음 = place_prediction_bet RPC 전용.
+
+-- ---------------------------------------------------------------
+-- 4) payout_requests — SOL 환전 신청 큐 (봇이 집어 간다)
+-- ---------------------------------------------------------------
+create table if not exists public.payout_requests (
+  id uuid primary key default gen_random_uuid(),
+  discord_id text not null,
+  author text not null,
+  sol_address text not null,
+  points integer not null check (points >= 50000),
+  status text not null default 'pending' check (status in ('pending', 'processing', 'paid', 'failed')),
+  tx_sig text,
+  error text,
+  created_at timestamptz not null default now(),
+  processed_at timestamptz
+);
+create index if not exists payout_requests_status_idx on public.payout_requests (status, created_at);
+create index if not exists payout_requests_user_idx on public.payout_requests (discord_id, created_at desc);
+alter table public.payout_requests enable row level security;
+alter table public.payout_requests replica identity full;
+drop policy if exists "payout_requests_select_own" on public.payout_requests;
+create policy "payout_requests_select_own"
+  on public.payout_requests for select
+  to authenticated
+  using (discord_id = public.current_discord_id());
+
+-- Realtime — 예측 카드 풀·베팅·환전 상태가 앱에 바로 반영된다.
+do $$
+begin
+  alter publication supabase_realtime add table public.predictions;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  alter publication supabase_realtime add table public.prediction_bets;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  alter publication supabase_realtime add table public.payout_requests;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  alter publication supabase_realtime add table public.point_wallets;
+exception when duplicate_object then null;
+end $$;
+
+-- ---------------------------------------------------------------
+-- 5) 원자적 RPC — 베팅 / 환전 신청 / 정산
+-- ---------------------------------------------------------------
+create or replace function public.place_prediction_bet(
+  p_prediction_id uuid,
+  p_side text,
+  p_amount integer
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_discord text := public.current_discord_id();
+  v_pred public.predictions%rowtype;
+  v_wallet public.point_wallets%rowtype;
+  v_username text;
+  v_bet_id uuid;
+begin
+  if v_discord is null then
+    return jsonb_build_object('ok', false, 'error', 'not_logged_in');
+  end if;
+  if p_side is null or p_side not in ('yes', 'no') then
+    return jsonb_build_object('ok', false, 'error', 'bad_side');
+  end if;
+  if p_amount is null or p_amount < 100 then
+    return jsonb_build_object('ok', false, 'error', 'min_amount', 'min', 100);
+  end if;
+
+  select * into v_pred from public.predictions where id = p_prediction_id for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'not_found');
+  end if;
+  if v_pred.status <> 'open' or v_pred.closes_at <= now() then
+    return jsonb_build_object('ok', false, 'error', 'closed');
+  end if;
+
+  v_username := coalesce(
+    nullif(auth.jwt() -> 'user_metadata' ->> 'full_name', ''),
+    nullif(auth.jwt() -> 'user_metadata' -> 'custom_claims' ->> 'global_name', ''),
+    nullif(auth.jwt() -> 'user_metadata' ->> 'username', ''),
+    nullif(auth.jwt() -> 'user_metadata' ->> 'name', ''),
+    nullif(auth.jwt() -> 'user_metadata' ->> 'nickname', ''),
+    'user-' || v_discord
+  );
+  insert into public.point_wallets (discord_id, username)
+  values (v_discord, left(v_username, 40))
+  on conflict (discord_id) do nothing;
+
+  select * into v_wallet from public.point_wallets where discord_id = v_discord for update;
+  if v_wallet.points < p_amount then
+    return jsonb_build_object('ok', false, 'error', 'insufficient', 'points', v_wallet.points);
+  end if;
+
+  update public.point_wallets
+     set points = points - p_amount, updated_at = now()
+   where discord_id = v_discord;
+
+  if p_side = 'yes' then
+    update public.predictions set yes_pool = yes_pool + p_amount
+     where id = p_prediction_id returning * into v_pred;
+  else
+    update public.predictions set no_pool = no_pool + p_amount
+     where id = p_prediction_id returning * into v_pred;
+  end if;
+
+  insert into public.prediction_bets (prediction_id, discord_id, author, side, amount)
+  values (p_prediction_id, v_discord, v_wallet.username, p_side, p_amount)
+  returning id into v_bet_id;
+
+  return jsonb_build_object(
+    'ok', true,
+    'bet_id', v_bet_id,
+    'points', v_wallet.points - p_amount,
+    'yes_pool', v_pred.yes_pool,
+    'no_pool', v_pred.no_pool
+  );
+end $$;
+
+create or replace function public.request_sol_payout(
+  p_sol_address text,
+  p_points integer
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_discord text := public.current_discord_id();
+  v_wallet public.point_wallets%rowtype;
+  v_addr text := btrim(coalesce(p_sol_address, ''));
+  v_id uuid;
+  v_remaining integer;
+begin
+  if v_discord is null then
+    return jsonb_build_object('ok', false, 'error', 'not_logged_in');
+  end if;
+  if p_points is null or p_points < 50000 then
+    return jsonb_build_object('ok', false, 'error', 'min_points', 'min', 50000);
+  end if;
+  -- Solana 주소 = Base58 32~44자 (봇이 송금 전 한 번 더 검증한다)
+  if v_addr !~ '^[1-9A-HJ-NP-Za-km-z]{32,44}$' then
+    return jsonb_build_object('ok', false, 'error', 'bad_address');
+  end if;
+  select * into v_wallet from public.point_wallets where discord_id = v_discord for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'no_wallet');
+  end if;
+  if not (v_wallet.is_member and v_wallet.has_tag) then
+    return jsonb_build_object('ok', false, 'error', 'not_eligible',
+      'is_member', v_wallet.is_member, 'has_tag', v_wallet.has_tag);
+  end if;
+  if v_wallet.points < p_points then
+    return jsonb_build_object('ok', false, 'error', 'insufficient', 'points', v_wallet.points);
+  end if;
+
+  update public.point_wallets
+     set points = points - p_points, updated_at = now()
+   where discord_id = v_discord
+   returning points into v_remaining;
+
+  insert into public.payout_requests (discord_id, author, sol_address, points)
+  values (v_discord, v_wallet.username, v_addr, p_points)
+  returning id into v_id;
+
+  return jsonb_build_object(
+    'ok', true,
+    'request_id', v_id,
+    'points', v_remaining,
+    'won', p_points / 10
+  );
+end $$;
+
+create or replace function public.resolve_prediction(
+  p_prediction_id uuid,
+  p_outcome text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_pred public.predictions%rowtype;
+  v_total integer;
+  v_fee integer;
+  v_dist integer;
+  v_win integer;
+  v_bet public.prediction_bets%rowtype;
+  v_payout integer;
+  v_paid integer := 0;
+  v_refunded integer := 0;
+begin
+  if not public.is_operator() then
+    return jsonb_build_object('ok', false, 'error', 'forbidden');
+  end if;
+  if p_outcome is null or p_outcome not in ('yes', 'no', 'cancel') then
+    return jsonb_build_object('ok', false, 'error', 'bad_outcome');
+  end if;
+
+  select * into v_pred from public.predictions where id = p_prediction_id for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'not_found');
+  end if;
+  if v_pred.status in ('resolved', 'canceled') then
+    return jsonb_build_object('ok', false, 'error', 'already_done', 'status', v_pred.status);
+  end if;
+
+  -- 취소 = 원금 전액 환불
+  if p_outcome = 'cancel' then
+    for v_bet in
+      select * from public.prediction_bets
+       where prediction_id = p_prediction_id and settled = false
+    loop
+      insert into public.point_wallets (discord_id, username, points, updated_at)
+      values (v_bet.discord_id, v_bet.author, v_bet.amount, now())
+      on conflict (discord_id) do update
+        set points = public.point_wallets.points + excluded.points, updated_at = now();
+      update public.prediction_bets set payout = v_bet.amount, settled = true where id = v_bet.id;
+      v_refunded := v_refunded + v_bet.amount;
+    end loop;
+    update public.predictions
+       set status = 'canceled', resolves_at = coalesce(resolves_at, now())
+     where id = p_prediction_id;
+    return jsonb_build_object('ok', true, 'status', 'canceled', 'refunded', v_refunded);
+  end if;
+
+  v_total := v_pred.yes_pool + v_pred.no_pool;
+  v_fee := floor(v_total * v_pred.fee_bps / 10000.0)::integer;
+  v_dist := v_total - v_fee;
+  v_win := case when p_outcome = 'yes' then v_pred.yes_pool else v_pred.no_pool end;
+
+  -- 승리 측 베팅이 없으면 아무도 못 받는다 → 전액 환불(취소 처리)
+  if v_win <= 0 then
+    for v_bet in
+      select * from public.prediction_bets
+       where prediction_id = p_prediction_id and settled = false
+    loop
+      insert into public.point_wallets (discord_id, username, points, updated_at)
+      values (v_bet.discord_id, v_bet.author, v_bet.amount, now())
+      on conflict (discord_id) do update
+        set points = public.point_wallets.points + excluded.points, updated_at = now();
+      update public.prediction_bets set payout = v_bet.amount, settled = true where id = v_bet.id;
+      v_refunded := v_refunded + v_bet.amount;
+    end loop;
+    update public.predictions
+       set status = 'canceled', outcome = null, resolves_at = coalesce(resolves_at, now())
+     where id = p_prediction_id;
+    return jsonb_build_object('ok', true, 'status', 'canceled', 'refunded', v_refunded, 'reason', 'no_winner');
+  end if;
+
+  for v_bet in
+    select * from public.prediction_bets
+     where prediction_id = p_prediction_id and settled = false
+  loop
+    if v_bet.side = p_outcome then
+      v_payout := floor(v_bet.amount::numeric * v_dist / v_win)::integer;
+    else
+      v_payout := 0;
+    end if;
+    update public.prediction_bets set payout = v_payout, settled = true where id = v_bet.id;
+    if v_payout > 0 then
+      insert into public.point_wallets (discord_id, username, points, updated_at)
+      values (v_bet.discord_id, v_bet.author, v_payout, now())
+      on conflict (discord_id) do update
+        set points = public.point_wallets.points + excluded.points, updated_at = now();
+      v_paid := v_paid + v_payout;
+    end if;
+  end loop;
+
+  update public.predictions
+     set status = 'resolved', outcome = p_outcome, resolves_at = coalesce(resolves_at, now())
+   where id = p_prediction_id;
+
+  return jsonb_build_object(
+    'ok', true, 'status', 'resolved', 'outcome', p_outcome,
+    'total', v_total, 'fee', v_fee, 'distributed', v_dist,
+    'winner_pool', v_win, 'paid', v_paid
+  );
+end $$;
+
+-- ---------------------------------------------------------------
+-- 6) 봇 전용 RPC (service_role 만) — 포인트 원장 쓰기 · 환전 큐 처리
+-- ---------------------------------------------------------------
+create or replace function public.bot_apply_points(
+  p_discord_id text,
+  p_delta integer default 0,
+  p_points integer default null,
+  p_username text default null,
+  p_is_member boolean default null,
+  p_has_tag boolean default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_row public.point_wallets%rowtype;
+begin
+  if auth.role() <> 'service_role' then
+    return jsonb_build_object('ok', false, 'error', 'forbidden');
+  end if;
+  if p_discord_id is null or btrim(p_discord_id) = '' then
+    return jsonb_build_object('ok', false, 'error', 'bad_id');
+  end if;
+
+  insert into public.point_wallets (discord_id, username, points, is_member, has_tag, updated_at)
+  values (
+    p_discord_id,
+    coalesce(nullif(btrim(coalesce(p_username, '')), ''), '#' || p_discord_id),
+    greatest(coalesce(p_points, p_delta, 0), 0),
+    coalesce(p_is_member, false),
+    coalesce(p_has_tag, false),
+    now()
+  )
+  on conflict (discord_id) do update
+    set points = case
+          when p_points is not null then greatest(p_points, 0)
+          else greatest(public.point_wallets.points + coalesce(p_delta, 0), 0)
+        end,
+        username = coalesce(nullif(btrim(coalesce(p_username, '')), ''), public.point_wallets.username),
+        is_member = coalesce(p_is_member, public.point_wallets.is_member),
+        has_tag = coalesce(p_has_tag, public.point_wallets.has_tag),
+        updated_at = now()
+  returning * into v_row;
+
+  return jsonb_build_object(
+    'ok', true, 'points', v_row.points, 'username', v_row.username,
+    'is_member', v_row.is_member, 'has_tag', v_row.has_tag, 'updated_at', v_row.updated_at
+  );
+end $$;
+
+-- 봇이 지갑 여러 개를 한 번에 올린다(시딩·이름/역할/태그 동기화).
+--   points 를 넘기면 그 값으로 덮어쓰고, 안 넘기면 잔액은 손대지 않는다.
+create or replace function public.bot_sync_wallets(p_rows jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_item jsonb;
+  v_n integer := 0;
+begin
+  if auth.role() <> 'service_role' then
+    return jsonb_build_object('ok', false, 'error', 'forbidden');
+  end if;
+  if p_rows is null or jsonb_typeof(p_rows) <> 'array' then
+    return jsonb_build_object('ok', false, 'error', 'bad_rows');
+  end if;
+  for v_item in select * from jsonb_array_elements(p_rows)
+  loop
+    if coalesce(v_item ->> 'discord_id', '') = '' then
+      continue;
+    end if;
+    insert into public.point_wallets (discord_id, username, points, is_member, has_tag, updated_at)
+    values (
+      v_item ->> 'discord_id',
+      coalesce(nullif(btrim(coalesce(v_item ->> 'username', '')), ''), '#' || (v_item ->> 'discord_id')),
+      coalesce((v_item ->> 'points')::integer, 0),
+      coalesce((v_item ->> 'is_member')::boolean, false),
+      coalesce((v_item ->> 'has_tag')::boolean, false),
+      now()
+    )
+    on conflict (discord_id) do update
+      set username = coalesce(nullif(btrim(coalesce(v_item ->> 'username', '')), ''), public.point_wallets.username),
+          points = case
+                     when v_item ? 'points' and (v_item ->> 'points') is not null
+                       then greatest((v_item ->> 'points')::integer, 0)
+                     else public.point_wallets.points
+                   end,
+          is_member = case
+                        when v_item ? 'is_member' then coalesce((v_item ->> 'is_member')::boolean, public.point_wallets.is_member)
+                        else public.point_wallets.is_member
+                      end,
+          has_tag = case
+                      when v_item ? 'has_tag' then coalesce((v_item ->> 'has_tag')::boolean, public.point_wallets.has_tag)
+                      else public.point_wallets.has_tag
+                    end,
+          updated_at = now();
+    v_n := v_n + 1;
+  end loop;
+  return jsonb_build_object('ok', true, 'count', v_n);
+end $$;
+
+-- 봇이 환전 신청을 원자적으로 집어 간다 (여러 봇/재시작에도 한 건은 한 번만).
+create or replace function public.claim_payouts(p_limit integer default 5)
+returns setof public.payout_requests
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.role() <> 'service_role' then
+    raise exception 'forbidden';
+  end if;
+  return query
+  update public.payout_requests p
+     set status = 'processing'
+   where p.id in (
+     select q.id from public.payout_requests q
+      where q.status = 'pending'
+      order by q.created_at
+      for update skip locked
+      limit greatest(1, least(coalesce(p_limit, 5), 20))
+   )
+  returning p.*;
+end $$;
+
+create or replace function public.complete_payout(p_request_id uuid, p_tx_sig text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_req public.payout_requests%rowtype;
+begin
+  if auth.role() <> 'service_role' then
+    return jsonb_build_object('ok', false, 'error', 'forbidden');
+  end if;
+  update public.payout_requests
+     set status = 'paid', tx_sig = nullif(btrim(coalesce(p_tx_sig, '')), ''),
+         error = null, processed_at = now()
+   where id = p_request_id and status in ('pending', 'processing')
+  returning * into v_req;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'not_pending');
+  end if;
+  return jsonb_build_object('ok', true, 'request_id', v_req.id, 'status', v_req.status);
+end $$;
+
+create or replace function public.fail_payout(
+  p_request_id uuid,
+  p_error text default 'unknown',
+  p_refund boolean default true
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_req public.payout_requests%rowtype;
+  v_refunded integer := 0;
+begin
+  if auth.role() <> 'service_role' then
+    return jsonb_build_object('ok', false, 'error', 'forbidden');
+  end if;
+  update public.payout_requests
+     set status = 'failed', error = left(coalesce(p_error, 'unknown'), 300), processed_at = now()
+   where id = p_request_id and status in ('pending', 'processing')
+  returning * into v_req;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'not_pending');
+  end if;
+  if coalesce(p_refund, true) then
+    insert into public.point_wallets (discord_id, username, points, updated_at)
+    values (v_req.discord_id, v_req.author, v_req.points, now())
+    on conflict (discord_id) do update
+      set points = public.point_wallets.points + excluded.points, updated_at = now();
+    v_refunded := v_req.points;
+  end if;
+  return jsonb_build_object('ok', true, 'request_id', v_req.id, 'status', 'failed', 'refunded', v_refunded);
+end $$;
+
+-- 함수 실행 권한 — 앱용은 로그인 사용자, 봇용은 service_role 만.
+revoke all on function public.bot_apply_points(text, integer, integer, text, boolean, boolean) from public;
+revoke all on function public.claim_payouts(integer) from public;
+revoke all on function public.bot_sync_wallets(jsonb) from public;
+revoke all on function public.complete_payout(uuid, text) from public;
+revoke all on function public.fail_payout(uuid, text, boolean) from public;
+grant execute on function public.bot_apply_points(text, integer, integer, text, boolean, boolean) to service_role;
+grant execute on function public.claim_payouts(integer) to service_role;
+grant execute on function public.bot_sync_wallets(jsonb) to service_role;
+grant execute on function public.complete_payout(uuid, text) to service_role;
+grant execute on function public.fail_payout(uuid, text, boolean) to service_role;
+grant execute on function public.place_prediction_bet(uuid, text, integer) to anon, authenticated, service_role;
+grant execute on function public.request_sol_payout(text, integer) to anon, authenticated, service_role;
+grant execute on function public.resolve_prediction(uuid, text) to authenticated, service_role;
