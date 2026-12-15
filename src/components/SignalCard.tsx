@@ -179,14 +179,14 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
         ]
           .sort((a, b) => a.value - b.value)
           .map((level) => (
-          <span key={level.key} className={cn('sig-axis-level', level.tone)}>
-            <span className="sig-axis-label">{level.label}</span>
-            <span className="sig-axis-value num">{fmtPrice(level.value, precision)}</span>
-            <span className="sig-axis-dist num">
-              {level.key === 'entry' ? '기준' : fmtDist(level.dist)}
+            <span key={level.key} className={cn('sig-axis-level', level.tone)}>
+              <span className="sig-axis-label">{level.label}</span>
+              <span className="sig-axis-value num">{fmtPrice(level.value, precision)}</span>
+              <span className="sig-axis-dist num">
+                {level.key === 'entry' ? '기준' : fmtDist(level.dist)}
+              </span>
             </span>
-          </span>
-        ))}
+          ))}
       </div>
 
       <div
