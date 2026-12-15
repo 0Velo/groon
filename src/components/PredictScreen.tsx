@@ -9,7 +9,7 @@ import { CreatePredictionSheet, PayoutSheet } from './PredictSheets'
 
 const FILTERS: { value: CategoryFilter; label: string }[] = [
   { value: 'all', label: '전체' },
-  { value: 'crypto', label: '코인 5·15분' },
+  { value: 'crypto', label: '코인 5분' },
   { value: 'macro', label: '경제·금리' },
   { value: 'politics', label: '정치·이슈' },
 ]

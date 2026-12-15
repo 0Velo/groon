@@ -118,7 +118,7 @@ export function fmtPoints(points: number): string {
 }
 
 export function categoryLabel(category: PredictionCategory): string {
-  if (category === 'crypto') return '코인 5·15분'
+  if (category === 'crypto') return '코인 5분'
   if (category === 'macro') return '경제·금리'
   if (category === 'politics') return '정치·이슈'
   return '기타'
@@ -500,7 +500,7 @@ export async function loadPredictionFeed(discordId: string | null): Promise<Pred
   const { data, error } = await supabase
     .from('predictions')
     .select('*')
-    // 최신 마감이 먼저: 5·15분 마켓이 계속 생기므로 오래된 것만 200개로 잘리지 않게.
+    // 최신 마감이 먼저: 5분 마켓이 계속 생기므로 오래된 것만 200개로 잘리지 않게.
     .order('closes_at', { ascending: false })
     .limit(300)
   if (error) return localFeed(isMissingTable(error) ? 'missing' : 'error')
