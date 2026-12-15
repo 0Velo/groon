@@ -6350,8 +6350,8 @@ body { overscroll-behavior: none; }
 
 .draw-bar-hint {
   min-width: 0;
-  margin-left: auto;
-  padding-left: 8px;
+  margin-left: 6px;
+  padding-left: 6px;
   color: var(--text-3);
   font-size: 11px;
   font-weight: 600;
