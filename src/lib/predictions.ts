@@ -38,6 +38,8 @@ export interface Prediction {
   noPool: number
   feeBps: number
   createdAt: number
+  /** 자동 업다운 마켓이면 'updown5' / 'updown15', 운영자가 만든 마켓이면 null. */
+  autoKind?: string | null
 }
 
 export interface MyBet {
@@ -122,6 +124,12 @@ export function categoryLabel(category: PredictionCategory): string {
   if (category === 'macro') return '경제·금리'
   if (category === 'politics') return '정치·이슈'
   return '기타'
+}
+
+/** 카드 배지 — 15분 자동 마켓 기록은 만들어진 창을 그대로 적는다. */
+export function predictionLabel(prediction: Prediction): string {
+  if (prediction.autoKind === 'updown15') return '코인 15분'
+  return categoryLabel(prediction.category)
 }
 
 const SOL_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
@@ -218,6 +226,7 @@ function mapPrediction(row: Row): Prediction | null {
     noPool: Math.max(0, num(row.no_pool)),
     feeBps: num(row.fee_bps, 500),
     createdAt: timeOf(row.created_at) ?? Date.now(),
+    autoKind: str(row.auto_kind) || null,
   }
 }
 

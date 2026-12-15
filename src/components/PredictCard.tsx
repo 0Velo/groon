@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { cn } from '../lib/format'
 import {
   AMOUNT_CHIPS,
-  categoryLabel,
   expectedPayout,
   fmtPoints,
   multiplierOf,
+  predictionLabel,
   yesPercent,
   type MyBet,
   type Prediction,
@@ -76,7 +76,7 @@ export function PredictCard({
   return (
     <article className={cn('pred-card', resolved && 'is-resolved', canceled && 'is-canceled')}>
       <div className="pred-top">
-        <span className="pred-cat">{categoryLabel(prediction.category)}</span>
+        <span className="pred-cat">{predictionLabel(prediction)}</span>
         <span className={cn('pred-clock', clock.urgent && 'is-urgent', clock.closed && 'is-closed')}>
           {resolved ? '정산 완료' : canceled ? '취소됨' : locked ? '마감' : clock.text}
         </span>
