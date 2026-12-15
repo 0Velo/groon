@@ -1075,7 +1075,7 @@ export function PriceChart({
                         <text className="draw-rr-price" x={left + width - 5} y={item.tpY - 4} textAnchor="end">
                           {fmtPrice(item.tp, precision)}
                         </text>
-                        <text className="draw-rr-price" x={left + width - 5} y={item.entryY - 4} textAnchor="end">
+                        <text className="draw-rr-price" x={left + width - 5} y={item.entryY + 10} textAnchor="end">
                           {fmtPrice(item.entry, precision)}
                         </text>
                         <text className="draw-rr-price" x={left + width - 5} y={item.slY - 4} textAnchor="end">

@@ -6578,6 +6578,9 @@ body { overscroll-behavior: none; }
   font-size: 10px;
   font-weight: 700;
   letter-spacing: -0.01em;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.62);
+  stroke-width: 2.5px;
 }
 
 .draw-rr-pct.is-win {
@@ -6589,11 +6592,14 @@ body { overscroll-behavior: none; }
 }
 
 .draw-rr-price {
-  fill: rgba(255, 255, 255, 0.66);
+  fill: rgba(255, 255, 255, 0.8);
   font-family: var(--font);
   font-size: 9px;
   font-weight: 600;
   letter-spacing: -0.01em;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.62);
+  stroke-width: 2.5px;
 }
 
 .draw-rr-badge rect {
