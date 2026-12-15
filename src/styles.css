@@ -6274,3 +6274,20 @@ body { overscroll-behavior: none; }
   background: rgba(74, 74, 78, 0.92);
   color: #ffffff;
 }
+
+/* ================================================================ v0.7.0
+   알림 설정: 마스터 스위치 아래 5종. 마스터를 끄면 하위 토글은 잠기고
+   흐려져서 '꺼진 게 아니라 멈춘 상태'임이 한눈에 보인다. */
+.settings-row.is-disabled .settings-row-label,
+.settings-row.is-disabled .settings-row-hint {
+  opacity: 0.42;
+}
+
+.switch:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.switch:disabled:active .switch-knob {
+  width: 27px;
+}

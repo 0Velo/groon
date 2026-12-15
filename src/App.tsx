@@ -6,7 +6,8 @@ import type { PreparedImage } from './lib/image'
 import { takeOAuthError } from './lib/auth'
 import { DEFAULT_INST } from './lib/symbols'
 import { haptic } from './lib/feedback'
-import type { Settings } from './lib/settings'
+import type { NotifyKey, PushPermission, Settings } from './lib/settings'
+import { readPushPermission } from './lib/settings'
 import { useMarket } from './hooks/useMarket'
 import { useAuth } from './hooks/useAuth'
 import { useAvatar } from './hooks/useAvatar'
@@ -41,6 +42,8 @@ export default function App() {
   const follows = useFollows(feed.name, !!auth.session)
   const { settings, update } = useSettings()
   const desktop = useMediaQuery('(min-width: 1024px)')
+  /** 이 기기의 알림 권한 — 설정 화면 힌트와 마스터 토글이 함께 본다. */
+  const [permission, setPermission] = useState<PushPermission>(() => readPushPermission())
 
   const [tab, setTab] = useState<Tab>('chat')
   const [instId, setInstId] = useState(DEFAULT_INST)
@@ -122,37 +125,67 @@ export default function App() {
 
   const notify = useCallback((message: string, tone: ToastTone = 'info') => setToast({ message, tone }), [])
 
-  // PWA notifications: new signals (and chat mentions of my nickname) from
-  // other people, only while the app is in the background. Initial load
-  // is skipped so history does not notify.
+  // 이 기기의 알림 권한은 브라우저 설정에서 바뀔 수 있다 — 다시 볼 때마다 읽는다.
+  useEffect(() => {
+    const sync = () => setPermission(readPushPermission())
+    window.addEventListener('focus', sync)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      window.removeEventListener('focus', sync)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [])
+
+  // PWA notifications: new signals, new chat, and chat mentions of my
+  // nickname from other people, only while the app is in the background.
+  // Initial load is skipped so history does not notify. One notification per
+  // feed item — a mention is louder than the plain new-chat notice, so it wins.
   const seenFeedIds = useRef<Set<string> | null>(null)
   useEffect(() => {
     const ids = new Set(feed.items.map((item) => item.id))
     if (seenFeedIds.current === null) {
-      seenFeedIds.current = ids
+      // 첫 로드(빈 상태 → 서버 피드)는 지난 기록이다 — 알림 없이 기준선만 잡는다.
+      // 첫 렌더의 빈 배열로 기준선을 잡으면 피드가 도착하는 순간 전부 '새 글'이 된다.
+      if (feed.items.length > 0) seenFeedIds.current = ids
       return
     }
     const fresh = feed.items.filter((item) => !seenFeedIds.current!.has(item.id))
     seenFeedIds.current = ids
-    if (!settings.signalPush || !document.hidden || fresh.length === 0) return
+    if (!settings.notificationsEnabled || !document.hidden || fresh.length === 0) return
     for (const item of fresh) {
       if (item.author === feed.name) continue
       if (item.kind === 'signal') {
+        if (!settings.signalPush) continue
         void showLocalNotification(
           `새 타점 · ${item.instId.replace('-USDT-SWAP', '')} ${item.side === 'long' ? '롱' : '숏'}`,
           `${item.author} 님이 타점을 공유했어요`,
           `signal-${item.id}`,
         )
-      } else if (item.text && feed.name && item.text.includes(feed.name)) {
-        void showLocalNotification(`${item.author} 님이 언급했어요`, item.text.slice(0, 80), `chat-${item.id}`)
+        continue
+      }
+      const text = item.text ?? ''
+      const mentioned = Boolean(feed.name && (item.quote?.author === feed.name || text.includes(feed.name)))
+      if (mentioned && settings.mentionNotify) {
+        void showLocalNotification(`${item.author} 님이 언급했어요`, text.slice(0, 80), `chat-${item.id}`)
+      } else if (settings.chatNotify) {
+        void showLocalNotification(item.author, text || '사진을 보냈어요', `chat-${item.id}`)
       }
     }
-  }, [feed.items, feed.name, settings.signalPush])
+  }, [
+    feed.items,
+    feed.name,
+    settings.notificationsEnabled,
+    settings.signalPush,
+    settings.chatNotify,
+    settings.mentionNotify,
+  ])
 
   // Own open signal reaches TP/SL while the app is open: ask, never
   // auto-close (wick disputes). Once per signal+level per session.
   useEffect(() => {
     if (!auth.session || hitPrompt) return
+    // 알림을 끄면 도달 안내도 뜨지 않는다 — 조용히 지나가고 타점은 그대로 남는다.
+    if (!settings.notificationsEnabled || !settings.hitNotify) return
     for (const item of feed.items) {
       if (item.kind !== 'signal' || item.author !== feed.name || item.status === 'closed') continue
       const live = prices[item.instId]?.last
@@ -176,7 +209,7 @@ export default function App() {
       setHitPrompt({ signal: item, reason, price: live })
       break
     }
-  }, [auth.session, feed.items, feed.name, hitPrompt, prices])
+  }, [auth.session, feed.items, feed.name, hitPrompt, prices, settings.notificationsEnabled, settings.hitNotify])
 
   // Feed insert/load failures surface through the existing toast.
   useEffect(() => {
@@ -442,35 +475,54 @@ export default function App() {
     notify('기본 이미지로 되돌렸습니다')
   }, [avatar, notify])
 
-  const togglePush = useCallback(
+  /** 권한을 아직 물어보지 않았으면 묻는다. 허용되면 닫힌 앱용 Web Push 까지 구독. */
+  const askNotifyPermission = useCallback(async (): Promise<PushPermission> => {
+    if (!notificationsSupported()) {
+      setPermission('unsupported')
+      return 'unsupported'
+    }
+    if (Notification.permission !== 'default') {
+      const current = readPushPermission()
+      setPermission(current)
+      if (current === 'granted') void subscribePush()
+      return current
+    }
+    try {
+      await Notification.requestPermission()
+    } catch {
+      /* 권한 요청은 사용자 제스처가 없으면 던질 수 있다 — 상태만 다시 읽는다. */
+    }
+    const next = readPushPermission()
+    setPermission(next)
+    if (next === 'granted') void subscribePush()
+    return next
+  }, [])
+
+  const toggleNotifications = useCallback(
     async (on: boolean) => {
       if (!on) {
-        update({ signalPush: false })
+        update({ notificationsEnabled: false })
+        notify('모든 알림을 껐습니다')
         return
       }
-      if (!notificationsSupported()) {
-        update({ signalPush: false })
-        notify('이 브라우저는 알림을 지원하지 않습니다. 홈 화면에 추가하면 받을 수 있어요')
-        return
-      }
-      try {
-        const permission = await Notification.requestPermission()
-        if (permission === 'granted') {
-          update({ signalPush: true })
-          // Closed-app Web Push subscribes only when a VAPID key is set;
-          // background-tab notifications work either way.
-          void subscribePush()
-          notify('타점 알림을 켰습니다')
-        } else {
-          update({ signalPush: false })
-          notify('알림 권한이 허용되지 않았습니다')
-        }
-      } catch {
-        update({ signalPush: false })
-        notify('알림을 켜지 못했습니다')
-      }
+      // 권한이 막혀 있어도 인앱 알림 설정 자체는 켜 둔다 — iOS Safari 일반 탭에서도
+      // 앱 안 토스트·도달 안내를 쓰는 사람이 있다.
+      update({ notificationsEnabled: true })
+      const next = await askNotifyPermission()
+      if (next === 'granted') notify('알림을 켰습니다')
+      else if (next === 'denied') notify('브라우저/iOS 설정에서 알림이 차단돼 있어요')
+      else if (next === 'unsupported') notify('이 브라우저는 백그라운드 알림을 지원하지 않아요')
+      else notify('알림을 켰습니다 · 앱 안에서만 알려드려요')
     },
-    [notify, update],
+    [askNotifyPermission, notify, update],
+  )
+
+  const toggleNotify = useCallback(
+    (key: NotifyKey, value: boolean) => {
+      update({ [key]: value } as Partial<Settings>)
+      if (value && settings.notificationsEnabled) void askNotifyPermission()
+    },
+    [askNotifyPermission, settings.notificationsEnabled, update],
   )
 
   const settingsScreen = (variant: 'pane' | 'sheet', hidden?: boolean) => (
@@ -485,7 +537,9 @@ export default function App() {
       onSignOut={handleSignOut}
       onEditProfile={() => setProfileOpen(true)}
       onClearFeed={clearFeed}
-      onTogglePush={togglePush}
+      onToggleNotifications={toggleNotifications}
+      onToggleNotify={toggleNotify}
+      pushPermission={permission}
       isAdmin={auth.isAdmin}
       onOpenAdmin={() => setAdminOpen(true)}
       onOpenProfile={() =>
@@ -570,6 +624,7 @@ export default function App() {
           authed={!!auth.session}
           discordId={auth.session?.discordId ?? null}
           isAdmin={auth.isAdmin}
+          notify={settings.notificationsEnabled && settings.predictNotify}
           onBack={() => setTab('chat')}
           onRequireLogin={openAuth}
         />

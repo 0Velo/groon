@@ -4,7 +4,7 @@ import pkg from '../../package.json'
 import type { Session } from '../lib/auth'
 import { haptic, tone } from '../lib/feedback'
 import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
-import type { Settings } from '../lib/settings'
+import type { NotifyKey, PushPermission, Settings } from '../lib/settings'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { MAX_VISIBLE_TIMEFRAMES, MIN_VISIBLE_TIMEFRAMES, TIMEFRAMES } from '../lib/symbols'
 import type { TimeframeKey } from '../lib/types'
@@ -29,7 +29,12 @@ interface SettingsScreenProps {
   onSignOut: () => void
   onEditProfile: () => void
   onClearFeed: () => void
-  onTogglePush: (on: boolean) => void
+  /** 마스터 토글 — 끄면 모든 알림이 멈추고, 켜면 알림 권한을 확인한다. */
+  onToggleNotifications: (on: boolean) => void
+  /** 세부 알림 토글 — 켜는 순간 알림 권한이 미요청이면 권한을 묻는다. */
+  onToggleNotify: (key: NotifyKey, value: boolean) => void
+  /** 이 기기의 알림 권한 상태 — 마스터 스위치 힌트에 쓰인다. */
+  pushPermission: PushPermission
   /** Admin only: show the admin panel entry. */
   isAdmin?: boolean
   onOpenAdmin?: () => void
@@ -47,7 +52,9 @@ export function SettingsScreen({
   onSignOut,
   onEditProfile,
   onClearFeed,
-  onTogglePush,
+  onToggleNotifications,
+  onToggleNotify,
+  pushPermission,
   isAdmin = false,
   onOpenAdmin,
   onOpenProfile,
@@ -75,6 +82,23 @@ export function SettingsScreen({
     if (key === 'haptics' ? value : settings.haptics) haptic()
     if (settings.sound) tone(value ? 'on' : 'off')
   }
+
+  const notifyToggle = (key: NotifyKey, value: boolean) => {
+    onToggleNotify(key, value)
+    if (settings.haptics) haptic()
+    if (settings.sound) tone(value ? 'on' : 'off')
+  }
+
+  const notifyHint = !settings.notificationsEnabled
+    ? '모든 알림이 꺼져 있어요'
+    : pushPermission === 'unsupported'
+      ? '홈 화면에 추가하면 백그라운드 알림도 받아요'
+      : pushPermission === 'denied'
+        ? '브라우저/iOS 설정에서 알림이 차단돼 있어요'
+        : pushPermission === 'granted'
+          ? '새 타점·채팅·예측·멘션 알림을 받아요'
+          : '알림을 허용하면 앱을 닫아도 받아요'
+  const notifyOff = !settings.notificationsEnabled
 
   const toggleVisibleTimeframe = (key: TimeframeKey) => {
     const current = settings.visibleTimeframes
@@ -225,12 +249,48 @@ export function SettingsScreen({
           />
         </SettingsSection>
 
-        <SettingsSection title="커뮤니티 및 알림">
+        <SettingsSection title="알림">
           <ToggleRow
-            label="타점 알림 받기"
-            hint="새 타점이 올라오면 알림"
+            label="전체 알림"
+            hint={notifyHint}
+            checked={settings.notificationsEnabled}
+            onChange={onToggleNotifications}
+            emphasis
+          />
+          <ToggleRow
+            label="새 타점 알림"
+            hint="다른 사람이 타점을 공유하면"
             checked={settings.signalPush}
-            onChange={onTogglePush}
+            onChange={(value) => notifyToggle('signalPush', value)}
+            disabled={notifyOff}
+          />
+          <ToggleRow
+            label="새 채팅 알림"
+            hint="다른 사람이 채팅을 올리면"
+            checked={settings.chatNotify}
+            onChange={(value) => notifyToggle('chatNotify', value)}
+            disabled={notifyOff}
+          />
+          <ToggleRow
+            label="예측 정산 알림"
+            hint="베팅한 예측이 정산되면"
+            checked={settings.predictNotify}
+            onChange={(value) => notifyToggle('predictNotify', value)}
+            disabled={notifyOff}
+          />
+          <ToggleRow
+            label="내 타점 익절·손절 도달"
+            hint="내 타점이 목표·손절에 닿으면"
+            checked={settings.hitNotify}
+            onChange={(value) => notifyToggle('hitNotify', value)}
+            disabled={notifyOff}
+          />
+          <ToggleRow
+            label="채팅 답장·멘션"
+            hint="내 닉네임이 답장·멘션으로 불리면"
+            checked={settings.mentionNotify}
+            onChange={(value) => notifyToggle('mentionNotify', value)}
+            disabled={notifyOff}
           />
         </SettingsSection>
 
@@ -328,16 +388,21 @@ interface ToggleRowProps {
   hint?: string
   checked: boolean
   onChange: (value: boolean) => void
+  /** 마스터가 꺼져 있으면 세부 토글은 비활성으로 보인다. */
+  disabled?: boolean
+  emphasis?: boolean
 }
 
-function ToggleRow({ label, hint, checked, onChange }: ToggleRowProps) {
+function ToggleRow({ label, hint, checked, onChange, disabled, emphasis }: ToggleRowProps) {
   return (
-    <div className="settings-row">
+    <div className={disabled ? 'settings-row is-disabled' : 'settings-row'} aria-disabled={disabled || undefined}>
       <span className="settings-row-text">
-        <span className="settings-row-label">{label}</span>
+        <span className={emphasis ? 'settings-row-label settings-row-label--emphasis' : 'settings-row-label'}>
+          {label}
+        </span>
         {hint ? <span className="settings-row-hint">{hint}</span> : null}
       </span>
-      <Toggle checked={checked} onChange={onChange} label={label} />
+      <Toggle checked={checked} onChange={onChange} label={label} disabled={disabled} />
     </div>
   )
 }

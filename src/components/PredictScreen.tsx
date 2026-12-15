@@ -33,13 +33,15 @@ interface PredictScreenProps {
   authed: boolean
   discordId: string | null
   isAdmin: boolean
+  /** 예측 정산 알림이 켜져 있는가 (마스터 && predictNotify). */
+  notify: boolean
   /** 데스크탑에서 채팅으로 돌아가기 */
   onBack: () => void
   onRequireLogin: () => void
 }
 
-export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, onBack, onRequireLogin }: PredictScreenProps) {
-  const state = usePredictions(discordId)
+export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, notify, onBack, onRequireLogin }: PredictScreenProps) {
+  const state = usePredictions(discordId, notify)
   const [payoutOpen, setPayoutOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)

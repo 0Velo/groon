@@ -18,6 +18,7 @@ import {
   type Side,
 } from '../lib/predictions'
 import { pushToast } from '../lib/toast'
+import { showLocalNotification } from '../lib/notify'
 import { useNow } from './useUi'
 
 export type CategoryFilter = 'all' | PredictionCategory
@@ -40,7 +41,7 @@ export interface PredictionsState {
   reload: () => Promise<void>
 }
 
-export function usePredictions(discordId: string | null): PredictionsState {
+export function usePredictions(discordId: string | null, notifySettled = true): PredictionsState {
   const [feed, setFeed] = useState<PredictionFeed | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -95,10 +96,8 @@ export function usePredictions(discordId: string | null): PredictionsState {
     const previous = settledSeen.current
     settledSeen.current = next
     if (!previous || !feed || feed.mode !== 'server') return
-    // 앱을 보고 있을 때만 — 백그라운드에서 지나간 토스트는 보이지 않는다.
-    if (typeof document !== 'undefined' && document.hidden) return
     const fresh = bets.filter((bet) => previous.get(bet.id) === false && bet.settled)
-    if (!fresh.length) return
+    if (!fresh.length || !notifySettled) return
     // 당첨이 있으면 당첨부터 — 한 화면에 여러 건이 정산되면 가장 중요한 하나만 알린다.
     const won = fresh.filter((bet) => (bet.payout ?? 0) > bet.amount)
     const refunded = fresh.filter((bet) => {
@@ -108,10 +107,19 @@ export function usePredictions(discordId: string | null): PredictionsState {
     const picked = won[0] ?? refunded[0] ?? fresh[0]
     const others = fresh.length > 1 ? ` 외 ${fresh.length - 1}건` : ''
     const payout = Math.max(0, picked.payout ?? 0)
-    if (payout > picked.amount) pushToast(`🎉 +${fmtPoints(payout)} 적중!${others}`, 'success')
-    else if (payout > 0) pushToast(`베팅액 ${fmtPoints(payout)} 환불됐어요${others}`, 'info')
-    else pushToast(`미적중이에요${others}`, 'info')
-  }, [feed])
+    const message =
+      payout > picked.amount
+        ? `🎉 +${fmtPoints(payout)} 적중!${others}`
+        : payout > 0
+          ? `베팅액 ${fmtPoints(payout)} 환불됐어요${others}`
+          : `미적중이에요${others}`
+    // 앱을 보고 있으면 토스트, 백그라운드면 알림 — 둘 다 한 번씩만.
+    if (typeof document !== 'undefined' && document.hidden) {
+      void showLocalNotification('예측 정산', message, `predict-${picked.id}`)
+      return
+    }
+    pushToast(message, payout > picked.amount ? 'success' : 'info')
+  }, [feed, notifySettled])
 
   const mode = feed?.mode ?? 'local'
 
