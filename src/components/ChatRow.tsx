@@ -155,12 +155,18 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
               {authorIsAdmin ? <AdminBadge /> : null}
             </button>
             <span className="chat-time">{timeAgo(item.createdAt, now)}</span>
-            {onDelete ? (
-              <button type="button" className="chat-delete" aria-label="채팅 삭제" title="삭제" onClick={onDelete}>
-                <Trash2 size={13} strokeWidth={1.9} />
-              </button>
+            {/* Icons travel as one block so the row's free space stays to the
+                left of them; separate auto margins would strand the trash mid-row. */}
+            {onDelete || socialToggle ? (
+              <span className="chat-meta-actions">
+                {onDelete ? (
+                  <button type="button" className="chat-delete" aria-label="채팅 삭제" title="삭제" onClick={onDelete}>
+                    <Trash2 size={13} strokeWidth={1.9} />
+                  </button>
+                ) : null}
+                {socialToggle}
+              </span>
             ) : null}
-            {socialToggle}
           </div>
         ) : (
           // Grouped rows have no meta line: the hint floats in the free

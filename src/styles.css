@@ -19,7 +19,7 @@
   --red: #ff453a;
   --font: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Apple SD Gothic Neo',
     system-ui, sans-serif;
-  --tabbar-height: 54px;
+  --tabbar-height: 64px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -1537,7 +1537,7 @@ input {
 
   .feed-head,
   .chart-head {
-    padding-top: calc(8px + env(safe-area-inset-top));
+    padding-top: calc(14px + env(safe-area-inset-top));
   }
 
   .composer {
@@ -2708,13 +2708,13 @@ html, body, #root { height: 100%; }
 .quote-row .tf-bar { margin-left:auto; }
 
 /* Admin mark: quiet silver 운영자 text; no hue anywhere in the chrome. */
-.admin-badge { display:inline-flex; align-items:center; flex:none; line-height:0; vertical-align:-2px; }
+.admin-badge { display:inline-flex; align-items:center; flex:none; }
 .admin-crown { display:block; width:14px; height:14px; transform:translateY(-.5px); filter:drop-shadow(0 0 4px rgba(255,255,255,.18)); }
 .admin-badge--operator { gap:4px; color:rgba(255,255,255,.62); font-size:11.5px; font-weight:650; letter-spacing:-.01em; line-height:1; }
 .admin-badge--operator .admin-crown { width:12px; height:12px; filter:drop-shadow(0 0 3px rgba(255,255,255,.14)); }
 .author-avatar-btn { flex:none; border-radius:50%; transition:transform .12s ease; }
 .author-avatar-btn:active { transform:scale(.93); }
-.author-name-btn { display:inline-flex; align-items:center; gap:4px; min-width:0; border-radius:6px; }
+.author-name-btn { display:inline-flex; align-items:center; gap:5px; min-width:0; border-radius:6px; }
 .avatar-btn { position:relative; }
 .avatar-crown { position:absolute; right:-1px; bottom:-1px; display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; border-radius:50%; background:#e5e5ea; color:#000; border:2px solid #000; }
 .account-name { display:flex; align-items:center; gap:6px; }
@@ -2891,7 +2891,7 @@ body { overscroll-behavior: none; }
   flex: none;
   width: 26px;
   height: 26px;
-  margin: -4px -6px -4px auto;
+  margin: -4px 0;
   border-radius: 50%;
   background: transparent;
   color: var(--text-3);
@@ -4072,7 +4072,7 @@ body { overscroll-behavior: none; }
 @media (max-width: 1023px) {
   .feed-head,
   .chart-head {
-    padding-top: calc(8px + env(safe-area-inset-top));
+    padding-top: calc(14px + env(safe-area-inset-top));
   }
 
   .feed-list {
@@ -4116,4 +4116,173 @@ body { overscroll-behavior: none; }
 .image-viewer-save:active {
   transform: scale(0.95);
   background: rgba(66, 66, 69, 0.85);
+}
+
+/* ================================================================ v0.5.1
+   운영자 명찰 캡슐, 채팅 메타 줄 우측 정렬, 상단 상태바 여백,
+   iOS 26 풍 플로팅 알약 탭바, 스크롤바 숨김. */
+
+/* ---------------------------------------------------------------- admin badge
+   닉네임 뒤에 붙는 얇은 캡슐 명찰. 높이를 17px로 고정해 이름·(나)·운영자가
+   한 줄에서 수직 중앙에 놓이고, 테두리가 배경 위에 또렷하게 얹힌다. */
+.admin-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 0.5px solid rgba(255, 255, 255, 0.2);
+  color: #f5f5f7;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  vertical-align: middle;
+}
+
+.author-name-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* 타점 카드·종료 카드 헤더: 명찰 캡슐이 넓어져도 이름이 두 줄로 끊기지
+   않게 헤더는 한 줄을 지키고, 좁을 때만 이름을 말줄임으로 줄인다. */
+.sig-head .author-name-btn {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sig-head .sig-author,
+.sig-head .sig-author .me-suffix {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------------------------------------------------------------- chat meta actions
+   휴지통과 ··· 를 하나의 블록으로 묶어 오른쪽 끝에 붙인다. 둘 다
+   margin-left: auto를 먹이면 남는 공간을 사이에 두고 휴지통이 행 가운데로
+   떠 버리므로, auto 여백은 블록 하나에만 준다. */
+.chat-meta-actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  margin-right: -4px;
+}
+
+.chat-meta-actions .chat-delete {
+  margin: -4px 0;
+}
+
+.chat-meta-actions .chat-social-toggle {
+  margin-left: 0;
+}
+
+/* ---------------------------------------------------------------- header spacing
+   iOS standalone의 반투명 상태바 블러 스크림(black-translucent)을 없애고,
+   그 대신 헤더 여백을 6px 늘려 ChartMate·랭킹·로그인이 상단 엣지를 스치지
+   않게 한다. */
+@media (max-width: 1023px) {
+  .feed-head,
+  .chart-head {
+    padding-top: calc(14px + env(safe-area-inset-top));
+  }
+}
+
+/* ---------------------------------------------------------------- composer gap
+   입력줄과 플로팅 탭바 사이에 4~6px 숨 쉴 틈. 키보드가 올라오면 탭바가
+   사라지므로 그때는 아래 안전영역만큼만 남긴다. */
+@media (max-width: 1023px) {
+  .composer {
+    padding-bottom: 4px;
+  }
+
+  .app:has(.composer-input:focus) .composer {
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---------------------------------------------------------------- floating pill tab bar
+   iOS 26식 플로팅 유리 알약: 화면 좌우에 18px를 남기고, 하단은 홈 인디케이터
+   안전영역 위에 8px, 입력줄과는 4px. 선택된 탭 뒤에 둥근 흰 캡슐이 깔린다.
+   레이아웃은 그대로 flex 흐름이라 .app 높이를 넘지 않고 잘림도 없다. */
+.tabbar {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin: 4px 18px calc(8px + env(safe-area-inset-bottom));
+  padding: 4px;
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(28, 28, 30, 0.82);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  height: 48px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.48);
+  transition: background 0.2s ease, color 0.18s ease, transform 0.12s ease;
+}
+
+.tab.is-active {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.tab .tab-icon {
+  width: 24px;
+  height: 24px;
+  opacity: 0.45;
+}
+
+.tab.is-active .tab-icon {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .tab:hover {
+    color: rgba(255, 255, 255, 0.72);
+  }
+
+  .tab.is-active:hover {
+    color: #ffffff;
+  }
+}
+
+/* ---------------------------------------------------------------- scrollbars off
+   iOS처럼 스크롤바 자체를 그리지 않는다. 데스크탑의 얇은 막대 규칙까지
+   덮도록 파일 마지막에 !important로 둔다. */
+* {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+*::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent;
 }

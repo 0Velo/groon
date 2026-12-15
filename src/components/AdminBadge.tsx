@@ -1,9 +1,9 @@
 interface AdminBadgeProps {
-  /** Kept for call-site compatibility; both variants render text only. */
+  /** Kept for call-site compatibility; both variants render the same capsule. */
   variant?: 'crown' | 'operator'
 }
 
-/** Admin mark: quiet silver 운영자 text only — no icon, no pill, no colour. */
+/** Admin mark: a thin iOS-style capsule right after the nickname. */
 export function AdminBadge(_props: AdminBadgeProps) {
   return (
     <span className="admin-badge" role="img" aria-label="관리자" title="관리자">
