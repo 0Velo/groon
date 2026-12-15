@@ -139,6 +139,18 @@ export default function App() {
     }
   }, [])
 
+  // 로그인 + 알림 켜짐 + 권한 허용이 이미 갖춰진 기기는 앱을 열 때마다 조용히
+  // 구독을 확인한다. 스위치를 끄고 켜거나 테스트 알림을 눌러야만 등록되던
+  // 탓에 push_subscriptions 가 비어 있던 문제를 없앤다.
+  // (권한 팝업은 여기서 띄우지 않는다 — granted 인 경우만 지나간다.)
+  useEffect(() => {
+    if (!auth.session?.email) return
+    if (!settings.notificationsEnabled) return
+    if (!notificationsSupported() || Notification.permission !== 'granted') return
+    void subscribePush()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth.session?.email, settings.notificationsEnabled, permission])
+
   // PWA notifications: new signals, new chat, and chat mentions of my
   // nickname from other people, only while the app is in the background.
   // Initial load is skipped so history does not notify. One notification per
@@ -530,7 +542,7 @@ export default function App() {
 
   /**
    * 테스트 알림 — 권한을 확인하고 Web Push 구독을 한 번 더 시도한 뒤, 이 기기로 알림을 띄운다.
-   * 앱을 닫아 둔 알림은 VAPID 공개키·로그인·구독이 모두 있어야 오므로, 그 사실을 토스트로 구분해 알린다.
+   * 앱을 닫아 둔 알림은 VAPID 공개키·로그인·구독이 모두 있어야 오므로, 막힌 단계를 토스트로 구분해 알린다.
    */
   const testNotification = useCallback(async () => {
     const next = await askNotifyPermission()
@@ -546,10 +558,13 @@ export default function App() {
       notify('알림을 허용해야 테스트 알림을 보낼 수 있어요')
       return
     }
-    const subscribed = await subscribePush()
+    const push = await subscribePush()
     await showLocalNotification('Pickt 테스트 알림', '알림이 정상 동작해요!', 'test-push')
-    if (subscribed) notify('테스트 알림을 보냈어요')
-    else notify('알림은 보냈어요 · 앱을 닫아도 받으려면 로그인 후 알림을 다시 켜 주세요')
+    if (push.ok) notify('테스트 알림을 보냈어요')
+    else if (push.reason === 'no-session') notify('알림은 보냈어요 · 로그인하면 앱을 닫아도 받아요')
+    else if (push.reason === 'no-vapid-key') notify('알림은 보냈어요 · 이 빌드엔 푸시 키가 없어요')
+    else if (push.reason === 'sw-not-ready') notify('알림은 보냈어요 · 백그라운드 준비가 늦어요. 잠시 뒤 다시 눌러 주세요')
+    else notify('알림은 보냈어요 · 백그라운드 등록에 실패했어요')
   }, [askNotifyPermission, notify])
 
   const settingsScreen = (variant: 'pane' | 'sheet', hidden?: boolean) => (
