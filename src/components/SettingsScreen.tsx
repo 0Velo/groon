@@ -14,7 +14,7 @@ import { Toggle } from './Toggle'
 
 const DISCORD_URL = 'https://discord.gg/bitback'
 const ALPHAX_URL = 'https://www.alphax.com/partner/A97KvA'
-const APP_VERSION = `v${pkg.version} (Mono Black)`
+const APP_VERSION = `v${pkg.version}`
 
 type ToggleKey = 'showEma' | 'showRsi' | 'showLevels' | 'haptics' | 'sound'
 
