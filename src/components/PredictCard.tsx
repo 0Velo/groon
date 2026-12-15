@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import { cn } from '../lib/format'
 import {
   AMOUNT_CHIPS,
+  autoSettleHint,
   expectedPayout,
   fmtPoints,
+  isAutoPrediction,
   multiplierOf,
   predictionLabel,
   yesPercent,
@@ -61,6 +63,7 @@ export function PredictCard({
   const resolved = prediction.status === 'resolved'
   const canceled = prediction.status === 'canceled'
   const total = prediction.yesPool + prediction.noPool
+  const auto = isAutoPrediction(prediction)
   const feePct = Math.round((prediction.feeBps / 100) * 10) / 10
   // 아직 아무도 안 건 마켓은 배당이 0.95배로 보인다: 숫자 대신 '첫 베팅'으로 알린다.
   const multLabel = (side: Side) => (total <= 0 ? '첫 베팅' : `×${multiplierOf(prediction, side, amount).toFixed(2)}`)
@@ -77,6 +80,11 @@ export function PredictCard({
     <article className={cn('pred-card', resolved && 'is-resolved', canceled && 'is-canceled')}>
       <div className="pred-top">
         <span className="pred-cat">{predictionLabel(prediction)}</span>
+        {auto ? (
+          <span className="pred-auto" title={autoSettleHint(prediction)}>
+            자동 정산
+          </span>
+        ) : null}
         <span className={cn('pred-clock', clock.urgent && 'is-urgent', clock.closed && 'is-closed')}>
           {resolved ? '정산 완료' : canceled ? '취소됨' : locked ? '마감' : clock.text}
         </span>
@@ -169,7 +177,11 @@ export function PredictCard({
         </div>
       ) : null}
 
-      {locked && !resolved ? <p className="pred-hint">베팅이 마감됐어요. 운영자가 결과를 정산합니다.</p> : null}
+      {locked && !resolved ? (
+        <p className="pred-hint">
+          {auto ? '마감됐어요. 곧 자동으로 정산돼요.' : '베팅이 마감됐어요. 운영자가 결과를 정산합니다.'}
+        </p>
+      ) : null}
 
       {isAdmin && !resolved && !canceled ? (
         confirming ? (
@@ -191,6 +203,18 @@ export function PredictCard({
             </button>
             <button type="button" className="pred-admin-btn" onClick={() => setConfirming(null)}>
               닫기
+            </button>
+          </div>
+        ) : auto ? (
+          /* 자동 마켓은 봇이 정산한다 — 운영자에게는 취소만 남긴다. */
+          <div className="pred-admin pred-admin--auto">
+            <span className="pred-admin-ask">{autoSettleHint(prediction)}</span>
+            <button
+              type="button"
+              className="pred-admin-btn pred-admin-btn--ghost"
+              onClick={() => setConfirming('canceled')}
+            >
+              마켓 취소
             </button>
           </div>
         ) : (

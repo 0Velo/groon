@@ -1,4 +1,4 @@
-// ChartMate Web Push sender (app-closed notifications).
+// Pickt Web Push sender (app-closed notifications).
 // Deploy: supabase functions deploy send-push
 // Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:...)
 //          SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are auto-injected.
@@ -17,7 +17,7 @@ Deno.serve(async (req: Request) => {
   )
   const payload = await req.json().catch(() => ({}))
   const record = payload.record ?? payload
-  const title = payload.title ?? (record.kind === 'signal' ? '새 타점' : '차트메이트')
+  const title = payload.title ?? (record.kind === 'signal' ? '새 타점' : 'Pickt')
   const body =
     payload.body ??
     (record.kind === 'signal'

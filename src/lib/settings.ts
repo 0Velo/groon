@@ -14,7 +14,8 @@ export interface Settings {
   haptics: boolean
   sound: boolean
   signalPush: boolean
-  followingOnly: boolean
+  /** 예전 '팔로우한 트레이더만' 토글 — 피드의 팔로잉 탭이 대신한다(12-15 제거). 저장된 값은 무시. */
+  followingOnly?: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {

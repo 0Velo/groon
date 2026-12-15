@@ -16,7 +16,7 @@ const DISCORD_URL = 'https://discord.gg/bitback'
 const ALPHAX_URL = 'https://www.alphax.com/partner/A97KvA'
 const APP_VERSION = `v${pkg.version} (Mono Black)`
 
-type ToggleKey = 'showEma' | 'showRsi' | 'showLevels' | 'haptics' | 'sound' | 'followingOnly'
+type ToggleKey = 'showEma' | 'showRsi' | 'showLevels' | 'haptics' | 'sound'
 
 interface SettingsScreenProps {
   variant: 'pane' | 'sheet'
@@ -30,8 +30,6 @@ interface SettingsScreenProps {
   onEditProfile: () => void
   onClearFeed: () => void
   onTogglePush: (on: boolean) => void
-  /** How many people I follow (the feed filter uses the same list). */
-  followingCount?: number
   /** Admin only: show the admin panel entry. */
   isAdmin?: boolean
   onOpenAdmin?: () => void
@@ -50,7 +48,6 @@ export function SettingsScreen({
   onEditProfile,
   onClearFeed,
   onTogglePush,
-  followingCount = 0,
   isAdmin = false,
   onOpenAdmin,
   onOpenProfile,
@@ -235,12 +232,6 @@ export function SettingsScreen({
             checked={settings.signalPush}
             onChange={onTogglePush}
           />
-          <ToggleRow
-            label="팔로우한 트레이더만"
-            hint={`${followingCount}명 팔로우 중 · 피드에서 팔로우한 글만 보기`}
-            checked={settings.followingOnly}
-            onChange={(value) => toggle('followingOnly', value)}
-          />
         </SettingsSection>
 
         <SettingsSection title="BITBACK">
@@ -271,7 +262,7 @@ export function SettingsScreen({
         </SettingsSection>
 
         <p className="settings-foot">
-          차트메이트 · OKX 무기한 시세 · {isSupabaseConfigured ? '실시간 동기화' : '이 기기에만 저장됨'}
+          Pickt · OKX 무기한 시세 · {isSupabaseConfigured ? '실시간 동기화' : '이 기기에만 저장됨'}
         </p>
       </div>
 

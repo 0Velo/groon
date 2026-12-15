@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { AlertCircle, Check } from 'lucide-react'
 import { cn } from '../lib/format'
 import { Sheet } from './Sheet'
-import { Segmented } from './Segmented'
+import { Segmented, type SegmentOption } from './Segmented'
+import { Toggle } from './Toggle'
 import {
   PAYOUT_MIN_POINTS,
   fmtPoints,
@@ -223,7 +224,23 @@ export interface CreateDraft {
   yesLabel: string
   noLabel: string
   closesAt: number
+  /** 자동 정산(코인 목표가) — 비우면 일반 수동 예측. */
+  auto?: { coin: AutoCoin; direction: AutoDirection; targetPrice: number } | null
 }
+
+export type AutoCoin = 'BTC' | 'ETH' | 'SOL'
+export type AutoDirection = 'above' | 'below'
+
+const AUTO_COINS: SegmentOption<AutoCoin>[] = [
+  { value: 'BTC', label: 'BTC' },
+  { value: 'ETH', label: 'ETH' },
+  { value: 'SOL', label: 'SOL' },
+]
+
+const AUTO_DIRECTIONS: SegmentOption<AutoDirection>[] = [
+  { value: 'above', label: '이상' },
+  { value: 'below', label: '이하' },
+]
 
 interface CreatePredictionSheetProps {
   open: boolean
@@ -237,6 +254,11 @@ export function CreatePredictionSheet({ open, onClose, onSubmit }: CreatePredict
   const [yesLabel, setYesLabel] = useState('YES')
   const [noLabel, setNoLabel] = useState('NO')
   const [closesAt, setClosesAt] = useState(() => toLocalInput(Date.now() + 60 * 60_000))
+  // 자동 정산(코인 목표가) — 켜면 봇이 마감 시각 OKX 시세로 정산한다.
+  const [autoOn, setAutoOn] = useState(false)
+  const [autoCoin, setAutoCoin] = useState<AutoCoin>('BTC')
+  const [autoDirection, setAutoDirection] = useState<AutoDirection>('above')
+  const [autoTarget, setAutoTarget] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -246,21 +268,40 @@ export function CreatePredictionSheet({ open, onClose, onSubmit }: CreatePredict
       setYesLabel('YES')
       setNoLabel('NO')
       setClosesAt(toLocalInput(Date.now() + 60 * 60_000))
+      setAutoOn(false)
+      setAutoCoin('BTC')
+      setAutoDirection('above')
+      setAutoTarget('')
       setError(null)
       setBusy(false)
     }
   }, [open])
 
   const closeTime = useMemo(() => new Date(closesAt).getTime(), [closesAt])
-  const valid = title.trim().length > 0 && Number.isFinite(closeTime) && closeTime > Date.now()
+  const autoPrice = Number(autoTarget.replace(/[^0-9.]/g, ''))
+  const autoValid = !autoOn || (Number.isFinite(autoPrice) && autoPrice > 0)
+  const valid = title.trim().length > 0 && Number.isFinite(closeTime) && closeTime > Date.now() && autoValid
 
   const submit = async () => {
     if (!valid) {
-      setError(!title.trim() ? '질문을 입력해 주세요' : '마감 시각은 지금보다 뒤여야 해요')
+      setError(
+        !title.trim()
+          ? '질문을 입력해 주세요'
+          : !Number.isFinite(closeTime) || closeTime <= Date.now()
+            ? '마감 시각은 지금보다 뒤여야 해요'
+            : '자동 정산 목표가를 숫자로 넣어 주세요',
+      )
       return
     }
     setBusy(true)
-    const result = await onSubmit({ category, title, yesLabel, noLabel, closesAt: closeTime })
+    const result = await onSubmit({
+      category,
+      title,
+      yesLabel,
+      noLabel,
+      closesAt: closeTime,
+      auto: autoOn ? { coin: autoCoin, direction: autoDirection, targetPrice: autoPrice } : null,
+    })
     setBusy(false)
     if (result) {
       setError(result === 'FORBIDDEN' ? '운영자만 예측을 추가할 수 있어요' : '예측을 추가하지 못했어요')
@@ -325,6 +366,44 @@ export function CreatePredictionSheet({ open, onClose, onSubmit }: CreatePredict
           }}
         />
       </label>
+
+      <div className="predict-form">
+        <div className="predict-auto-head">
+          <span className="payout-label">자동 정산 (코인 목표가)</span>
+          <Toggle checked={autoOn} onChange={setAutoOn} label="자동 정산 사용" />
+        </div>
+        {autoOn ? (
+          <>
+            <Segmented label="자동 정산 코인" options={AUTO_COINS} value={autoCoin} onChange={setAutoCoin} size="sm" />
+            <div className="predict-auto-row">
+              <Segmented
+                label="자동 정산 조건"
+                options={AUTO_DIRECTIONS}
+                value={autoDirection}
+                onChange={setAutoDirection}
+                size="sm"
+              />
+              <input
+                className="payout-input predict-auto-price"
+                inputMode="decimal"
+                value={autoTarget}
+                onChange={(event) => {
+                  setAutoTarget(event.target.value)
+                  setError(null)
+                }}
+                placeholder={autoCoin === 'BTC' ? '45000' : autoCoin === 'ETH' ? '1400' : '60'}
+                aria-label="목표가"
+              />
+            </div>
+            <p className="predict-auto-hint">
+              마감 시각 OKX {autoCoin}-USDT 종가가 목표가 {autoDirection === 'above' ? '이상' : '이하'}면
+              '{yesLabel.trim() || 'YES'}'로 자동 정산됩니다. 끄면 운영자가 직접 정산하는 일반 예측이에요.
+            </p>
+          </>
+        ) : (
+          <p className="predict-auto-hint">끄면 일반 예측 — 발표·뉴스처럼 시세가 없는 마켓은 이대로 두고 운영자가 정산하세요.</p>
+        )}
+      </div>
 
       {error ? (
         <p className="payout-error" role="alert">

@@ -87,6 +87,8 @@ export interface CreateDraftLike {
   yesLabel: string
   noLabel: string
   closesAt: number
+  /** 자동 정산(코인 목표가) — 비우면 수동 예측. */
+  auto?: { coin: 'BTC' | 'ETH' | 'SOL'; direction: 'above' | 'below'; targetPrice: number } | null
 }
 
 export type BetError = 'GUEST' | 'INSUFFICIENT' | 'CLOSED' | 'AMOUNT' | 'NETWORK'
@@ -120,16 +122,34 @@ export function fmtPoints(points: number): string {
 }
 
 export function categoryLabel(category: PredictionCategory): string {
-  if (category === 'crypto') return '코인 5분'
+  if (category === 'crypto') return '코인'
   if (category === 'macro') return '경제·금리'
   if (category === 'politics') return '정치·이슈'
   return '기타'
 }
 
-/** 카드 배지 — 15분 자동 마켓 기록은 만들어진 창을 그대로 적는다. */
+/** 카드 배지 — 자동 마켓은 종류를 그대로 적는다(5분·15분·목표가). */
 export function predictionLabel(prediction: Prediction): string {
+  if (prediction.autoKind === 'updown5') return '코인 5분'
   if (prediction.autoKind === 'updown15') return '코인 15분'
+  if (prediction.autoKind?.startsWith('price_')) return '코인 목표가'
   return categoryLabel(prediction.category)
+}
+
+/** 자동 정산 마켓인가 — 배지·문구를 자동/수동으로 가르는 단일 기준. */
+export function isAutoPrediction(prediction: Prediction): boolean {
+  return !!prediction.autoKind
+}
+
+/** 자동 정산이 무엇을 보는지 한 줄로 — 카드 안내용. */
+export function autoSettleHint(prediction: Prediction): string {
+  const kind = prediction.autoKind ?? ''
+  if (kind === 'updown5' || kind === 'updown15') return '마감 시각 OKX 1분봉 종가로 자동 정산'
+  if (kind === 'price_above') return '마감 시각 OKX 종가가 목표가 이상이면 성공'
+  if (kind === 'price_below') return '마감 시각 OKX 종가가 목표가 이하이면 성공'
+  if (kind === 'price_touch_above') return '마감까지 OKX가 목표가를 한 번이라도 찍으면 성공'
+  if (kind === 'price_touch_below') return '마감까지 OKX가 목표가를 한 번이라도 찍으면 성공'
+  return '마감 시각 시세로 자동 정산'
 }
 
 const SOL_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
@@ -668,10 +688,13 @@ export async function createPrediction(input: {
   noLabel: string
   closesAt: number
   createdBy: string
+  auto?: { coin: 'BTC' | 'ETH' | 'SOL'; direction: 'above' | 'below'; targetPrice: number } | null
 }): Promise<{ error: string | null; feed?: PredictionFeed; discordId?: string | null }> {
   const title = input.title.trim().slice(0, 120)
   if (!title) return { error: 'EMPTY' }
   if (!Number.isFinite(input.closesAt) || input.closesAt <= Date.now()) return { error: 'CLOSE' }
+  const auto = input.auto && input.auto.targetPrice > 0 ? input.auto : null
+  const autoKind = auto ? (auto.direction === 'above' ? 'price_above' : 'price_below') : null
 
   if (input.mode === 'local') {
     const state = readLocal()
@@ -691,6 +714,7 @@ export async function createPrediction(input: {
         noPool: 0,
         feeBps: 500,
         createdAt: Date.now(),
+        autoKind,
       },
       ...state.added,
     ]
@@ -706,6 +730,14 @@ export async function createPrediction(input: {
     no_label: input.noLabel.trim().slice(0, 16) || 'NO',
     closes_at: new Date(input.closesAt).toISOString(),
     created_by: input.createdBy,
+    // 자동 정산을 고른 경우에만 컬럼을 채운다(비우면 수동 마켓).
+    ...(auto
+      ? {
+          auto_kind: autoKind,
+          auto_inst_id: `${auto.coin}-USDT`,
+          auto_target_price: auto.targetPrice,
+        }
+      : {}),
   })
   if (error) return { error: /permission|policy|row-level/i.test(error.message) ? 'FORBIDDEN' : 'NETWORK' }
   return { error: null }

@@ -188,6 +188,13 @@ export default function App() {
     return () => window.removeEventListener('tcapp:toast', onToast)
   }, [notify])
 
+  // 세션이 없거나 만료된 상태로 글을 보내려 할 때 — 앱 어디서든 로그인 시트를 연다.
+  useEffect(() => {
+    const onAuthRequired = () => setAuthOpen(true)
+    window.addEventListener('tcapp:auth-required', onAuthRequired)
+    return () => window.removeEventListener('tcapp:auth-required', onAuthRequired)
+  }, [])
+
   // Server mode: feed author must equal the account nickname (RLS).
   const sessionNickname = auth.session?.nickname
   useEffect(() => {
@@ -241,12 +248,15 @@ export default function App() {
     setActiveSignal((prev) => (prev && prev.instId !== next ? null : prev))
   }, [])
 
-  const requireLogin = useCallback(() => {
-    if (!isSupabaseConfigured || auth.session) return false
-    openAuth()
-    notify('로그인하면 올릴 수 있어요')
-    return true
-  }, [auth.session, notify, openAuth])
+  const requireLogin = useCallback(
+    (message = '로그인하면 올릴 수 있어요') => {
+      if (!isSupabaseConfigured || auth.session) return false
+      openAuth()
+      notify(message)
+      return true
+    },
+    [auth.session, notify, openAuth],
+  )
 
   const submitSignal = useCallback(
     (draft: SignalDraft) => {
@@ -259,7 +269,7 @@ export default function App() {
 
   const sendChat = useCallback(
     async (text: string, image?: PreparedImage, quote?: QuoteRef) => {
-      if (requireLogin()) return false
+      if (requireLogin('디스코드로 먼저 로그인해 주세요')) return false
       return feed.sendChat(text, image, quote)
     },
     [feed, requireLogin],
@@ -464,7 +474,6 @@ export default function App() {
       onEditProfile={() => setProfileOpen(true)}
       onClearFeed={clearFeed}
       onTogglePush={togglePush}
-      followingCount={follows.followingList.length}
       isAdmin={auth.isAdmin}
       onOpenAdmin={() => setAdminOpen(true)}
       onOpenProfile={() =>
@@ -505,7 +514,6 @@ export default function App() {
           desktop={desktop}
           status={status}
           hidden={!desktop && tab !== 'chat'}
-          followingOnly={settings.followingOnly}
           follows={follows}
           onToggleFollow={grantFollow}
           onOpenSignal={openSignal}

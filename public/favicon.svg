@@ -1,7 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="차트메이트">
-  <rect width="64" height="64" rx="14" fill="#000000" />
-  <line x1="22" y1="18" x2="22" y2="47" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" />
-  <rect x="16" y="27" width="12" height="13" rx="2" fill="#FFFFFF" />
-  <line x1="42" y1="13" x2="42" y2="39" stroke="#8E8E93" stroke-width="2.5" stroke-linecap="round" />
-  <rect x="36" y="19" width="12" height="12" rx="2" fill="#8E8E93" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Pickt">
+  <rect width="64" height="64" rx="15" fill="#000000" />
+  <!-- 입체 클레이 'P' — 앱 아이콘과 같은 실루엣을 평면으로 옮긴 것 -->
+  <g fill="#FFFFFF">
+    <rect x="20.5" y="13" width="9" height="38" rx="4.5" />
+    <path d="M29.5 13h7.5a12.5 12.5 0 0 1 0 25h-7.5v-8h7.5a4.5 4.5 0 0 0 0-9h-7.5z" />
+  </g>
+  <rect x="20.5" y="13" width="9" height="6" rx="3" fill="#F2F2F7" opacity="0.9" />
 </svg>

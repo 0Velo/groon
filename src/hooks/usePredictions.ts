@@ -115,6 +115,7 @@ export function usePredictions(discordId: string | null): PredictionsState {
         noLabel: draft.noLabel,
         closesAt: draft.closesAt,
         createdBy: discordId ?? 'operator',
+        auto: draft.auto ?? null,
       })
       if (result.error) {
         setBusy(false)

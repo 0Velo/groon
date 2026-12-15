@@ -46,7 +46,6 @@ interface FeedScreenProps {
   desktop: boolean
   status: SocketStatus
   hidden: boolean
-  followingOnly: boolean
   /** Real follow graph (server table or local fallback). */
   follows: FollowsState
   onToggleFollow: (author: string) => void
@@ -79,7 +78,6 @@ export function FeedScreen({
   desktop,
   status,
   hidden,
-  followingOnly,
   follows,
   onToggleFollow,
   onOpenSignal,
@@ -153,20 +151,20 @@ export function FeedScreen({
   const shown = useMemo(() => {
     const mineOrFollowed = (item: FeedItem) =>
       item.author === name || follows.followingList.includes(item.author)
-    const followed = items.filter(mineOrFollowed)
-    if (filter === 'following') return followed
-    const base = followingOnly ? followed : items
-    return filter === 'all' ? base : base.filter((item) => item.kind === filter)
-  }, [items, filter, followingOnly, name, follows.followingList])
+    if (filter === 'following') return items.filter(mineOrFollowed)
+    // '전체'는 항상 전부 보여 준다 — 팔로우 필터는 '팔로잉' 탭에서만.
+    if (filter === 'all') return items
+    return items.filter((item) => item.kind === filter)
+  }, [items, filter, name, follows.followingList])
 
   const emptyText =
-    filter === 'following' || followingOnly
+    filter === 'following'
       ? '팔로우한 트레이더의 글이 없습니다'
       : filter === 'signal'
         ? '아직 공유된 타점이 없습니다'
         : '아직 글이 없습니다'
   const emptyHint =
-    filter === 'following' || followingOnly
+    filter === 'following'
       ? '프로필이나 랭킹에서 팔로우를 눌러 모아 보세요'
       : filter === 'signal'
         ? '타점 버튼으로 첫 진입 구간을 공유해보세요'
@@ -337,7 +335,7 @@ export function FeedScreen({
     <section className={cn('pane feed-pane', hidden && 'is-hidden')} aria-hidden={hidden || undefined}>
       <header className="feed-head">
         <div className="feed-title">
-          <h1 className="brand">ChartMate</h1>
+          <h1 className="brand">Pickt</h1>
           <LiveBadge status={status} />
         </div>
         <div className="feed-actions">

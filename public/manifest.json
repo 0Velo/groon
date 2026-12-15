@@ -1,7 +1,7 @@
 {
-  "name": "차트메이트",
-  "short_name": "차트메이트",
-  "description": "차트메이트 — 코인 트레이더 커뮤니티. 실시간 채팅, 타점 공유, OKX 실시간 차트",
+  "name": "Pickt",
+  "short_name": "Pickt",
+  "description": "Pickt — 코인 트레이더 커뮤니티. 실시간 채팅, 타점 공유, OKX 실시간 차트",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "./",
@@ -34,5 +34,5 @@
       "purpose": "maskable"
     }
   ],
-  "version": "0.4.3"
+  "version": "0.6.2"
 }

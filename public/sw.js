@@ -1,7 +1,7 @@
-/* ChartMate service worker: fresh app shell + notifications.
+/* Pickt service worker: fresh app shell + notifications.
    Relative paths only — GitHub Pages serves under /tcapp-/.
    Bump CACHE on every release that must evict old shells. */
-const CACHE = 'chartmate-v0.6.1'
+const CACHE = 'pickt-v0.6.2'
 const SHELL = ['./manifest.json', './icons/icon-192.png', './icons/icon-512.png']
 
 self.addEventListener('install', (event) => {
@@ -101,7 +101,7 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : '' }
   }
-  const title = data.title || '차트메이트'
+  const title = data.title || 'Pickt'
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || '새 타점이 올라왔어요',

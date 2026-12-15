@@ -122,6 +122,57 @@ function notifyError(message: string): void {
   }
 }
 
+/** 디스코드 로그인이 필요하다는 신호 — App 이 로그인 시트를 연다. */
+function requestLogin(): void {
+  try {
+    window.dispatchEvent(new CustomEvent('tcapp:auth-required'))
+  } catch {
+    /* ignore */
+  }
+}
+
+interface SendFailure {
+  /** 사용자에게 그대로 보여 줄 한 문장. */
+  text: string
+  /** 로그인이 필요하다 — 로그인 시트를 열어 준다. */
+  auth: boolean
+  /** 연결 문제라 한 번 더 시도할 만하다. */
+  transient: boolean
+}
+
+/**
+ * 보내기 실패를 사람이 읽을 수 있는 문장으로 바꾼다.
+ *
+ * supabase-js 는 실패를 항상 `Error` 로 주지 않는다 — 네트워크가 끊기면
+ * `{message: 'TypeError: Failed to fetch'}` 같은 **평범한 객체**로, 응답이 JSON 이 아니면
+ * `{message: '<html>…'}` 로 돌려준다. 그걸 `instanceof Error` 로만 판단하면
+ * 화면에는 아무 정보 없는 "알 수 없는 오류"만 남는다(12-15 실제 사용자 화면).
+ */
+function describeError(error: unknown): SendFailure {
+  const detail = (error ?? {}) as { message?: unknown; code?: unknown; hint?: unknown }
+  const raw = typeof detail.message === 'string' ? detail.message : ''
+  const code = typeof detail.code === 'string' ? detail.code : ''
+  const message = raw.trim()
+  const probe = `${message} ${code}`.toLowerCase()
+
+  if (!message || /<html|<!doctype|<body|bad gateway|gateway time-?out|service unavailable/i.test(message)) {
+    return { text: '서버가 응답하지 않았어요. 잠시 뒤 다시 보내 주세요', auth: false, transient: true }
+  }
+  if (/failed to fetch|load failed|networkerror|network error|fetch failed|err_internet|err_name_not_resolved|err_connection|offline|timeout/i.test(probe)) {
+    return { text: '인터넷 연결이 끊겼어요. 연결을 확인하고 다시 보내 주세요', auth: false, transient: true }
+  }
+  if (/jwt|token|expired|401|pgrst30[0-9]|unauthorized/i.test(probe)) {
+    return { text: '로그인이 만료됐어요. 디스코드로 다시 로그인해 주세요', auth: true, transient: false }
+  }
+  if (/42501|row-level security|permission denied|403/i.test(probe)) {
+    return { text: '이 닉네임으로는 올릴 수 없어요. 디스코드로 다시 로그인해 주세요', auth: true, transient: false }
+  }
+  if (/char_length|too long|value too long|check constraint/i.test(probe)) {
+    return { text: '내용이 너무 길어요. 조금 줄여 주세요', auth: false, transient: false }
+  }
+  return { text: message.slice(0, 160), auth: false, transient: false }
+}
+
 export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | null = null, authorIsAdmin = false): FeedState {
   const [items, setItems] = useState<FeedItem[]>([])
   const [name, setName] = useState<string>(() => readName())
@@ -289,6 +340,15 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
       append(item)
       let storagePath: string | null = null
       try {
+        // 세션이 없거나 만료됐으면 서버에 보내기 전에 로그인으로 안내한다
+        // (RLS 가 막으면 화면에는 영문 정책 문구만 남았다).
+        const { data: sessionData } = await supabase.auth.getSession()
+        if (!sessionData.session) {
+          removeItem(item.id)
+          notifyError('디스코드로 먼저 로그인해 주세요')
+          requestLogin()
+          return false
+        }
         let imageUrl: string | null = null
         if (image) {
           const { data: userData, error: userError } = await supabase.auth.getUser()
@@ -324,6 +384,18 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
           const retry = await supabase.from('feed_items').insert(payload)
           error = retry.error
         }
+        if (error && describeError(error).transient) {
+          // 네트워크가 잠깐 끊긴 경우: 한 번만 다시 보낸다(그래도 안 되면 사유를 보여 준다).
+          await new Promise((resolve) => window.setTimeout(resolve, 700))
+          const retry = await supabase.from('feed_items').insert(item.quote ? withQuote : payload)
+          error = retry.error
+          if (error && item.quote) {
+            const plain = await supabase.from('feed_items').insert(payload)
+            error = plain.error
+          }
+          // 앞 시도가 서버에는 이미 들어갔을 수 있다(응답만 유실) — 중복 키는 성공으로 본다.
+          if ((error as { code?: string } | null)?.code === '23505') error = null
+        }
         if (error) throw error
         if (imageUrl) replaceItem({ ...item, imageUrl })
         return true
@@ -332,8 +404,9 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
         if (storagePath) {
           void supabase.storage.from(CHAT_IMAGE_BUCKET).remove([storagePath]).catch(() => undefined)
         }
-        const message = error instanceof Error ? error.message : '알 수 없는 오류'
-        notifyError(`메시지를 보내지 못했어요: ${message}`)
+        const failure = describeError(error)
+        if (failure.auth) requestLogin()
+        notifyError(`메시지를 보내지 못했어요: ${failure.text}`)
         return false
       }
     },
@@ -521,8 +594,9 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
       } catch (error) {
         replaceItem(target)
         removeItem(announcement.id)
-        const message = error instanceof Error ? error.message : '알 수 없는 오류'
-        notifyError(`포지션을 종료하지 못했어요: ${message}`)
+        const failure = describeError(error)
+        if (failure.auth) requestLogin()
+        notifyError(`포지션을 종료하지 못했어요: ${failure.text}`)
         return false
       }
     },
