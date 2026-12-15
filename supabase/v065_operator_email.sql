@@ -65,6 +65,11 @@ create policy "push_subscriptions_own"
   with check (user_id = auth.uid());
 
 -- 5) 운영자가 예전에 올린 글에 뱃지 소급 적용 ---------------------------
+-- feed_items 의 '핵심 필드 불변' 가드 트리거(feed_items_guard_update)가 author_is_admin 변경을
+-- 막으므로, 이 UPDATE 동안만 트리거를 내렸다가 같은 트랜잭션에서 되돌린다.
+begin;
+alter table public.feed_items disable trigger feed_items_guard_update;
+
 update public.feed_items
 set author_is_admin = true
 where author_is_admin = false
@@ -72,6 +77,9 @@ where author_is_admin = false
     select nickname from public.profiles
     where lower(email) = 'hwangjunseong970@gmail.com'
   );
+
+alter table public.feed_items enable trigger feed_items_guard_update;
+commit;
 
 -- 확인용: 운영자로 잡히는 프로필 (기대: Dorian 한 행)
 select nickname, email, (lower(email) = 'hwangjunseong970@gmail.com') as is_admin
