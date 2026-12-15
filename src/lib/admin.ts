@@ -7,22 +7,32 @@ import { supabase } from './supabase'
  * There is NO hardcoded admin password (public repo) and no service_role
  * key, so the account cannot be created from here. The admin identity is
  * designated by email: whoever signs in with that email is the operator.
- * Default: hwangjunseong970@gmail.com (준성 님 디스코드 계정).
  * Discord username (the_d0rian) and the app_admins allow-list also count.
- * To use a different email, change VITE_ADMIN_EMAIL *and* the admin email
- * in supabase/schema.sql (RLS) so they match.
  */
 const envAdminEmail = import.meta.env.VITE_ADMIN_EMAIL as string | undefined
 const envAdminDiscord = import.meta.env.VITE_ADMIN_DISCORD_USERNAME as string | undefined
 const envAdminDiscordId = import.meta.env.VITE_ADMIN_DISCORD_ID as string | undefined
 
-export const ADMIN_EMAIL = (envAdminEmail?.trim() || 'hwangjunseong970@gmail.com').toLowerCase()
+/**
+ * 코드에 못박은 운영자 계정 — 준성 님 디스코드 계정(hwangjunseong970@gmail.com).
+ *
+ * 빌드 환경변수(VITE_ADMIN_EMAIL)에 옛 주소가 남아 있어도 운영자 판정은
+ * 이 값으로 반드시 된다. Vite 는 .env 보다 호스팅 환경변수를 먼저 읽기
+ * 때문에(Vercel 대시보드 값이 이김), 이 상수가 없으면 배포판에서만
+ * 어드민이 풀리는 일이 생긴다.
+ */
+export const OPERATOR_EMAILS = ['hwangjunseong970@gmail.com']
+
+/** 화면에 보여 줄 대표 운영자 이메일 (환경변수가 있으면 그 값). */
+export const ADMIN_EMAIL = (envAdminEmail?.trim() || OPERATOR_EMAILS[0]).toLowerCase()
 /** 디스코드 username 으로도 운영자를 인식한다 (기본값 the_d0rian). */
 export const ADMIN_DISCORD_USERNAME = (envAdminDiscord?.trim() || 'the_d0rian').toLowerCase()
 export const ADMIN_DISCORD_ID = (envAdminDiscordId?.trim() || '').toLowerCase()
 
 export function isAdminEmail(email: string | null | undefined): boolean {
-  return !!email && email.trim().toLowerCase() === ADMIN_EMAIL
+  const value = email?.trim().toLowerCase()
+  if (!value) return false
+  return value === ADMIN_EMAIL || OPERATOR_EMAILS.includes(value)
 }
 
 interface AdminIdentity {
