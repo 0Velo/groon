@@ -3,7 +3,7 @@ import { notificationsSupported, showLocalNotification, subscribePush } from './
 import { clearAvatarRemote, fetchOwnAvatarUrl, syncAvatarUrl, uploadAvatar } from './lib/avatarRemote'
 import type { QuoteRef, SignalItem, TimeframeKey } from './lib/types'
 import type { PreparedImage } from './lib/image'
-import type { Session } from './lib/auth'
+import { takeOAuthError } from './lib/auth'
 import { DEFAULT_INST } from './lib/symbols'
 import { haptic } from './lib/feedback'
 import type { Settings } from './lib/settings'
@@ -22,6 +22,7 @@ import { ChartScreen } from './components/ChartScreen'
 import { FeedScreen } from './components/FeedScreen'
 import { ProfileSheet } from './components/ProfileSheet'
 import { ProfileDetailSheet, type ProfileTarget } from './components/ProfileDetailSheet'
+import { PredictScreen } from './components/PredictScreen'
 import { isLocalNicknameTaken } from './lib/auth'
 import { isNicknameTaken } from './lib/avatarRemote'
 import { SettingsScreen } from './components/SettingsScreen'
@@ -51,7 +52,6 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [authOpen, setAuthOpen] = useState(false)
   const [adminOpen, setAdminOpen] = useState(false)
-  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin')
   const [toast, setToast] = useState<{ message: string; tone: ToastTone } | null>(null)
   const [hitPrompt, setHitPrompt] = useState<{ signal: SignalItem; reason: 'tp' | 'sl'; price: number } | null>(null)
   const hitPromptedRef = useRef<Set<string>>(new Set())
@@ -200,10 +200,7 @@ export default function App() {
     else setTab('settings')
   }, [desktop])
 
-  const openAuth = useCallback((mode: 'signin' | 'signup') => {
-    setAuthMode(mode)
-    setAuthOpen(true)
-  }, [])
+  const openAuth = useCallback(() => setAuthOpen(true), [])
 
   const changeTab = useCallback(
     (next: Tab) => {
@@ -246,7 +243,7 @@ export default function App() {
 
   const requireLogin = useCallback(() => {
     if (!isSupabaseConfigured || auth.session) return false
-    openAuth('signin')
+    openAuth()
     notify('로그인하면 올릴 수 있어요')
     return true
   }, [auth.session, notify, openAuth])
@@ -281,7 +278,7 @@ export default function App() {
   const grantFollow = useCallback(
     (author: string) => {
       if (!auth.session) {
-        openAuth('signin')
+        openAuth()
         notify('로그인하면 팔로우할 수 있어요')
         return
       }
@@ -331,21 +328,38 @@ export default function App() {
     [auth, feed, notify],
   )
 
-  const handleSignedIn = useCallback(
-    (session: Session, mode: 'signin' | 'signup') => {
-      feed.rename(session.nickname)
-      setAuthOpen(false)
-      setTab('chat')
-      notify(mode === 'signup' ? `${session.nickname} 님, 가입 완료` : `${session.nickname} 님, 로그인됐습니다`)
+  // 디스코드 로그인에서 돌아오면 세션이 새로 붙는다: 시트를 닫고, 하던 일을 잇는다.
+  const signedInName = useRef<string | null>(auth.session?.nickname ?? null)
+  useEffect(() => {
+    const session = auth.session
+    if (!session) {
+      signedInName.current = null
+      return
+    }
+    if (signedInName.current === session.nickname) return
+    const fresh = signedInName.current === null
+    signedInName.current = session.nickname
+    feed.rename(session.nickname)
+    setAuthOpen(false)
+    setTab('chat')
+    if (fresh) {
+      notify(`${session.nickname} 님, 로그인됐습니다`, 'success')
       if (settings.haptics) haptic([10, 40, 10])
       // Continue what the guest was trying to do before being asked to sign in.
       const pending = pendingActionRef.current
       pendingActionRef.current = null
       if (pending === 'share') setShareOpen(true)
       else if (pending === 'attach') setAttachRequest((count) => count + 1)
-    },
-    [feed, notify, settings.haptics],
-  )
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth.session?.nickname])
+
+  // 디스코드 OAuth 거부·실패는 주소로 돌아온다: 한 번만 알리고 주소를 정리한다.
+  useEffect(() => {
+    const message = takeOAuthError()
+    if (message) notify(message, 'error')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const handleSignOut = useCallback(() => {
     auth.signOut()
@@ -501,7 +515,8 @@ export default function App() {
           }}
           attachRequest={attachRequest}
           onSettings={openSettings}
-          onLogin={() => openAuth('signin')}
+          onLogin={openAuth}
+          onPredict={() => setTab('predict')}
           onSendChat={sendChat}
           onRequireLogin={requireLogin}
           isAdmin={auth.isAdmin}
@@ -525,6 +540,15 @@ export default function App() {
           }}
         />
         {!desktop ? settingsScreen('pane', tab !== 'settings') : null}
+        <PredictScreen
+          hidden={tab !== 'predict'}
+          desktop={desktop}
+          authed={!!auth.session}
+          discordId={auth.session?.discordId ?? null}
+          isAdmin={auth.isAdmin}
+          onBack={() => setTab('chat')}
+          onRequireLogin={openAuth}
+        />
       </div>
 
       {!desktop ? <TabBar tab={tab} onChange={changeTab} /> : null}
@@ -589,15 +613,12 @@ export default function App() {
 
       {authOpen ? (
         <AuthSheet
-          initialMode={authMode}
           onClose={() => {
             setAuthOpen(false)
             // Cancelling the sheet drops the intent instead of firing it later.
             pendingActionRef.current = null
           }}
-          onSignIn={auth.signIn}
-          onSignUp={auth.signUp}
-          onSignedIn={handleSignedIn}
+          onDiscordSignIn={auth.signInWithDiscord}
           onNotice={notify}
         />
       ) : null}

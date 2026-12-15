@@ -2,22 +2,21 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   readSession,
   renameAccount,
-  signIn as signInAccount,
+  signInWithDiscord as signInWithDiscordAccount,
   signOut as signOutAccount,
-  signUp as signUpAccount,
   watchServerSession,
   type AuthResult,
   type Session,
 } from '../lib/auth'
-import { isAdminEmail } from '../lib/admin'
+import { isAdminSession } from '../lib/admin'
 import { isSupabaseConfigured } from '../lib/supabase'
 
 interface AuthState {
   session: Session | null
-  /** Signed-in email is the designated admin email (VITE_ADMIN_EMAIL). */
+  /** VITE_ADMIN_EMAIL · 디스코드 username · 디스코드 ID 중 하나와 일치하면 운영자. */
   isAdmin: boolean
-  signIn: (input: { email: string; password: string; remember: boolean }) => Promise<AuthResult>
-  signUp: (input: { email: string; password: string; nickname: string; remember: boolean }) => Promise<AuthResult>
+  /** 디스코드 1클릭 로그인: 브라우저가 Discord로 이동한다 (성공 시 세션이 돌아온다). */
+  signInWithDiscord: () => Promise<AuthResult>
   signOut: () => void
   rename: (nickname: string) => Promise<AuthResult>
 }
@@ -31,20 +30,7 @@ export function useAuth(): AuthState {
     return watchServerSession(setSession)
   }, [])
 
-  const signIn = useCallback(async (input: { email: string; password: string; remember: boolean }) => {
-    const result = await signInAccount(input)
-    if (result.session) setSession(result.session)
-    return result
-  }, [])
-
-  const signUp = useCallback(
-    async (input: { email: string; password: string; nickname: string; remember: boolean }) => {
-      const result = await signUpAccount(input)
-      if (result.session) setSession(result.session)
-      return result
-    },
-    [],
-  )
+  const signInWithDiscord = useCallback(async () => signInWithDiscordAccount(), [])
 
   const signOut = useCallback(() => {
     setSession(null)
@@ -63,5 +49,5 @@ export function useAuth(): AuthState {
     [session],
   )
 
-  return { session, isAdmin: isAdminEmail(session?.email), signIn, signUp, signOut, rename }
+  return { session, isAdmin: isAdminSession(session), signInWithDiscord, signOut, rename }
 }

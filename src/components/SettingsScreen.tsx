@@ -25,7 +25,7 @@ interface SettingsScreenProps {
   photo: string | null
   settings: Settings
   onUpdate: (patch: Partial<Settings>) => void
-  onOpenAuth: (mode: 'signin' | 'signup') => void
+  onOpenAuth: () => void
   onSignOut: () => void
   onEditProfile: () => void
   onClearFeed: () => void
@@ -130,7 +130,7 @@ export function SettingsScreen({
               {session ? session.nickname : '로그인하지 않았습니다'}
               {session && isAdmin ? <AdminBadge variant="operator" /> : null}
             </p>
-            <p className="account-mail">{session ? session.email : '로그인하면 닉네임과 설정이 이 기기에 남습니다'}</p>
+            <p className="account-mail">{session ? session.email || (session.discordUsername ? `@${session.discordUsername}` : '디스코드 로그인') : '디스코드로 로그인하면 닉네임과 설정이 이 기기에 남습니다'}</p>
           </div>
           {session && !isAdmin ? <span className="account-badge">로그인됨</span> : null}
         </div>
@@ -146,7 +146,7 @@ export function SettingsScreen({
               <SettingsRow label="로그아웃" chevron onClick={onSignOut} />
             </>
           ) : (
-            <SettingsRow label="로그인 / 회원가입" chevron emphasis onClick={() => onOpenAuth('signin')} />
+            <SettingsRow label="로그인 / 회원가입" chevron emphasis onClick={onOpenAuth} />
           )}
         </div>
 

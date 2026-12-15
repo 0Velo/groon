@@ -13,11 +13,33 @@ import { supabase } from './supabase'
  * so they match.
  */
 const envAdminEmail = import.meta.env.VITE_ADMIN_EMAIL as string | undefined
+const envAdminDiscord = import.meta.env.VITE_ADMIN_DISCORD_USERNAME as string | undefined
+const envAdminDiscordId = import.meta.env.VITE_ADMIN_DISCORD_ID as string | undefined
 
 export const ADMIN_EMAIL = (envAdminEmail?.trim() || 'admin@chartmate.app').toLowerCase()
+/** 디스코드 username 으로도 운영자를 인식한다 (기본값 the_d0rian). */
+export const ADMIN_DISCORD_USERNAME = (envAdminDiscord?.trim() || 'the_d0rian').toLowerCase()
+export const ADMIN_DISCORD_ID = (envAdminDiscordId?.trim() || '').toLowerCase()
 
 export function isAdminEmail(email: string | null | undefined): boolean {
   return !!email && email.trim().toLowerCase() === ADMIN_EMAIL
+}
+
+interface AdminIdentity {
+  email?: string | null
+  discordId?: string | null
+  discordUsername?: string | null
+}
+
+/** VITE_ADMIN_EMAIL · 디스코드 username · 디스코드 ID 중 하나라도 맞으면 운영자. */
+export function isAdminSession(session: AdminIdentity | null | undefined): boolean {
+  if (!session) return false
+  if (isAdminEmail(session.email)) return true
+  const username = session.discordUsername?.trim().toLowerCase()
+  if (username && username === ADMIN_DISCORD_USERNAME) return true
+  const id = session.discordId?.trim().toLowerCase()
+  if (id && ADMIN_DISCORD_ID && id === ADMIN_DISCORD_ID) return true
+  return false
 }
 
 export interface MemberProfile {

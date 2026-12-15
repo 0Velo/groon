@@ -25,6 +25,12 @@ export interface Session {
   createdAt: number
   /** true: kept after the tab closes (localStorage) · false: this tab only */
   remember: boolean
+  /** 디스코드 로그인: 숫자 ID (provider_id / sub). 로컬 모드에서는 null. */
+  discordId?: string | null
+  /** 디스코드 username (the_d0rian …). 어드민 판정에 쓴다. */
+  discordUsername?: string | null
+  /** 디스코드 프로필 사진 URL (cdn.discordapp.com). */
+  avatarUrl?: string | null
 }
 
 interface Account {
@@ -231,19 +237,135 @@ function renameLocalAccount(session: Session, nickname: string): AuthResult {
 /* Server accounts (Supabase Auth) — used when env vars are present.  */
 /* ------------------------------------------------------------------ */
 
+function metaText(meta: Record<string, unknown>, key: string): string | null {
+  const value = meta[key]
+  return typeof value === 'string' && value.trim() ? value.trim() : null
+}
+
+/**
+ * Discord OAuth metadata from Supabase:
+ * { provider_id | sub, user_name, preferred_username, full_name, name,
+ *   avatar_url, custom_claims: { global_name } }
+ */
+function discordOf(user: User): { discordId: string | null; discordUsername: string | null } {
+  const meta = (user.user_metadata ?? {}) as Record<string, unknown>
+  const provider = (user.app_metadata as { provider?: unknown } | undefined)?.provider
+  const isDiscord = provider === 'discord' || meta.provider_id !== undefined || meta.iss !== undefined
+  if (!isDiscord) return { discordId: null, discordUsername: null }
+  return {
+    discordId: metaText(meta, 'provider_id') ?? metaText(meta, 'sub'),
+    discordUsername: metaText(meta, 'user_name') ?? metaText(meta, 'preferred_username'),
+  }
+}
+
+function nicknameOf(user: User): string {
+  const meta = (user.user_metadata ?? {}) as Record<string, unknown>
+  const claims = (typeof meta.custom_claims === 'object' && meta.custom_claims
+    ? meta.custom_claims
+    : {}) as Record<string, unknown>
+  // In-app rename (auth.updateUser data.nickname) wins over the provider name.
+  const candidates = [
+    metaText(meta, 'nickname'),
+    metaText(claims, 'global_name'),
+    metaText(meta, 'full_name'),
+    metaText(meta, 'name'),
+    metaText(meta, 'user_name'),
+    metaText(meta, 'preferred_username'),
+    (user.email ?? '').split('@')[0],
+  ]
+  const raw = candidates.find((value) => !!value && value.trim()) ?? ''
+  const trimmed = raw.trim().slice(0, NICKNAME_MAX)
+  return trimmed || '게스트'
+}
+
 function sessionFromUser(user: User, remember: boolean): Session {
-  const meta = user.user_metadata as { nickname?: unknown } | undefined
-  const nickname =
-    typeof meta?.nickname === 'string' && meta.nickname.trim()
-      ? meta.nickname.trim().slice(0, NICKNAME_MAX)
-      : (user.email ?? '').split('@')[0].slice(0, NICKNAME_MAX)
   const createdAt = user.created_at ? new Date(user.created_at).getTime() : Date.now()
+  const discord = discordOf(user)
+  const avatar = metaText((user.user_metadata ?? {}) as Record<string, unknown>, 'avatar_url')
   return {
     email: user.email ?? '',
-    nickname,
+    nickname: nicknameOf(user),
     createdAt: Number.isNaN(createdAt) ? Date.now() : createdAt,
     remember,
+    discordId: discord.discordId,
+    discordUsername: discord.discordUsername,
+    avatarUrl: avatar,
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Discord 1-click login (supabase.auth.signInWithOAuth)              */
+/* ------------------------------------------------------------------ */
+
+/** Where Discord sends the browser back: this exact page (root or /tcapp-/). */
+export function oauthRedirectUrl(): string {
+  return window.location.origin + window.location.pathname
+}
+
+export type DiscordProviderStatus = 'ready' | 'unconfigured' | 'unknown'
+
+/**
+ * Supabase only builds the authorize URL locally, so a provider that is not
+ * enabled would drop the user on a raw JSON error page. One preflight request
+ * tells us: 400/403 = provider not enabled, 302/opaque = ready.
+ */
+export async function checkDiscordProvider(): Promise<DiscordProviderStatus> {
+  const base = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim()
+  if (!base) return 'unknown'
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), 6000)
+  try {
+    const response = await fetch(
+      `${base}/auth/v1/authorize?provider=discord&redirect_to=${encodeURIComponent(oauthRedirectUrl())}`,
+      { method: 'GET', redirect: 'manual', signal: controller.signal },
+    )
+    if (response.type === 'opaqueredirect' || response.status === 0) return 'ready'
+    if (response.status === 400 || response.status === 403 || response.status === 422) return 'unconfigured'
+    if (response.status >= 300 && response.status < 400) return 'ready'
+    return 'unknown'
+  } catch {
+    return 'unknown'
+  } finally {
+    window.clearTimeout(timer)
+  }
+}
+
+export async function signInWithDiscord(): Promise<AuthResult> {
+  if (!supabase) return { error: 'NETWORK' }
+  setAuthRemember(true)
+  try {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'discord',
+      options: { redirectTo: oauthRedirectUrl(), scopes: 'identify email' },
+    })
+    if (error) return { error: mapServerError(error.message) }
+    return {}
+  } catch {
+    return { error: 'NETWORK' }
+  }
+}
+
+/** OAuth 실패는 주소(#error_description=…)로 돌아온다. 읽고 주소를 지운다. */
+export function takeOAuthError(): string | null {
+  if (typeof window === 'undefined') return null
+  const url = new URL(window.location.href)
+  const hash = new URLSearchParams(url.hash.replace(/^#/, ''))
+  const query = url.searchParams
+  const code = hash.get('error_code') ?? query.get('error_code') ?? hash.get('error') ?? query.get('error')
+  const description =
+    hash.get('error_description') ?? query.get('error_description') ?? hash.get('error_message') ?? query.get('error_message')
+  if (!code && !description) return null
+  for (const key of ['error', 'error_code', 'error_description', 'error_message', 'state']) {
+    hash.delete(key)
+    query.delete(key)
+  }
+  const nextHash = hash.toString()
+  const nextSearch = query.toString()
+  const clean = `${url.pathname}${nextSearch ? `?${nextSearch}` : ''}${nextHash ? `#${nextHash}` : ''}`
+  window.history.replaceState(null, '', clean)
+  const message = (description ?? code ?? '').replace(/\+/g, ' ')
+  if (/access_denied|denied/i.test(message)) return '디스코드 로그인을 취소했어요'
+  return message || '디스코드 로그인에 실패했어요'
 }
 
 function mapServerError(message: string): AuthError {

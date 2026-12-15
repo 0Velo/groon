@@ -1,0 +1,336 @@
+import { useEffect, useMemo, useState } from 'react'
+import { AlertCircle, Check } from 'lucide-react'
+import { cn } from '../lib/format'
+import { Sheet } from './Sheet'
+import { Segmented } from './Segmented'
+import {
+  PAYOUT_MIN_POINTS,
+  fmtPoints,
+  isSolAddress,
+  wonOf,
+  type PayoutError,
+  type PayoutRequest,
+  type PayoutStatus,
+  type PointWallet,
+  type PredictionCategory,
+} from '../lib/predictions'
+
+const PAYOUT_STATUS: Record<PayoutStatus, { label: string; className: string }> = {
+  pending: { label: '대기 중', className: 'is-pending' },
+  processing: { label: '대기 중', className: 'is-pending' },
+  paid: { label: '송금 완료', className: 'is-paid' },
+  failed: { label: '실패', className: 'is-failed' },
+}
+
+const PAYOUT_MESSAGE: Record<PayoutError, string> = {
+  GUEST: '로그인하면 환전할 수 있어요',
+  INSUFFICIENT: '포인트가 부족합니다',
+  MIN: `최소 ${PAYOUT_MIN_POINTS.toLocaleString('ko-KR')}P부터 환전할 수 있어요`,
+  ADDRESS: 'SOL 지갑 주소를 확인해 주세요',
+  NETWORK: '환전 신청을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요',
+}
+
+interface PayoutSheetProps {
+  open: boolean
+  wallet: PointWallet | null
+  payouts: PayoutRequest[]
+  onClose: () => void
+  onSubmit: (input: { solAddress: string; points: number }) => Promise<PayoutError | null>
+}
+
+export function PayoutSheet({ open, wallet, payouts, onClose, onSubmit }: PayoutSheetProps) {
+  const balance = wallet?.points ?? 0
+  const [address, setAddress] = useState('')
+  const [points, setPoints] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(false)
+
+  useEffect(() => {
+    if (!open) {
+      setError(null)
+      setBusy(false)
+      setDone(false)
+      setPoints('')
+    }
+  }, [open])
+
+  const amount = Number(points.replace(/[^0-9]/g, ''))
+  const validAddress = isSolAddress(address)
+  const enoughPoints = amount >= PAYOUT_MIN_POINTS && amount <= balance
+  const canSubmit = validAddress && enoughPoints && !busy
+
+  const submit = async () => {
+    if (!canSubmit) {
+      setError(!validAddress ? PAYOUT_MESSAGE.ADDRESS : amount < PAYOUT_MIN_POINTS ? PAYOUT_MESSAGE.MIN : PAYOUT_MESSAGE.INSUFFICIENT)
+      return
+    }
+    setBusy(true)
+    const result = await onSubmit({ solAddress: address.trim(), points: amount })
+    setBusy(false)
+    if (result) {
+      setError(PAYOUT_MESSAGE[result])
+      return
+    }
+    setError(null)
+    setDone(true)
+    setPoints('')
+    setAddress('')
+  }
+
+  return (
+    <Sheet open={open} title="SOL 환전" tone="black" onClose={onClose} layer={60}>
+      <div className="payout-balance">
+        <span className="payout-balance-label">환전 가능</span>
+        <b className="payout-balance-value num">{fmtPoints(balance)}</b>
+        <span className="payout-balance-rate">{PAYOUT_MIN_POINTS.toLocaleString('ko-KR')}P = {wonOf(PAYOUT_MIN_POINTS).toLocaleString('ko-KR')}원</span>
+      </div>
+
+      <label className="payout-field">
+        <span className="payout-label">SOL 지갑 주소</span>
+        <input
+          className={cn('payout-input', address && !validAddress && 'is-invalid')}
+          value={address}
+          onChange={(event) => {
+            setAddress(event.target.value.trim())
+            setError(null)
+          }}
+          placeholder="받을 솔라나 지갑 주소"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          inputMode="text"
+        />
+      </label>
+
+      <label className="payout-field">
+        <span className="payout-label">환전할 포인트</span>
+        <span className="payout-input-wrap">
+          <input
+            className="payout-input"
+            value={points}
+            onChange={(event) => {
+              setPoints(event.target.value.replace(/[^0-9]/g, '').slice(0, 9))
+              setError(null)
+            }}
+            placeholder={PAYOUT_MIN_POINTS.toLocaleString('ko-KR')}
+            inputMode="numeric"
+            autoComplete="off"
+          />
+          <span className="payout-unit">P</span>
+        </span>
+      </label>
+
+      <div className="payout-chips" role="group" aria-label="환전 금액">
+        {[PAYOUT_MIN_POINTS, 100_000, balance].map((chip, index) => {
+          const label = index === 2 ? '전체' : `${chip.toLocaleString('ko-KR')}P`
+          const disabled = chip < PAYOUT_MIN_POINTS || chip > balance
+          return (
+            <button
+              key={`${label}-${chip}`}
+              type="button"
+              className={cn('pred-chip', amount === chip && chip > 0 && 'is-active')}
+              disabled={disabled}
+              onClick={() => {
+                setPoints(String(chip))
+                setError(null)
+              }}
+            >
+              {label}
+            </button>
+          )
+        })}
+      </div>
+
+      <p className="payout-convert">
+        {amount > 0 ? (
+          <>
+            <b className="num">{amount.toLocaleString('ko-KR')}P</b> → <b className="num">{wonOf(amount).toLocaleString('ko-KR')}원</b>
+          </>
+        ) : (
+          '금액을 입력하면 원화로 바꾼 값이 보입니다'
+        )}
+      </p>
+
+      {error ? (
+        <p className="payout-error" role="alert">
+          <AlertCircle size={14} strokeWidth={2.2} aria-hidden="true" />
+          <span>{error}</span>
+        </p>
+      ) : null}
+
+      {done ? (
+        <p className="payout-done" role="status">
+          <Check size={15} strokeWidth={2.6} aria-hidden="true" />
+          환전 신청을 접수했어요. 송금되면 아래에 표시됩니다
+        </p>
+      ) : null}
+
+      <button type="button" className="primary-btn" disabled={!canSubmit} onClick={() => void submit()}>
+        {busy ? '신청 중…' : '환전 신청'}
+      </button>
+
+      <div className="payout-history">
+        <h3 className="payout-history-title">환전 내역</h3>
+        {payouts.length === 0 ? (
+          <p className="payout-history-empty">아직 환전 신청이 없어요</p>
+        ) : (
+          <ul className="payout-list">
+            {payouts.map((item) => (
+              <li key={item.id} className="payout-row">
+                <div className="payout-row-main">
+                  <b className="num">{fmtPoints(item.points)}</b>
+                  <span className="payout-row-won">{wonOf(item.points).toLocaleString('ko-KR')}원</span>
+                </div>
+                <div className="payout-row-side">
+                  <span className={cn('payout-status', PAYOUT_STATUS[item.status].className)}>
+                    {PAYOUT_STATUS[item.status].label}
+                  </span>
+                  <time className="payout-row-date">
+                    {new Date(item.createdAt).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })}
+                  </time>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Sheet>
+  )
+}
+
+const CATEGORY_OPTIONS: { value: PredictionCategory; label: string }[] = [
+  { value: 'crypto', label: '코인' },
+  { value: 'macro', label: '경제' },
+  { value: 'politics', label: '정치' },
+  { value: 'etc', label: '기타' },
+]
+
+function toLocalInput(time: number): string {
+  const date = new Date(time)
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+export interface CreateDraft {
+  category: PredictionCategory
+  title: string
+  yesLabel: string
+  noLabel: string
+  closesAt: number
+}
+
+interface CreatePredictionSheetProps {
+  open: boolean
+  onClose: () => void
+  onSubmit: (draft: CreateDraft) => Promise<string | null>
+}
+
+export function CreatePredictionSheet({ open, onClose, onSubmit }: CreatePredictionSheetProps) {
+  const [category, setCategory] = useState<PredictionCategory>('crypto')
+  const [title, setTitle] = useState('')
+  const [yesLabel, setYesLabel] = useState('YES')
+  const [noLabel, setNoLabel] = useState('NO')
+  const [closesAt, setClosesAt] = useState(() => toLocalInput(Date.now() + 60 * 60_000))
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!open) {
+      setTitle('')
+      setYesLabel('YES')
+      setNoLabel('NO')
+      setClosesAt(toLocalInput(Date.now() + 60 * 60_000))
+      setError(null)
+      setBusy(false)
+    }
+  }, [open])
+
+  const closeTime = useMemo(() => new Date(closesAt).getTime(), [closesAt])
+  const valid = title.trim().length > 0 && Number.isFinite(closeTime) && closeTime > Date.now()
+
+  const submit = async () => {
+    if (!valid) {
+      setError(!title.trim() ? '질문을 입력해 주세요' : '마감 시각은 지금보다 뒤여야 해요')
+      return
+    }
+    setBusy(true)
+    const result = await onSubmit({ category, title, yesLabel, noLabel, closesAt: closeTime })
+    setBusy(false)
+    if (result) {
+      setError(result === 'FORBIDDEN' ? '운영자만 예측을 추가할 수 있어요' : '예측을 추가하지 못했어요')
+      return
+    }
+    onClose()
+  }
+
+  return (
+    <Sheet open={open} title="예측 추가" tone="black" onClose={onClose} layer={60}>
+      <div className="predict-form">
+        <span className="payout-label">카테고리</span>
+        <Segmented label="예측 카테고리" options={CATEGORY_OPTIONS} value={category} onChange={setCategory} />
+      </div>
+
+      <label className="payout-field">
+        <span className="payout-label">질문</span>
+        <input
+          className="payout-input"
+          value={title}
+          maxLength={120}
+          onChange={(event) => {
+            setTitle(event.target.value)
+            setError(null)
+          }}
+          placeholder="BTC, 15분 뒤 1억 2,000만 원을 넘을까?"
+        />
+      </label>
+
+      <div className="predict-labels">
+        <label className="payout-field">
+          <span className="payout-label">YES 라벨</span>
+          <input
+            className="payout-input"
+            value={yesLabel}
+            maxLength={16}
+            onChange={(event) => setYesLabel(event.target.value)}
+            placeholder="YES"
+          />
+        </label>
+        <label className="payout-field">
+          <span className="payout-label">NO 라벨</span>
+          <input
+            className="payout-input"
+            value={noLabel}
+            maxLength={16}
+            onChange={(event) => setNoLabel(event.target.value)}
+            placeholder="NO"
+          />
+        </label>
+      </div>
+
+      <label className="payout-field">
+        <span className="payout-label">마감 시각</span>
+        <input
+          className="payout-input"
+          type="datetime-local"
+          value={closesAt}
+          onChange={(event) => {
+            setClosesAt(event.target.value)
+            setError(null)
+          }}
+        />
+      </label>
+
+      {error ? (
+        <p className="payout-error" role="alert">
+          <AlertCircle size={14} strokeWidth={2.2} aria-hidden="true" />
+          <span>{error}</span>
+        </p>
+      ) : null}
+
+      <button type="button" className="primary-btn" disabled={busy} onClick={() => void submit()}>
+        {busy ? '추가 중…' : '예측 추가'}
+      </button>
+    </Sheet>
+  )
+}

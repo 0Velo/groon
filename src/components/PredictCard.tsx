@@ -1,0 +1,189 @@
+import { useState } from 'react'
+import { cn } from '../lib/format'
+import {
+  AMOUNT_CHIPS,
+  categoryLabel,
+  expectedPayout,
+  fmtPoints,
+  multiplierOf,
+  yesPercent,
+  type MyBet,
+  type Prediction,
+  type Side,
+} from '../lib/predictions'
+
+interface PredictCardProps {
+  prediction: Prediction
+  bet: MyBet | null
+  now: number
+  isAdmin: boolean
+  canBet: boolean
+  busy: boolean
+  onBet: (prediction: Prediction, side: Side, amount: number) => void
+  onResolve: (prediction: Prediction, outcome: Side | 'canceled') => void
+}
+
+function countdown(closesAt: number, now: number): { text: string; urgent: boolean; closed: boolean } {
+  const left = closesAt - now
+  if (left <= 0) return { text: '마감', urgent: false, closed: true }
+  const totalMinutes = Math.floor(left / 60_000)
+  if (totalMinutes < 60) {
+    const seconds = Math.floor((left % 60_000) / 1000)
+    return { text: `${totalMinutes}:${String(seconds).padStart(2, '0')} 남음`, urgent: totalMinutes < 10, closed: false }
+  }
+  const hours = Math.floor(totalMinutes / 60)
+  if (hours < 24) {
+    return { text: `${hours}시간 ${totalMinutes % 60}분 남음`, urgent: false, closed: false }
+  }
+  const days = Math.floor(hours / 24)
+  return { text: `${days}일 ${hours % 24}시간 남음`, urgent: false, closed: false }
+}
+
+export function PredictCard({ prediction, bet, now, isAdmin, canBet, busy, onBet, onResolve }: PredictCardProps) {
+  const [amount, setAmount] = useState(AMOUNT_CHIPS[1])
+  const [confirming, setConfirming] = useState<Side | 'canceled' | null>(null)
+  const percent = yesPercent(prediction)
+  const clock = countdown(prediction.closesAt, now)
+  const open = prediction.status === 'open' && !clock.closed
+  const locked = prediction.status === 'locked' || (prediction.status === 'open' && clock.closed)
+  const resolved = prediction.status === 'resolved'
+  const canceled = prediction.status === 'canceled'
+  const total = prediction.yesPool + prediction.noPool
+  const feePct = Math.round((prediction.feeBps / 100) * 10) / 10
+  // 아직 아무도 안 건 마켓은 배당이 0.95배로 보인다: 숫자 대신 '첫 베팅'으로 알린다.
+  const multLabel = (side: Side) => (total <= 0 ? '첫 베팅' : `×${multiplierOf(prediction, side, amount).toFixed(2)}`)
+
+  return (
+    <article className={cn('pred-card', resolved && 'is-resolved', canceled && 'is-canceled')}>
+      <div className="pred-top">
+        <span className="pred-cat">{categoryLabel(prediction.category)}</span>
+        <span className={cn('pred-clock', clock.urgent && 'is-urgent', clock.closed && 'is-closed')}>
+          {resolved ? '정산 완료' : canceled ? '취소됨' : locked ? '마감' : clock.text}
+        </span>
+      </div>
+
+      <h3 className="pred-question">{prediction.title}</h3>
+      {prediction.description ? <p className="pred-desc">{prediction.description}</p> : null}
+
+      <div className="pred-bar" role="img" aria-label={`YES ${percent}% · NO ${100 - percent}%`}>
+        <span className="pred-bar-yes" style={{ width: `${percent}%` }} />
+        <span className="pred-bar-no" style={{ width: `${100 - percent}%` }} />
+      </div>
+      <div className="pred-legend">
+        <span className="pred-legend-side">
+          <b>{prediction.yesLabel}</b>
+          <em className="num">{percent}%</em>
+        </span>
+        <span className="pred-legend-side pred-legend-side--no">
+          <em className="num">{100 - percent}%</em>
+          <b>{prediction.noLabel}</b>
+        </span>
+      </div>
+      <p className="pred-pool">
+        총 <span className="num">{fmtPoints(total)}</span> 참여
+        {feePct > 0 ? ` · 수수료 ${feePct}%` : ''}
+      </p>
+
+      {bet ? (
+        <div className="pred-mine">
+          내 베팅 <b className="num">{fmtPoints(bet.amount)}</b> · {bet.side === 'yes' ? prediction.yesLabel : prediction.noLabel}
+          {bet.settled ? (
+            <span className={cn('pred-mine-result', (bet.payout ?? 0) > bet.amount ? 'is-win' : 'is-lose')}>
+              {bet.payout && bet.payout > bet.amount ? `정산 +${fmtPoints(bet.payout)}` : bet.payout ? '전액 환불' : '미적중'}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      {resolved && prediction.outcome ? (
+        <p className="pred-result">
+          결과 · <b>{prediction.outcome === 'yes' ? prediction.yesLabel : prediction.noLabel}</b>
+        </p>
+      ) : null}
+
+      {open ? (
+        <div className="pred-bet">
+          <div className="pred-chips" role="group" aria-label="베팅 금액">
+            {AMOUNT_CHIPS.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                className={cn('pred-chip', amount === chip && 'is-active')}
+                aria-pressed={amount === chip}
+                onClick={() => setAmount(chip)}
+              >
+                {chip.toLocaleString('ko-KR')}P
+              </button>
+            ))}
+          </div>
+          <div className="pred-sides">
+            <button
+              type="button"
+              className="pred-side pred-side--yes"
+              disabled={!canBet || busy}
+              onClick={() => onBet(prediction, 'yes', amount)}
+            >
+              <span className="pred-side-label">{prediction.yesLabel}</span>
+              <span className={cn('pred-side-mult', total > 0 && 'num')}>{multLabel('yes')}</span>
+            </button>
+            <button
+              type="button"
+              className="pred-side pred-side--no"
+              disabled={!canBet || busy}
+              onClick={() => onBet(prediction, 'no', amount)}
+            >
+              <span className="pred-side-label">{prediction.noLabel}</span>
+              <span className={cn('pred-side-mult', total > 0 && 'num')}>{multLabel('no')}</span>
+            </button>
+          </div>
+          <p className="pred-hint">
+            {canBet
+              ? `${amount.toLocaleString('ko-KR')}P 걸면 성공 시 ${fmtPoints(
+                  Math.max(expectedPayout(prediction, 'yes', amount), expectedPayout(prediction, 'no', amount)),
+                )} (수수료 ${feePct}% 반영)`
+              : '로그인하면 P로 베팅할 수 있어요'}
+          </p>
+        </div>
+      ) : null}
+
+      {locked && !resolved ? <p className="pred-hint">베팅이 마감됐어요. 운영자가 결과를 정산합니다.</p> : null}
+
+      {isAdmin && !resolved && !canceled ? (
+        confirming ? (
+          <div className="pred-admin pred-admin--confirm">
+            <span className="pred-admin-ask">
+              {confirming === 'canceled' ? '취소' : confirming === 'yes' ? prediction.yesLabel : prediction.noLabel}로
+              정산할까요?
+            </span>
+            <button
+              type="button"
+              className="pred-admin-btn is-danger"
+              disabled={busy}
+              onClick={() => {
+                onResolve(prediction, confirming)
+                setConfirming(null)
+              }}
+            >
+              정산
+            </button>
+            <button type="button" className="pred-admin-btn" onClick={() => setConfirming(null)}>
+              닫기
+            </button>
+          </div>
+        ) : (
+          <div className="pred-admin">
+            <button type="button" className="pred-admin-btn" onClick={() => setConfirming('yes')}>
+              {prediction.yesLabel} 확정
+            </button>
+            <button type="button" className="pred-admin-btn" onClick={() => setConfirming('no')}>
+              {prediction.noLabel} 확정
+            </button>
+            <button type="button" className="pred-admin-btn pred-admin-btn--ghost" onClick={() => setConfirming('canceled')}>
+              취소
+            </button>
+          </div>
+        )
+      ) : null}
+    </article>
+  )
+}

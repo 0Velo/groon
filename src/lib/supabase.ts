@@ -63,8 +63,8 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
       auth: {
         persistSession: true,
         autoRefreshToken: true,
-        // 매직링크/인증 콜백 없음
-        detectSessionInUrl: false,
+        // 디스코드 OAuth 콜백(#access_token=…)을 이 페이지에서 읽어 세션으로 만든다.
+        detectSessionInUrl: true,
         storage: rememberAwareStorage,
       },
     })

@@ -1,12 +1,14 @@
 import chatIcon from '../assets/icons/chat.png'
+import predictIcon from '../assets/icons/predict.png'
 import chartIcon from '../assets/icons/chart.png'
 import settingsIcon from '../assets/icons/settings.png'
 import { cn } from '../lib/format'
 
-export type Tab = 'chat' | 'chart' | 'settings'
+export type Tab = 'chat' | 'predict' | 'chart' | 'settings'
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'chat', label: '채팅', icon: chatIcon },
+  { key: 'predict', label: '예측', icon: predictIcon },
   { key: 'chart', label: '차트', icon: chartIcon },
   { key: 'settings', label: '설정', icon: settingsIcon },
 ]

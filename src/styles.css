@@ -4286,3 +4286,919 @@ body { overscroll-behavior: none; }
   height: 0 !important;
   background: transparent;
 }
+
+/* ---------------------------------------------------------------- 예측 시장 (v0.6.0)
+   폴리마켓식 카드 · Apple HIG OLED 블랙 · 무채색. YES는 흰색, NO는 회색면. */
+.predict-pane {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg);
+}
+
+.predict-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: calc(env(safe-area-inset-top) + 14px) 18px 10px;
+}
+
+.predict-head-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.predict-back {
+  margin-left: -8px;
+}
+
+.predict-head-text {
+  min-width: 0;
+}
+
+.predict-title {
+  font-size: 26px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.predict-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+}
+
+.predict-add {
+  flex: none;
+  height: 32px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.predict-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 16px calc(24px + env(safe-area-inset-bottom));
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 지갑 */
+.wallet-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 15px 16px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 20px;
+  background: linear-gradient(155deg, #232326 0%, #171719 55%, #101012 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.wallet-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wallet-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+}
+
+.wallet-tags {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.wallet-tag {
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+}
+
+.wallet-tag--bitback {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.wallet-balance {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-height: 38px;
+}
+
+.wallet-balance b {
+  font-size: 32px;
+  font-weight: 760;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.wallet-balance span {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+
+.wallet-card.is-guest .wallet-balance {
+  min-height: 0;
+}
+
+.wallet-login {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+  text-align: left;
+}
+
+.wallet-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wallet-rate {
+  font-size: 11.5px;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+}
+
+.wallet-sol {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #000000;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  transition: transform 0.12s ease, background 0.16s ease;
+}
+
+.wallet-sol:active {
+  transform: scale(0.97);
+  background: var(--accent-press);
+}
+
+/* 카테고리 필 */
+.predict-filters {
+  display: flex;
+  gap: 7px;
+  margin: 14px -16px 12px;
+  padding: 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.predict-filter {
+  flex: none;
+  height: 32px;
+  padding: 0 13px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.predict-filter:active {
+  transform: scale(0.97);
+}
+
+.predict-filter.is-active {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #000000;
+}
+
+.predict-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.predict-empty {
+  padding: 40px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.predict-demo {
+  margin-top: 14px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+}
+
+/* 카드 */
+.pred-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 15px 15px;
+  border: 1px solid var(--line-soft);
+  border-radius: 18px;
+  background: var(--surface);
+  animation: rowIn 0.24s var(--ease-out);
+}
+
+.pred-card.is-resolved,
+.pred-card.is-canceled {
+  opacity: 0.92;
+}
+
+.pred-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pred-cat {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+}
+
+.pred-clock {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.pred-clock.is-urgent {
+  color: #ffffff;
+  background: rgba(255, 69, 58, 0.22);
+}
+
+.pred-clock.is-closed {
+  color: var(--text-3);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.pred-question {
+  font-size: 15.5px;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.pred-desc {
+  font-size: 11.5px;
+  color: var(--text-3);
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+.pred-bar {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  margin-top: 2px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.pred-bar-yes {
+  background: #ffffff;
+  border-radius: 999px;
+  transition: width 0.4s var(--ease-out);
+}
+
+.pred-bar-no {
+  background: rgba(255, 255, 255, 0.26);
+  border-radius: 999px;
+  transition: width 0.4s var(--ease-out);
+}
+
+.pred-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+}
+
+.pred-legend-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.pred-legend-side b {
+  font-weight: 650;
+  color: rgba(255, 255, 255, 0.88);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pred-legend-side em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.pred-legend-side--no {
+  justify-content: flex-end;
+}
+
+.pred-pool {
+  font-size: 11px;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+}
+
+.pred-mine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 11.5px;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+}
+
+.pred-mine b {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.pred-mine-result {
+  margin-left: auto;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.pred-mine-result.is-win {
+  color: var(--green);
+}
+
+.pred-mine-result.is-lose {
+  color: var(--text-3);
+}
+
+.pred-result {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.pred-result b {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.pred-bet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.pred-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.pred-chip {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 650;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+
+.pred-chip:active {
+  transform: scale(0.97);
+}
+
+.pred-chip.is-active {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.pred-chip:disabled {
+  opacity: 0.35;
+}
+
+.pred-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.pred-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  height: 46px;
+  border-radius: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  transition: transform 0.12s ease, background 0.16s ease, opacity 0.16s ease;
+}
+
+.pred-side:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.pred-side:disabled {
+  opacity: 0.4;
+}
+
+.pred-side--yes {
+  background: #ffffff;
+  color: #000000;
+}
+
+.pred-side--no {
+  background: var(--surface-3);
+  color: #ffffff;
+}
+
+.pred-side-label {
+  font-size: 13.5px;
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 6px;
+}
+
+.pred-side-mult {
+  font-size: 10.5px;
+  font-weight: 650;
+  opacity: 0.62;
+}
+
+.pred-hint {
+  font-size: 11px;
+  color: var(--text-3);
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+}
+
+/* 운영자 정산 */
+.pred-admin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.pred-admin-ask {
+  flex: 1 1 100%;
+  font-size: 11.5px;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+}
+
+.pred-admin-btn {
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  transition: background 0.14s ease, transform 0.12s ease;
+}
+
+.pred-admin-btn:active {
+  transform: scale(0.97);
+}
+
+.pred-admin-btn--ghost {
+  background: transparent;
+  color: var(--text-3);
+}
+
+.pred-admin-btn.is-danger {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #000000;
+}
+
+/* 환전 시트 */
+.payout-balance {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.payout-balance-label {
+  font-size: 11.5px;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+}
+
+.payout-balance-value {
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+
+.payout-balance-rate {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.payout-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.payout-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+}
+
+.payout-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 13px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 11px;
+  background: var(--surface-2);
+  color: #ffffff;
+  font-size: 14.5px;
+  letter-spacing: -0.01em;
+  outline: none;
+  color-scheme: dark;
+}
+
+.payout-input::placeholder {
+  color: var(--text-3);
+}
+
+.payout-input:focus {
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.payout-input.is-invalid {
+  border-color: rgba(255, 69, 58, 0.6);
+}
+
+.payout-input-wrap {
+  position: relative;
+  display: block;
+}
+
+.payout-input-wrap .payout-input {
+  padding-right: 34px;
+  font-variant-numeric: tabular-nums;
+}
+
+.payout-unit {
+  position: absolute;
+  top: 50%;
+  right: 13px;
+  transform: translateY(-50%);
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.payout-chips {
+  display: flex;
+  gap: 6px;
+}
+
+.payout-convert {
+  font-size: 12px;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+}
+
+.payout-convert b {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.payout-error,
+.payout-done {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  letter-spacing: -0.01em;
+}
+
+.payout-error {
+  color: var(--red);
+}
+
+.payout-done {
+  color: var(--green);
+}
+
+.payout-history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.payout-history-title {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+}
+
+.payout-history-empty {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.payout-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.payout-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.payout-row:last-child {
+  border-bottom: 0;
+}
+
+.payout-row-main {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.payout-row-main b {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.payout-row-won {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.payout-row-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.payout-status {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+}
+
+.payout-status.is-pending {
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.payout-status.is-paid {
+  background: rgba(48, 209, 88, 0.18);
+  color: var(--green);
+}
+
+.payout-status.is-failed {
+  background: rgba(255, 69, 58, 0.18);
+  color: var(--red);
+}
+
+.payout-row-date {
+  font-size: 11px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.predict-form {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.predict-labels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* 디스코드 로그인 시트 */
+.auth-card--discord {
+  padding-bottom: calc(22px + env(safe-area-inset-bottom));
+}
+
+.auth-discord {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.social-btn--discord {
+  background: #ffffff;
+  color: #000000;
+  height: 52px;
+  font-size: 15.5px;
+  font-weight: 700;
+}
+
+.social-btn--discord:disabled {
+  background: var(--surface-2);
+  color: var(--text-3);
+  cursor: default;
+}
+
+.auth-spinner {
+  animation: authSpin 0.9s linear infinite;
+}
+
+@keyframes authSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.auth-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+
+.auth-note svg {
+  flex: none;
+  margin-top: 1px;
+  opacity: 0.7;
+}
+
+.auth-discord-hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+
+.auth-discord-hint b {
+  color: var(--text-2);
+  font-weight: 650;
+}
+
+.auth-guest {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin-top: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+}
+
+.auth-guest:active {
+  color: #ffffff;
+}
+
+/* 탭바 4개 · 데스크탑 예측 버튼 */
+.tab .tab-icon {
+  width: 23px;
+  height: 23px;
+}
+
+.rank-btn-icon {
+  width: 16px;
+  height: 16px;
+  opacity: 0.85;
+}
+
+@media (min-width: 1024px) {
+  /* 예측 화면이 열리면 차트 옆의 피드 자리를 대신한다. */
+  .split:has(.predict-pane:not(.is-hidden)) .feed-pane {
+    display: none;
+  }
+
+  .predict-pane {
+    flex: 1 1 55%;
+  }
+
+  .predict-head {
+    padding: 20px 24px 12px;
+  }
+
+  .predict-title {
+    font-size: 24px;
+  }
+
+  .predict-scroll {
+    padding: 4px 24px 28px;
+  }
+
+  .predict-list,
+  .wallet-card,
+  .predict-filters,
+  .predict-demo {
+    max-width: 720px;
+    width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .predict-filters {
+    justify-content: flex-start;
+  }
+
+  .pred-card {
+    padding: 16px 18px 17px;
+  }
+}

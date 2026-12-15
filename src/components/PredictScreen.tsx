@@ -1,0 +1,217 @@
+import { useMemo, useState } from 'react'
+import { ChevronLeft, Plus, Wallet } from 'lucide-react'
+import { cn } from '../lib/format'
+import { pushToast } from '../lib/toast'
+import { usePredictions, type CategoryFilter } from '../hooks/usePredictions'
+import { fmtPoints, wonOf, type BetError, type PayoutError, type PointWallet } from '../lib/predictions'
+import { PredictCard } from './PredictCard'
+import { CreatePredictionSheet, PayoutSheet } from './PredictSheets'
+
+const FILTERS: { value: CategoryFilter; label: string }[] = [
+  { value: 'all', label: '전체' },
+  { value: 'crypto', label: '코인 5·15분' },
+  { value: 'macro', label: '경제·금리' },
+  { value: 'politics', label: '정치·이슈' },
+]
+
+const BET_MESSAGE: Record<BetError, string> = {
+  GUEST: '로그인하면 베팅할 수 있어요',
+  INSUFFICIENT: '포인트가 부족해요',
+  CLOSED: '이미 마감된 예측이에요',
+  AMOUNT: '금액을 다시 확인해 주세요',
+  NETWORK: '베팅을 보내지 못했어요. 잠시 뒤 다시 해 주세요',
+}
+
+interface PredictScreenProps {
+  hidden: boolean
+  desktop: boolean
+  authed: boolean
+  discordId: string | null
+  isAdmin: boolean
+  /** 데스크탑에서 채팅으로 돌아가기 */
+  onBack: () => void
+  onRequireLogin: () => void
+}
+
+export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, onBack, onRequireLogin }: PredictScreenProps) {
+  const state = usePredictions(discordId)
+  const [payoutOpen, setPayoutOpen] = useState(false)
+  const [createOpen, setCreateOpen] = useState(false)
+  const wallet = state.feed?.wallet ?? null
+  // 시험(로컬) 모드는 목업 포인트로 바로 해 볼 수 있고, 서버 모드는 로그인 + 지갑이 필요하다.
+  const canBet = state.mode === 'local' || (authed && !!wallet)
+
+  const placeBet = async (prediction: Parameters<typeof state.bet>[0], side: 'yes' | 'no', amount: number) => {
+    if (state.mode === 'server' && !authed) {
+      onRequireLogin()
+      pushToast(BET_MESSAGE.GUEST)
+      return
+    }
+    const error = await state.bet(prediction, side, amount)
+    if (error) {
+      pushToast(BET_MESSAGE[error], error === 'NETWORK' ? 'error' : 'info')
+      if (error === 'GUEST') onRequireLogin()
+      return
+    }
+    pushToast(`${fmtPoints(amount)} 베팅 완료`, 'success')
+  }
+
+  const resolve = async (prediction: Parameters<typeof state.resolve>[0], outcome: 'yes' | 'no' | 'canceled') => {
+    const error = await state.resolve(prediction, outcome)
+    if (error) {
+      pushToast(error === 'FORBIDDEN' ? '운영자만 정산할 수 있어요' : '정산하지 못했어요', 'error')
+      return
+    }
+    pushToast(outcome === 'canceled' ? '예측을 취소했습니다' : '정산했습니다', 'success')
+  }
+
+  const openPayout = () => {
+    if (state.mode === 'server' && !authed) {
+      onRequireLogin()
+      pushToast(BET_MESSAGE.GUEST)
+      return
+    }
+    setPayoutOpen(true)
+  }
+
+  const payoutError = async (input: { solAddress: string; points: number }): Promise<PayoutError | null> => {
+    const error = await state.requestPayout(input)
+    if (!error) pushToast('환전 신청을 접수했어요', 'success')
+    return error
+  }
+
+  const createPrediction = async (draft: Parameters<typeof state.createPrediction>[0]): Promise<string | null> => {
+    const error = await state.createPrediction(draft)
+    if (!error) pushToast('예측을 추가했습니다', 'success')
+    return error
+  }
+
+  const list = useMemo(() => state.predictions, [state.predictions])
+
+  return (
+    <section className={cn('pane predict-pane', hidden && 'is-hidden')} aria-hidden={hidden || undefined}>
+      <header className="predict-head">
+        <div className="predict-head-main">
+          {desktop ? (
+            <button type="button" className="icon-btn predict-back" onClick={onBack} aria-label="채팅으로">
+              <ChevronLeft size={20} strokeWidth={2.1} />
+            </button>
+          ) : null}
+          <div className="predict-head-text">
+            <h1 className="predict-title">예측</h1>
+            <p className="predict-sub">맞히면 받아요 · 수수료 5%</p>
+          </div>
+        </div>
+        {isAdmin ? (
+          <button type="button" className="ghost-btn predict-add" onClick={() => setCreateOpen(true)}>
+            <Plus size={14} strokeWidth={2.4} aria-hidden="true" />
+            예측 추가
+          </button>
+        ) : null}
+      </header>
+
+      <div className="predict-scroll">
+        <WalletCard wallet={wallet} authed={authed} onLogin={onRequireLogin} onPayout={openPayout} />
+
+        <div className="predict-filters" role="tablist" aria-label="예측 카테고리">
+          {FILTERS.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              role="tab"
+              aria-selected={state.filter === item.value}
+              className={cn('predict-filter', state.filter === item.value && 'is-active')}
+              onClick={() => state.setFilter(item.value)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="predict-list">
+          {state.loading && list.length === 0 ? (
+            <p className="predict-empty">예측을 불러오는 중…</p>
+          ) : list.length === 0 ? (
+            <p className="predict-empty">아직 열린 예측이 없어요</p>
+          ) : (
+            list.map((prediction) => (
+              <PredictCard
+                key={prediction.id}
+                prediction={prediction}
+                bet={state.betOf(prediction.id)}
+                now={state.now}
+                isAdmin={isAdmin}
+                canBet={canBet}
+                busy={state.busy}
+                onBet={(item, side, amount) => void placeBet(item, side, amount)}
+                onResolve={(item, outcome) => void resolve(item, outcome)}
+              />
+            ))
+          )}
+        </div>
+
+        {state.mode === 'local' ? (
+          <p className="predict-demo">
+            시험 화면 · 서버 연결 전이라 이 기기에만 저장돼요
+          </p>
+        ) : null}
+      </div>
+
+      <PayoutSheet
+        open={payoutOpen}
+        wallet={wallet}
+        payouts={state.feed?.payouts ?? []}
+        onClose={() => setPayoutOpen(false)}
+        onSubmit={payoutError}
+      />
+      <CreatePredictionSheet open={createOpen} onClose={() => setCreateOpen(false)} onSubmit={createPrediction} />
+    </section>
+  )
+}
+
+function WalletCard({
+  wallet,
+  authed,
+  onLogin,
+  onPayout,
+}: {
+  wallet: PointWallet | null
+  authed: boolean
+  onLogin: () => void
+  onPayout: () => void
+}) {
+  const showBalance = authed || !!wallet
+  return (
+    <div className={cn('wallet-card', !showBalance && 'is-guest')}>
+      <div className="wallet-top">
+        <span className="wallet-label">
+          <Wallet size={13} strokeWidth={2.2} aria-hidden="true" />내 포인트
+        </span>
+        <span className="wallet-tags">
+          {wallet?.isMember ? <span className="wallet-tag">가입회원</span> : null}
+          {wallet?.hasTag ? <span className="wallet-tag wallet-tag--bitback">[비트백]</span> : null}
+        </span>
+      </div>
+
+      <div className="wallet-balance">
+        {showBalance ? (
+          <>
+            <b className="num">{(wallet?.points ?? 0).toLocaleString('ko-KR')}</b>
+            <span>P</span>
+          </>
+        ) : (
+          <button type="button" className="wallet-login" onClick={onLogin}>
+            디스코드로 로그인하면 포인트가 보여요
+          </button>
+        )}
+      </div>
+
+      <div className="wallet-foot">
+        <span className="wallet-rate">50,000P = {wonOf(50_000).toLocaleString('ko-KR')}원</span>
+        <button type="button" className="wallet-sol" onClick={onPayout}>
+          SOL 환전
+        </button>
+      </div>
+    </div>
+  )
+}

@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, CornerUpLeft, ImagePlus, Settings2, Trophy, X } from 'lucide-react'
 import targetIcon from '../assets/icons/target.png'
+import predictIcon from '../assets/icons/predict.png'
 import type { FeedItem, QuoteRef, SignalItem, SocketStatus } from '../lib/types'
 import { cn } from '../lib/format'
 import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
@@ -52,6 +53,8 @@ interface FeedScreenProps {
   onOpenSignal: (signal: SignalItem) => void
   onShareSignal: () => void
   onSettings: () => void
+  /** 데스크탑: 오른쪽 예측 화면으로 전환 (모바일은 탭바). */
+  onPredict?: () => void
   onLogin: () => void
   onSendChat: (text: string, image?: PreparedImage, quote?: QuoteRef) => Promise<boolean>
   /** Returns true when a guest was sent to login instead of the picker. */
@@ -82,6 +85,7 @@ export function FeedScreen({
   onOpenSignal,
   onShareSignal,
   onSettings,
+  onPredict,
   onLogin,
   onSendChat,
   onRequireLogin,
@@ -337,6 +341,12 @@ export function FeedScreen({
           <LiveBadge status={status} />
         </div>
         <div className="feed-actions">
+          {desktop && onPredict ? (
+            <button type="button" className="rank-btn" onClick={onPredict} aria-label="예측">
+              <img className="rank-btn-icon" src={predictIcon} alt="" aria-hidden="true" draggable={false} />
+              <span>예측</span>
+            </button>
+          ) : null}
           <button type="button" className="rank-btn" onClick={() => setRankingOpen(true)} aria-label="랭킹">
             <Trophy size={15} strokeWidth={2.1} aria-hidden="true" />
             <span>랭킹</span>
