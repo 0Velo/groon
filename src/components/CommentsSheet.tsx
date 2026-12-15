@@ -5,7 +5,8 @@ import { timeAgo } from '../lib/format'
 import { useNow } from '../hooks/useUi'
 import { Sheet } from './Sheet'
 import { Avatar } from './Avatar'
-import { AdminBadge } from './AdminBadge'
+import { ProfileBadge } from './ProfileBadge'
+import { useProfiles } from '../hooks/useProfiles'
 
 interface CommentsSheetProps {
   item: FeedItem | null
@@ -22,6 +23,7 @@ interface CommentsSheetProps {
 export function CommentsSheet({ item, name, authed, isAdmin, onClose, onRequireLogin, loadComments, addComment, deleteComment }: CommentsSheetProps) {
   const now = useNow()
   const [comments, setComments] = useState<FeedComment[]>([])
+  const profiles = useProfiles(comments.map((comment) => comment.author))
   const [loading, setLoading] = useState(false)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
@@ -92,7 +94,7 @@ export function CommentsSheet({ item, name, authed, isAdmin, onClose, onRequireL
                 <div className="comment-body">
                   <div className="comment-meta">
                     <span className="comment-name">{comment.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
-                    {comment.authorIsAdmin ? <AdminBadge /> : null}
+                    <ProfileBadge isAdmin={comment.authorIsAdmin} isMember={profiles[comment.author]?.isMember} />
                     <span className="comment-time">{timeAgo(comment.createdAt, now)}</span>
                     {(mine || isAdmin) ? (
                       <button

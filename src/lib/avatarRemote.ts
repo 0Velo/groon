@@ -41,6 +41,8 @@ export interface PublicProfile {
   nickname: string
   avatarUrl: string | null
   isAdmin: boolean
+  /** 디스코드 `가입회원`(VIP) 역할 = 인증 배지. 뷰가 아직 is_member 를 안 내주면 false. */
+  isMember: boolean
   joinedAt: number | null
 }
 
@@ -65,10 +67,38 @@ export async function isNicknameTaken(nickname: string, excludeId?: string): Pro
 }
 
 interface PublicProfileRow {
+  id?: string
   nickname: string
   avatar_url: string | null
   is_admin?: boolean | null
+  is_member?: boolean | null
   created_at?: string | null
+}
+
+/**
+ * 뷰가 진화해 온 순서대로 컬럼을 시도한다 — is_member(v0.7.4) 가 아직
+ * 반영되지 않은 DB 에서도 앱이 사진·운영자 뱃지를 그대로 보여 줄 수 있게.
+ */
+const PROFILE_FIELD_SETS = [
+  'nickname, avatar_url, is_admin, is_member, created_at',
+  'nickname, avatar_url, is_admin, created_at',
+  'nickname, avatar_url',
+] as const
+
+type ProfileQuery = { data: unknown; error: unknown }
+
+async function selectProfileRows(
+  build: (fields: string) => PromiseLike<ProfileQuery>,
+): Promise<PublicProfileRow[] | null> {
+  for (const fields of PROFILE_FIELD_SETS) {
+    try {
+      const { data, error } = await build(fields)
+      if (!error && data) return data as PublicProfileRow[]
+    } catch {
+      /* try the next, narrower field set */
+    }
+  }
+  return null
 }
 
 function toPublicProfile(row: PublicProfileRow): PublicProfile {
@@ -77,54 +107,64 @@ function toPublicProfile(row: PublicProfileRow): PublicProfile {
     nickname: row.nickname,
     avatarUrl: row.avatar_url ?? null,
     isAdmin: row.is_admin === true,
+    isMember: row.is_member === true,
     joinedAt: Number.isNaN(joined) ? null : joined,
   }
 }
 
 export async function fetchPublicProfile(nickname: string): Promise<PublicProfile | null> {
-  if (!supabase) return null
+  const client = supabase
+  if (!client) return null
   try {
-    const full = await supabase
-      .from('public_profiles')
-      .select('nickname, avatar_url, is_admin, created_at')
-      .ilike('nickname', escapeIlike(nickname.trim()))
-      .limit(1)
-    if (!full.error && full.data?.[0]) return toPublicProfile(full.data[0] as PublicProfileRow)
-    // View not migrated yet (no is_admin/created_at): fall back to basics.
-    const basic = await supabase
-      .from('public_profiles')
-      .select('nickname, avatar_url')
-      .ilike('nickname', escapeIlike(nickname.trim()))
-      .limit(1)
-    if (basic.error || !basic.data?.[0]) return null
-    return toPublicProfile(basic.data[0] as PublicProfileRow)
+    const rows = await selectProfileRows((fields) =>
+      client
+        .from('public_profiles')
+        .select(fields)
+        .ilike('nickname', escapeIlike(nickname.trim()))
+        .limit(1),
+    )
+    if (!rows?.[0]) return null
+    return toPublicProfile(rows[0])
   } catch {
     return null
   }
 }
 
-/** Nickname -> public profile (avatar/admin/join date), guests included. */
+/** Nickname -> public profile (avatar/admin/member/join date), guests included. */
 export async function fetchProfileMap(nicknames: string[]): Promise<Record<string, PublicProfile>> {
-  if (!supabase || nicknames.length === 0) return {}
+  const client = supabase
+  if (!client || nicknames.length === 0) return {}
   try {
-    let rows: PublicProfileRow[] | null = null
-    const full = await supabase
-      .from('public_profiles')
-      .select('nickname, avatar_url, is_admin, created_at')
-      .in('nickname', nicknames)
-    if (!full.error && full.data) rows = full.data as PublicProfileRow[]
-    else {
-      const basic = await supabase
-        .from('public_profiles')
-        .select('nickname, avatar_url')
-        .in('nickname', nicknames)
-      if (!basic.error && basic.data) rows = basic.data as PublicProfileRow[]
-    }
+    const rows = await selectProfileRows((fields) =>
+      client.from('public_profiles').select(fields).in('nickname', nicknames),
+    )
     const map: Record<string, PublicProfile> = {}
     for (const row of rows ?? []) map[row.nickname] = toPublicProfile(row)
     return map
   } catch {
     return {}
+  }
+}
+
+/**
+ * 내 계정의 가입회원 여부 — 설정 상단 프로필 카드의 인증 배지용.
+ * 뷰에 is_member 가 없거나 행이 아직 없으면 null(배지 없음).
+ */
+export async function fetchOwnMembership(): Promise<boolean | null> {
+  if (!supabase) return null
+  try {
+    const { data: auth } = await supabase.auth.getUser()
+    const id = auth.user?.id
+    if (!id) return null
+    const { data, error } = await supabase
+      .from('public_profiles')
+      .select('is_member')
+      .eq('id', id)
+      .maybeSingle()
+    if (error || !data) return null
+    return (data as { is_member?: boolean | null }).is_member === true
+  } catch {
+    return null
   }
 }
 

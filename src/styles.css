@@ -6729,3 +6729,82 @@ body { overscroll-behavior: none; }
     padding: 0 8px 6px 10px;
   }
 }
+
+/* ================================================================ v0.7.4
+   가입회원 인증 배지 · 미가입 기본 배지
+
+   디스코드 `가입회원`(VIP) 역할을 봇이 point_wallets.is_member 로 동기화하고,
+   앱은 public_profiles.is_member 로 읽는다. 세 가지 신분이 한 줄에서
+   서로 구분되되 채팅 흐름을 방해하지 않아야 한다.
+
+   · 운영자    — 기존 `운영자` 캡슐 그대로
+   · 가입회원  — 글자 없는 실버 원형 체크(X·인스타 인증 마크와 같은 인상)
+   · 미가입    — 옅은 회색 아웃라인의 초소형 `기본`, 시선을 끌지 않게 낮춘다 */
+
+.member-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  flex-shrink: 0;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.member-check {
+  display: block;
+  width: 13px;
+  height: 13px;
+  color: #c9c9d0;
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.14));
+}
+
+.member-badge--labeled {
+  gap: 4px;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.member-badge--labeled .member-check {
+  width: 14px;
+  height: 14px;
+}
+
+.member-badge--basic {
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 0.5px solid rgba(255, 255, 255, 0.18);
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  opacity: 0.65;
+}
+
+/* 배지가 생겨도 390px 한 줄은 그대로: 이름만 말줄임되고 배지는 밀리지 않는다. */
+.chat-meta .author-name-btn { min-width: 0; }
+.chat-meta .chat-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comment-meta .comment-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sig-head .member-badge,
+.rank-name .member-badge,
+.comment-meta .member-badge,
+.account-name .member-badge { flex: none; }
+
+/* 랭킹 포디움: 이름만 말줄임, 배지는 3열 폭에서도 잘리지 않게 한 줄에 고정. */
+.rank-podium-name {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+}
+.rank-podium-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

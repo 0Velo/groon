@@ -8,7 +8,8 @@ import { useMarket } from '../hooks/useMarket'
 import { Sheet } from './Sheet'
 import { Segmented } from './Segmented'
 import { Avatar } from './Avatar'
-import { AdminBadge } from './AdminBadge'
+import { ProfileBadge } from './ProfileBadge'
+import { useProfiles } from '../hooks/useProfiles'
 import type { ProfileTarget } from './ProfileDetailSheet'
 import type { FollowsState } from '../hooks/useFollows'
 
@@ -19,6 +20,8 @@ interface RankRow {
   author: string
   avatarUrl: string | null
   isAdmin: boolean
+  /** 가입회원(디스코드 VIP) — public_profiles.is_member */
+  isMember: boolean | null
   total: number
   count: number
   closedCount: number
@@ -99,7 +102,8 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
       if (pnl === null) continue
       const row = map.get(s.author) ?? {
         author: s.author, avatarUrl: s.authorAvatar ?? null,
-        isAdmin: s.authorIsAdmin === true, total: 0, count: 0, closedCount: 0, wins: 0,
+        isAdmin: s.authorIsAdmin === true, isMember: null,
+        total: 0, count: 0, closedCount: 0, wins: 0,
       }
       row.total += pnl
       row.count += 1
@@ -113,6 +117,9 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
 
   // Podium only when there are at least three ranked authors; the list below
   // then starts at 4th place, so nobody is shown twice.
+  // 랭킹에 오른 작성자들의 가입회원 여부 (public_profiles 뷰).
+  const profiles = useProfiles(rows.map((row) => row.author))
+
   const podiumSlots = rows.length >= 3
     ? [{ row: rows[1], rank: 2 }, { row: rows[0], rank: 1 }, { row: rows[2], rank: 3 }]
     : []
@@ -126,8 +133,12 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
     const mine = row.author === name
     const winRate = winRateOf(row)
     const following = follows.isFollowing(row.author)
+    const member = profiles[row.author]?.isMember
     const open = () =>
-      onOpenProfile?.({ author: row.author, avatarUrl: row.avatarUrl, isAdmin: row.isAdmin, mine })
+      onOpenProfile?.({
+        author: row.author, avatarUrl: row.avatarUrl, isAdmin: row.isAdmin,
+        isMember: profiles[row.author]?.isMember, mine,
+      })
     return (
       <div
         key={row.author}
@@ -147,7 +158,7 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
         <span className={cn('rank-num num', rank <= 3 && `rank-num--${rank}`)}>{rank}</span>
         <Avatar name={row.author} size={32} mine={mine} photo={row.avatarUrl} />
         <span className="rank-main">
-          <span className="rank-name">{row.author}{mine ? <span className="me-suffix">(나)</span> : null}{row.isAdmin ? <AdminBadge /> : null}</span>
+          <span className="rank-name">{row.author}{mine ? <span className="me-suffix">(나)</span> : null}<ProfileBadge isAdmin={row.isAdmin} isMember={member} /></span>
           <span className="rank-sub num">타점 {row.count} · 종료 {row.closedCount}{winRate !== null ? ` · 승률 ${winRate}%` : ''}</span>
         </span>
         <span className={cn('rank-total num', row.total > 0 ? 'up' : row.total < 0 ? 'down' : '')}>{fmtPnl(row.total)}</span>
@@ -197,10 +208,18 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
                     type="button" key={row.author}
                     className={cn('rank-podium-slot', `rank-podium--${rank}`)}
                     style={{ animationDelay: `${(rank - 1) * 90}ms` }}
-                    onClick={() => onOpenProfile?.({ author: row.author, avatarUrl: row.avatarUrl, isAdmin: row.isAdmin, mine })}
+                    onClick={() => onOpenProfile?.({
+                      author: row.author, avatarUrl: row.avatarUrl, isAdmin: row.isAdmin,
+                      isMember: profiles[row.author]?.isMember, mine,
+                    })}
                   >
                     <Avatar name={row.author} size={rank === 1 ? 52 : 42} mine={mine} photo={row.avatarUrl} />
-                    <span className="rank-podium-name">{row.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
+                    <span className="rank-podium-name">
+                      <span className="rank-podium-name-text">
+                        {row.author}{mine ? <span className="me-suffix"> (나)</span> : null}
+                      </span>
+                      <ProfileBadge isAdmin={row.isAdmin} isMember={profiles[row.author]?.isMember} />
+                    </span>
                     <span className="rank-podium-sub num">타점 {row.count}{winRate !== null ? ` · 승률 ${winRate}%` : ''}</span>
                     <span className={cn('rank-podium-total num', row.total > 0 ? 'up' : row.total < 0 ? 'down' : '')}>{fmtPnl(row.total)}</span>
                     <span className={cn('rank-podium-bar', `rank-podium-bar--${rank}`)}>{rank}</span>

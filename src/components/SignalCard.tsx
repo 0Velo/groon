@@ -3,7 +3,7 @@ import type { SignalItem, Ticker } from '../lib/types'
 import { cn, clamp, fmtPnl, fmtPrice, precisionFor, timeAgo } from '../lib/format'
 import { baseOf } from '../lib/symbols'
 import { copySourceOf, pnlPct } from '../lib/signal'
-import { AdminBadge } from './AdminBadge'
+import { ProfileBadge } from './ProfileBadge'
 import { Avatar } from './Avatar'
 import { useAnimatedNumber } from '../hooks/useAnimatedNumber'
 import { SocialBar } from './SocialBar'
@@ -15,6 +15,7 @@ interface SignalCardProps {
   now: number
   photo?: string | null
   authorIsAdmin?: boolean
+  authorIsMember?: boolean | null
   onOpenProfile?: () => void
   /** Owner only: open TP/SL edit + close sheet. */
   onManage?: () => void
@@ -40,7 +41,7 @@ interface SignalCardProps {
   copyCount?: number
 }
 
-export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdmin = false, onOpenProfile, onManage, onOpen, onOpenSource, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onCopy, copied = false, copyCount = 0 }: SignalCardProps) {
+export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdmin = false, authorIsMember, onOpenProfile, onManage, onOpen, onOpenSource, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onCopy, copied = false, copyCount = 0 }: SignalCardProps) {
   const closed = signal.status === 'closed'
   const sourceAuthor = copySourceOf(signal)
   const live = price?.last
@@ -115,7 +116,7 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
         >
           <Avatar name={signal.author} size={24} mine={mine} photo={photo} />
           <span className="sig-author">{signal.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
-          {authorIsAdmin ? <AdminBadge /> : null}
+          <ProfileBadge isAdmin={authorIsAdmin} isMember={authorIsMember} />
         </button>
         <span className="sig-time">{timeAgo(signal.createdAt, now)}</span>
         {closed ? (

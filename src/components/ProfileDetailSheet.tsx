@@ -11,7 +11,7 @@ import { useMarket } from '../hooks/useMarket'
 import { useAnimatedNumber } from '../hooks/useAnimatedNumber'
 import { useNow } from '../hooks/useUi'
 import type { FollowsState } from '../hooks/useFollows'
-import { AdminBadge } from './AdminBadge'
+import { ProfileBadge } from './ProfileBadge'
 import { Avatar } from './Avatar'
 import { Sheet } from './Sheet'
 
@@ -19,6 +19,8 @@ export interface ProfileTarget {
   author: string
   avatarUrl?: string | null
   isAdmin?: boolean
+  /** 가입회원(디스코드 VIP) — 공개 프로필 뷰의 is_member. 모르면 undefined. */
+  isMember?: boolean
   joinedAt?: number | null
   mine?: boolean
 }
@@ -139,6 +141,7 @@ export function ProfileDetailSheet({
               ...prev,
               avatarUrl: prev.avatarUrl ?? pub.avatarUrl,
               isAdmin: prev.isAdmin || pub.isAdmin,
+              isMember: prev.isMember ?? pub.isMember,
               joinedAt: prev.joinedAt ?? pub.joinedAt,
             }
           : prev,
@@ -224,7 +227,7 @@ export function ProfileDetailSheet({
         <Avatar name={shown.author} size={72} mine={isMe} photo={shown.avatarUrl ?? null} />
         <div className="profile-detail-name-row">
           <span className="profile-detail-name">{isMe ? `${shown.author} (나)` : shown.author}</span>
-          {shown.isAdmin ? <AdminBadge /> : null}
+          <ProfileBadge isAdmin={shown.isAdmin} isMember={shown.isMember} labeled />
         </div>
         {joined ? <p className="profile-detail-joined">{joined} 가입</p> : null}
         {bio ? <p className="profile-detail-bio">{bio}</p> : null}

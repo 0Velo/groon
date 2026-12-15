@@ -23,6 +23,7 @@ import { ChartScreen } from './components/ChartScreen'
 import { FeedScreen } from './components/FeedScreen'
 import { ProfileSheet } from './components/ProfileSheet'
 import { ProfileDetailSheet, type ProfileTarget } from './components/ProfileDetailSheet'
+import { useOwnMembership } from './hooks/useProfiles'
 import { PredictScreen } from './components/PredictScreen'
 import { isLocalNicknameTaken } from './lib/auth'
 import { isNicknameTaken } from './lib/avatarRemote'
@@ -40,6 +41,8 @@ export default function App() {
   const avatar = useAvatar(auth.session?.email ?? null)
   const feed = useFeed(prices, avatar.photo?.startsWith('http') ? avatar.photo : null, auth.isAdmin)
   const follows = useFollows(feed.name, !!auth.session)
+  // 내 계정의 가입회원(디스코드 VIP) 여부 — 설정 카드·내 프로필의 인증 배지.
+  const isMember = useOwnMembership(auth.session?.email ?? null)
   const { settings, update } = useSettings()
   const desktop = useMediaQuery('(min-width: 1024px)')
   /** 이 기기의 알림 권한 — 설정 화면 힌트와 마스터 토글이 함께 본다. */
@@ -566,6 +569,7 @@ export default function App() {
       onTestNotification={testNotification}
       pushPermission={permission}
       isAdmin={auth.isAdmin}
+      isMember={isMember}
       onOpenAdmin={() => setAdminOpen(true)}
       onOpenProfile={() =>
         auth.session &&
@@ -573,6 +577,7 @@ export default function App() {
           author: auth.session.nickname,
           avatarUrl: avatar.photo,
           isAdmin: auth.isAdmin,
+          isMember: isMember ?? undefined,
           joinedAt: auth.session.createdAt,
           mine: true,
         })

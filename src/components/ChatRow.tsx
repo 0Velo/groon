@@ -5,7 +5,7 @@ import type { ChatItem, SignalItem } from '../lib/types'
 import { cn, timeAgo } from '../lib/format'
 import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
 import { pushToast } from '../lib/toast'
-import { AdminBadge } from './AdminBadge'
+import { ProfileBadge } from './ProfileBadge'
 import { Avatar } from './Avatar'
 import { CloseCard } from './CloseCard'
 import { SocialBar } from './SocialBar'
@@ -19,6 +19,8 @@ interface ChatRowProps {
   grouped?: boolean
   /** Author is the designated admin: show 운영자 text. */
   authorIsAdmin?: boolean
+  /** 가입회원(디스코드 VIP) 여부 — true 인증 체크 · false `기본` · undefined 표시 없음. */
+  authorIsMember?: boolean | null
   onOpenProfile?: () => void
   /** Original signal for a position-close announcement card. */
   replySignal?: SignalItem | null
@@ -37,7 +39,7 @@ interface ChatRowProps {
   onJumpToQuote?: () => void
 }
 
-export function ChatRow({ item, mine, now, photo = null, grouped = false, authorIsAdmin = false, onOpenProfile, replySignal = null, onOpenReply, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onJumpToQuote }: ChatRowProps) {
+export function ChatRow({ item, mine, now, photo = null, grouped = false, authorIsAdmin = false, authorIsMember, onOpenProfile, replySignal = null, onOpenReply, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onJumpToQuote }: ChatRowProps) {
   const [viewerOpen, setViewerOpen] = useState(false)
   // 전체화면 뷰어가 화면을 다 덮는 동안에는 토스트가 가려지므로, 저장 확인은
   // 뷰어 안 버튼이 잠깐 '저장됨'으로 바뀌어 바로 보이게 한다.
@@ -100,6 +102,7 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
           now={now}
           photo={photo}
           authorIsAdmin={authorIsAdmin}
+          authorIsMember={authorIsMember}
           onOpenProfile={onOpenProfile}
           onOpen={onOpenReply}
           onDelete={onDelete}
@@ -158,7 +161,7 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
           <div className="chat-meta">
             <button type="button" className="author-name-btn" onClick={onOpenProfile}>
               <span className="chat-name">{item.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
-              {authorIsAdmin ? <AdminBadge /> : null}
+              <ProfileBadge isAdmin={authorIsAdmin} isMember={authorIsMember} />
             </button>
             <span className="chat-time">{timeAgo(item.createdAt, now)}</span>
             {/* Icons travel as one block so the row's free space stays to the

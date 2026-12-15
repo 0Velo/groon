@@ -8,7 +8,7 @@ import type { NotifyKey, PushPermission, Settings } from '../lib/settings'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { MAX_VISIBLE_TIMEFRAMES, MIN_VISIBLE_TIMEFRAMES, TIMEFRAMES } from '../lib/symbols'
 import type { TimeframeKey } from '../lib/types'
-import { AdminBadge } from './AdminBadge'
+import { ProfileBadge } from './ProfileBadge'
 import { Avatar } from './Avatar'
 import { Toggle } from './Toggle'
 
@@ -39,6 +39,8 @@ interface SettingsScreenProps {
   pushPermission: PushPermission
   /** Admin only: show the admin panel entry. */
   isAdmin?: boolean
+  /** 내 계정의 가입회원 여부 — 상단 프로필 카드의 인증 배지. */
+  isMember?: boolean | null
   onOpenAdmin?: () => void
   onOpenProfile?: () => void
 }
@@ -59,6 +61,7 @@ export function SettingsScreen({
   onTestNotification,
   pushPermission,
   isAdmin = false,
+  isMember = null,
   onOpenAdmin,
   onOpenProfile,
 }: SettingsScreenProps) {
@@ -165,7 +168,7 @@ export function SettingsScreen({
           <div className="account-text">
             <p className="account-name">
               {session ? session.nickname : '로그인하지 않았습니다'}
-              {session && isAdmin ? <AdminBadge variant="operator" /> : null}
+              {session ? <ProfileBadge isAdmin={isAdmin} isMember={isMember} labeled /> : null}
             </p>
             <p className="account-mail">{session ? session.email || (session.discordUsername ? `@${session.discordUsername}` : '디스코드 로그인') : '디스코드로 로그인하면 닉네임과 설정이 이 기기에 남습니다'}</p>
           </div>

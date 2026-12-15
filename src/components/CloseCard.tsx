@@ -3,7 +3,7 @@ import { SocialBar } from './SocialBar'
 import type { ChatItem, SignalItem } from '../lib/types'
 import { fmtPnl, fmtPrice, timeAgo } from '../lib/format'
 import { baseOf } from '../lib/symbols'
-import { AdminBadge } from './AdminBadge'
+import { ProfileBadge } from './ProfileBadge'
 import { Avatar } from './Avatar'
 
 interface CloseCardProps {
@@ -14,6 +14,7 @@ interface CloseCardProps {
   now: number
   photo?: string | null
   authorIsAdmin?: boolean
+  authorIsMember?: boolean | null
   onOpenProfile?: () => void
   onOpen?: () => void
   onDelete?: () => void
@@ -36,7 +37,7 @@ function parseAnnouncement(text: string) {
 }
 
 /** Position-close announcement as a card in signal-card design language. */
-export function CloseCard({ item, signal, mine, now, photo = null, authorIsAdmin = false, onOpenProfile, onOpen, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply }: CloseCardProps) {
+export function CloseCard({ item, signal, mine, now, photo = null, authorIsAdmin = false, authorIsMember, onOpenProfile, onOpen, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply }: CloseCardProps) {
   const parsed = signal ? null : parseAnnouncement(item.text)
   const symbol = signal ? baseOf(signal.instId) : parsed?.symbol ?? ''
   const sideLabel = signal ? (signal.side === 'long' ? '롱' : '숏') : parsed?.sideLabel ?? ''
@@ -77,7 +78,7 @@ export function CloseCard({ item, signal, mine, now, photo = null, authorIsAdmin
         >
           <Avatar name={item.author} size={24} mine={mine} photo={photo} />
           <span className="sig-author">{item.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
-          {authorIsAdmin ? <AdminBadge /> : null}
+          <ProfileBadge isAdmin={authorIsAdmin} isMember={authorIsMember} />
         </button>
         <span className="sig-time">{timeAgo(item.createdAt, now)}</span>
         <span className="close-head-right">

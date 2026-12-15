@@ -273,17 +273,30 @@ alter table public.profiles add column if not exists avatar_url text
 alter table public.feed_items add column if not exists author_avatar text
   check (author_avatar is null or char_length(author_avatar) <= 500);
 
+-- 주의: 이미 만들어진 뷰에 컬럼을 '끼워 넣으면' Postgres 가 42P16 으로 거부한다
+-- (기존 created_at 자리를 is_member 로 이름 바꾸는 것으로 보기 때문). 새 컬럼은
+-- 항상 select 목록 끝에 붙인다.
 create or replace view public.public_profiles
   with (security_invoker = false) as
   select
-    id,
-    nickname,
-    avatar_url,
+    p.id,
+    p.nickname,
+    p.avatar_url,
     -- 뱃지는 운영자 계정(hwangjunseong970@gmail.com)에만 붙인다.
     -- (조회자마다 값이 달라지면 안 되므로 is_operator() 대신 이메일을 직접 본다.)
-    (lower(email) = 'hwangjunseong970@gmail.com') as is_admin,
-    created_at
-  from public.profiles;
+    (lower(p.email) = 'hwangjunseong970@gmail.com') as is_admin,
+    -- 가입회원 뱃지(v0.7.4): 디스코드 로그인 계정의 디스코드 ID로 포인트 원장
+    -- (point_wallets.is_member = 디스코드 `가입회원`/VIP 역할)을 이어 붙인다.
+    -- 이메일·메타데이터는 절대 노출하지 않고 boolean 하나만 내보낸다.
+    p.created_at,
+    coalesce(pw.is_member, false) as is_member
+  from public.profiles p
+  left join auth.users u on u.id = p.id
+  left join public.point_wallets pw
+    on pw.discord_id = coalesce(
+         nullif(u.raw_user_meta_data ->> 'provider_id', ''),
+         nullif(u.raw_user_meta_data ->> 'sub', '')
+       );
 grant select on public.public_profiles to anon, authenticated;
 
 -- 아바타 파일: chat-images/avatars/<uid>.jpg — 본인 파일만 쓰기/수정

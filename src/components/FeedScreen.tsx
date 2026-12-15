@@ -18,7 +18,7 @@ import { LoadBanner } from './LoadBanner'
 import { Segmented } from './Segmented'
 import { SignalCard } from './SignalCard'
 import { prepareChatImage, type PreparedImage } from '../lib/image'
-import { fetchProfileMap, type PublicProfile } from '../lib/avatarRemote'
+import { useProfiles } from '../hooks/useProfiles'
 import type { ProfileTarget } from './ProfileDetailSheet'
 import { SignalManageSheet } from './SignalManageSheet'
 import type { CloseReason } from '../hooks/useFeed'
@@ -126,7 +126,6 @@ export function FeedScreen({
   const [pendingImage, setPendingImage] = useState<PreparedImage | null>(null)
   const [preparingImage, setPreparingImage] = useState(false)
   const [sending, setSending] = useState(false)
-  const [profileMap, setProfileMap] = useState<Record<string, PublicProfile>>({})
   const [commentItem, setCommentItem] = useState<FeedItem | null>(null)
   const [rankingOpen, setRankingOpen] = useState(false)
   const [newBelow, setNewBelow] = useState(false)
@@ -210,16 +209,9 @@ export function FeedScreen({
         ? '타점 버튼으로 첫 진입 구간을 공유해보세요'
         : '첫 메시지를 남겨 대화를 시작해보세요'
 
-  // Other users' profile photos (guests included) via public_profiles view.
-  const authorKey = useMemo(() => [...new Set(items.map((i) => i.author))].sort().join(','), [items])
-  useEffect(() => {
-    if (!authorKey) return
-    let alive = true
-    void fetchProfileMap(authorKey.split(',')).then((map) => {
-      if (alive && Object.keys(map).length) setProfileMap((prev) => ({ ...prev, ...map }))
-    })
-    return () => { alive = false }
-  }, [authorKey])
+  // Other users' profile photos (guests included) + 운영자/가입회원 배지,
+  // 모두 public_profiles 뷰 하나에서 온다.
+  const profileMap = useProfiles(items.map((i) => i.author))
 
   const pinToBottom = (smooth = false, force = false) => {
     const list = listRef.current
@@ -455,11 +447,14 @@ export function FeedScreen({
             const mine = item.author === name || (isAdmin && item.authorIsAdmin === true)
             const authorPhoto = mine ? photo : item.authorAvatar ?? pub?.avatarUrl ?? null
             const authorIsAdmin = item.authorIsAdmin === true || pub?.isAdmin === true || (mine && isAdmin)
+            // 뷰에 행이 없으면(아직 모름) 배지를 그리지 않는다 — 잘못 `기본`을 달지 않게.
+            const authorIsMember = pub ? pub.isMember : undefined
             const openProfile = () =>
               onOpenProfile?.({
                 author: item.author,
                 avatarUrl: authorPhoto,
                 isAdmin: authorIsAdmin,
+                isMember: authorIsMember,
                 joinedAt: pub?.joinedAt ?? null,
                 mine,
               })
@@ -470,6 +465,7 @@ export function FeedScreen({
                 author,
                 avatarUrl: author === name ? photo : sourcePub?.avatarUrl ?? null,
                 isAdmin: sourcePub?.isAdmin === true,
+                isMember: sourcePub ? sourcePub.isMember : undefined,
                 joinedAt: sourcePub?.joinedAt ?? null,
                 mine: author === name,
               })
@@ -483,6 +479,7 @@ export function FeedScreen({
                 photo={authorPhoto}
                 grouped={grouped}
                 authorIsAdmin={authorIsAdmin}
+                authorIsMember={authorIsMember}
                 onOpenProfile={openProfile}
                 replySignal={
                   item.replyTo
@@ -521,6 +518,7 @@ export function FeedScreen({
                 now={now}
                 photo={authorPhoto}
                 authorIsAdmin={authorIsAdmin}
+                authorIsMember={authorIsMember}
                 onOpenProfile={openProfile}
                 onOpenSource={openSourceProfile}
                 onManage={mine && authed && onUpdateSignalLevels ? () => setManageSignal(item) : undefined}
