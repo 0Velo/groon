@@ -24,6 +24,10 @@ export interface ChartDrawings {
   setTool: (tool: DrawTool) => void
   addDrawing: (drawing: Drawing) => void
   eraseDrawing: (id: string) => void
+  /** Snapshot before a drag/resize so one 되돌리기 undoes the whole drag. */
+  beginEdit: () => void
+  /** Live drag update — replaces the shape without pushing history. */
+  editDrawing: (drawing: Drawing) => void
   undo: () => void
   clearAll: () => void
 }
@@ -103,6 +107,28 @@ export function useChartDrawings(instId: string): ChartDrawings {
     commit(previous, false)
   }, [commit])
 
+  /** Remember the current shapes once, before a drag starts moving them. */
+  const beginEdit = useCallback(() => {
+    const stack = historyRef.current.stack
+    stack.push(stateRef.current.drawings)
+    if (stack.length > UNDO_LIMIT) stack.shift()
+    const next: DrawState = { ...stateRef.current, undoDepth: stack.length }
+    stateRef.current = next
+    setState(next)
+  }, [])
+
+  /** Drag frame: swap the shape in place, no history entry. */
+  const editDrawing = useCallback((drawing: Drawing) => {
+    const current = stateRef.current
+    if (!current.drawings.some((item) => item.id === drawing.id)) return
+    const next: DrawState = {
+      ...current,
+      drawings: current.drawings.map((item) => (item.id === drawing.id ? drawing : item)),
+    }
+    stateRef.current = next
+    setState(next)
+  }, [])
+
   const clearAll = useCallback(() => {
     if (!stateRef.current.drawings.length) return
     commit([], true)
@@ -115,6 +141,8 @@ export function useChartDrawings(instId: string): ChartDrawings {
     setTool,
     addDrawing,
     eraseDrawing,
+    beginEdit,
+    editDrawing,
     undo,
     clearAll,
   }

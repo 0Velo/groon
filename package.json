@@ -1,13 +1,14 @@
 {
   "name": "tcapp",
   "private": true,
-  "version": "0.7.1",
+  "version": "0.7.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:chart": "esbuild tests/chart.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/chart.test.mjs --log-level=warning && node node_modules/.cache/chart.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

@@ -50,6 +50,13 @@ export const BAR: Record<TimeframeKey, string> = {
   '1d': '1D', '2d': '2D', '3d': '3D', '1w': '1W', '1M': '1M',
 }
 
+/** Bar length in seconds — used to decide which bar a live tick belongs to. */
+export const BAR_SECONDS: Record<TimeframeKey, number> = {
+  '1m': 60, '3m': 180, '5m': 300, '15m': 900, '30m': 1800,
+  '1h': 3600, '2h': 7200, '4h': 14400, '6h': 21600, '12h': 43200,
+  '1d': 86400, '2d': 172800, '3d': 259200, '1w': 604800, '1M': 2592000,
+}
+
 /** Every OKX candle timeframe, shortest first. */
 export const TIMEFRAMES: { key: TimeframeKey; label: string }[] = [
   { key: '1m', label: '1m' }, { key: '3m', label: '3m' }, { key: '5m', label: '5m' },

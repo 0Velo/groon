@@ -6299,9 +6299,26 @@ body { overscroll-behavior: none; }
 .draw-bar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 3px;
   flex: none;
   padding: 0 8px 6px;
+}
+
+.draw-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-width: 0;
+}
+
+.draw-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  margin-left: auto;
 }
 
 .draw-btn {
@@ -6489,6 +6506,190 @@ body { overscroll-behavior: none; }
 .draw-preview-dot {
   fill: #ffffff;
   pointer-events: none;
+}
+
+/* v0.7.2 — 박스 · 세로선 · 메모 · 롱/숏 손익비 */
+
+.draw-rect-fill {
+  fill: rgba(255, 255, 255, 0.055);
+  stroke: rgba(255, 255, 255, 0.42);
+  stroke-width: 1;
+  shape-rendering: geometricPrecision;
+}
+
+.draw-shape.is-hover .draw-rect-fill {
+  stroke: #ffffff;
+  fill: rgba(255, 255, 255, 0.1);
+}
+
+.draw-vline-label {
+  fill: rgba(255, 255, 255, 0.6);
+  font-family: var(--font);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.72);
+  stroke-width: 3px;
+}
+
+.draw-shape.is-hover .draw-vline-label {
+  fill: #ffffff;
+}
+
+.draw-note-text {
+  fill: #ffffff;
+  font-family: var(--font);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.78);
+  stroke-width: 3px;
+}
+
+.draw-rr-win {
+  fill: rgba(48, 209, 88, 0.16);
+}
+
+.draw-rr-loss {
+  fill: rgba(255, 69, 58, 0.16);
+}
+
+.draw-rr-entry {
+  stroke: rgba(255, 255, 255, 0.92);
+  stroke-width: 1.2;
+}
+
+.draw-rr-tp {
+  stroke: var(--green);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.draw-rr-sl {
+  stroke: var(--red);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.draw-rr-pct {
+  font-family: var(--font);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.draw-rr-pct.is-win {
+  fill: var(--green);
+}
+
+.draw-rr-pct.is-loss {
+  fill: var(--red);
+}
+
+.draw-rr-price {
+  fill: rgba(255, 255, 255, 0.66);
+  font-family: var(--font);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.draw-rr-badge rect {
+  fill: rgba(12, 12, 14, 0.88);
+  stroke: rgba(255, 255, 255, 0.26);
+  stroke-width: 0.75;
+}
+
+.draw-rr-badge text {
+  fill: #ffffff;
+  font-family: var(--font);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.draw-handle {
+  fill: #0d0d0f;
+  stroke: rgba(255, 255, 255, 0.9);
+  stroke-width: 1.2;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.draw-handle--width {
+  cursor: ew-resize;
+}
+
+/* 핸들은 이동 모드에서만 잡힌다 — 그리기 탭과 겹치지 않게. */
+.draw-layer .draw-handle {
+  pointer-events: none;
+}
+
+.draw-layer.is-move .draw-handle {
+  pointer-events: all;
+}
+
+.draw-layer.is-move .draw-handle:active {
+  fill: #ffffff;
+}
+
+.draw-rr.is-hover .draw-rr-entry,
+.draw-rr.is-hover .draw-rr-tp,
+.draw-rr.is-hover .draw-rr-sl {
+  stroke-width: 2;
+}
+
+.draw-preview-fill {
+  fill: rgba(255, 255, 255, 0.05);
+  stroke: rgba(255, 255, 255, 0.34);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  pointer-events: none;
+}
+
+.draw-text-input {
+  position: absolute;
+  z-index: 6;
+  width: 122px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  background: rgba(12, 12, 14, 0.94);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  outline: none;
+}
+
+.draw-text-input::placeholder {
+  color: var(--text-3);
+}
+
+@media (max-width: 430px) {
+  .draw-bar {
+    padding: 0 6px 5px;
+    gap: 2px;
+  }
+
+  .draw-tools,
+  .draw-actions {
+    gap: 2px;
+  }
+
+  .draw-bar-gap {
+    margin: 0 1px;
+  }
+
+  /* 열 개 도구가 390px 한 줄에 들어가도록 조금 줄인다. */
+  .draw-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
 }
 
 @media (min-width: 1024px) {

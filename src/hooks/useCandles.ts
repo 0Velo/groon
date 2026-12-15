@@ -3,6 +3,7 @@ import type { Candle, TimeframeKey } from '../lib/types'
 import { BAR } from '../lib/symbols'
 import { fetchCandles } from '../lib/okx'
 import { OkxSocket } from '../lib/okxSocket'
+import { mergeCandle } from '../lib/liveCandle'
 
 interface CacheEntry {
   at: number
@@ -11,17 +12,8 @@ interface CacheEntry {
 
 const cache = new Map<string, CacheEntry>()
 
-function mergeCandle(list: Candle[], candle: Candle): Candle[] {
-  if (!list.length) return [candle]
-  const last = list[list.length - 1]
-  if (candle.time === last.time) return [...list.slice(0, -1), { ...last, ...candle }]
-  if (candle.time > last.time) return [...list, candle].slice(-400)
-  const index = list.findIndex((c) => c.time === candle.time)
-  if (index < 0) return list
-  const next = list.slice()
-  next[index] = { ...next[index], ...candle }
-  return next
-}
+/** Closed bars can be restitched by the socket; a slow REST pass keeps them honest. */
+const RESYNC_MS = 60_000
 
 export type CandleState = 'loading' | 'ready' | 'error'
 
@@ -52,24 +44,27 @@ export function useCandles(
       setState('loading')
     }
 
-    fetchCandles(instId, timeframe)
-      .then((list) => {
-        if (!alive) return
-        cache.set(key, { at: Date.now(), candles: list })
-        setCandles(list)
-        setState('ready')
-      })
-      .catch(() => {
-        if (!alive) return
-        if (cached) {
-          setCandles(cached.candles)
-          setState('ready')
-        } else {
-          setState('error')
-        }
-      })
+    let loaded = Boolean(cached)
 
-    // Live last candle for the visible instrument.
+    const pull = () =>
+      fetchCandles(instId, timeframe)
+        .then((list) => {
+          if (!alive || !list.length) return
+          loaded = true
+          cache.set(key, { at: Date.now(), candles: list })
+          setCandles(list)
+          setState('ready')
+        })
+        .catch(() => {
+          // A failed resync must not blank a chart that is already drawing.
+          if (!alive || loaded) return
+          setState('error')
+        })
+
+    pull()
+
+    // Live last candle for the visible instrument. OKX serves `candle*` on its
+    // `business` websocket; OkxSocket routes the subscription there.
     const socket = new OkxSocket()
     socket.onCandle = (socketInstId, socketBar, candle) => {
       if (!alive || socketInstId !== instId || socketBar !== bar) return
@@ -78,8 +73,13 @@ export function useCandles(
     socket.start()
     socket.subscribe(`candle${bar}`, instId)
 
+    // The socket can fall silent without closing; a slow refetch catches new
+    // bars, exchange-side fixes and anything missed while the tab slept.
+    const resync = window.setInterval(pull, RESYNC_MS)
+
     return () => {
       alive = false
+      window.clearInterval(resync)
       socket.stop()
     }
   }, [instId, timeframe, attempt])

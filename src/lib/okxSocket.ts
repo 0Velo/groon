@@ -5,32 +5,57 @@ interface Subscription {
   instId: string
 }
 
-const URLS = ['wss://ws.okx.com:8443/ws/v5/public', 'wss://ws.okx.com/ws/v5/public', 'wss://wsaws.okx.com:8443/ws/v5/public']
-
 /**
- * One OKX public websocket. Subscribes to tickers and candles, reconnects on
- * its own and rotates hosts when a host cannot be reached.
+ * OKX v5 splits its channels over two gateways: tickers on `public`, candles on
+ * `business` (subscribing `candle*` on `public` is answered with error 64001
+ * and no data — that is why the candles used to stand still). Port 8443 is
+ * being retired by OKX, so the 443 hosts come first and the AWS mirror is the
+ * fallback.
  */
-export class OkxSocket {
+const ENDPOINTS = {
+  public: ['wss://ws.okx.com/ws/v5/public', 'wss://wsaws.okx.com/ws/v5/public'],
+  business: ['wss://ws.okx.com/ws/v5/business', 'wss://wsaws.okx.com/ws/v5/business'],
+} as const
+
+type EndpointKind = keyof typeof ENDPOINTS
+
+/** `candle15m` → business, `tickers` → public. Exported for the tests. */
+export function endpointFor(channel: string): EndpointKind {
+  return channel.startsWith('candle') ? 'business' : 'public'
+}
+
+interface SocketMessage {
+  event?: string
+  arg?: { channel?: string; instId?: string }
+  data?: string[][]
+}
+
+type CandleHandler = (instId: string, bar: string, candle: Candle) => void
+type TickerHandler = (instId: string, raw: Record<string, string>) => void
+
+/** One websocket to one gateway: own reconnect/backoff and host rotation. */
+class Link {
   private ws: WebSocket | null = null
-  private subscriptions = new Map<string, Subscription>()
   private hostIndex = 0
   private attempts = 0
   private pingTimer: number | null = null
   private retryTimer: number | null = null
   private stopped = false
+  private subscriptions = new Map<string, Subscription>()
 
   status: SocketStatus = 'offline'
-  onStatus: ((status: SocketStatus) => void) | null = null
-  onTicker: ((instId: string, raw: Record<string, string>) => void) | null = null
-  onCandle: ((instId: string, bar: string, candle: Candle) => void) | null = null
 
-  start(): void {
-    this.stopped = false
-    this.connect()
+  constructor(
+    private urls: readonly string[],
+    private handle: (msg: SocketMessage) => void,
+    private onChange: () => void,
+  ) {}
+
+  get hasSubscriptions(): boolean {
+    return this.subscriptions.size > 0
   }
 
-  subscribe(channel: string, instId: string): void {
+  add(channel: string, instId: string): void {
     const key = `${channel}:${instId}`
     if (this.subscriptions.has(key)) return
     const sub = { channel, instId }
@@ -38,6 +63,11 @@ export class OkxSocket {
     if (this.ws?.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify({ op: 'subscribe', args: [sub] }))
     }
+  }
+
+  start(): void {
+    this.stopped = false
+    this.connect()
   }
 
   stop(): void {
@@ -58,17 +88,17 @@ export class OkxSocket {
   private setStatus(status: SocketStatus): void {
     if (this.status === status) return
     this.status = status
-    this.onStatus?.(status)
+    this.onChange()
   }
 
   private connect(): void {
-    if (this.stopped) return
+    if (this.stopped || !this.subscriptions.size) return
     if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) return
 
     this.setStatus('connecting')
     let socket: WebSocket
     try {
-      socket = new WebSocket(URLS[this.hostIndex % URLS.length])
+      socket = new WebSocket(this.urls[this.hostIndex % this.urls.length])
     } catch {
       this.scheduleReconnect()
       return
@@ -90,45 +120,14 @@ export class OkxSocket {
 
     socket.onmessage = (event) => {
       if (typeof event.data !== 'string' || event.data === 'pong') return
-      let msg: {
-        event?: string
-        arg?: { channel?: string; instId?: string }
-        data?: string[][]
-      }
+      let msg: SocketMessage
       try {
-        msg = JSON.parse(event.data)
+        msg = JSON.parse(event.data) as SocketMessage
       } catch {
         return
       }
-      const channel = msg.arg?.channel
-      const instId = msg.arg?.instId
-      if (!channel || !instId || !msg.data?.length) return
-
-      if (channel === 'tickers') {
-        const row: Record<string, string> = {}
-        const data = msg.data[0] as unknown
-        if (data && typeof data === 'object') {
-          for (const [k, v] of Object.entries(data as Record<string, unknown>)) {
-            if (typeof v === 'string') row[k] = v
-          }
-        }
-        this.onTicker?.(instId, row)
-        return
-      }
-
-      if (channel.startsWith('candle')) {
-        const bar = channel.slice('candle'.length)
-        for (const k of msg.data) {
-          this.onCandle?.(instId, bar, {
-            time: Math.floor(Number(k[0]) / 1000),
-            open: Number(k[1]),
-            high: Number(k[2]),
-            low: Number(k[3]),
-            close: Number(k[4]),
-            volume: Number(k[5]),
-          })
-        }
-      }
+      if (!msg.arg?.channel || !msg.arg?.instId) return
+      this.handle(msg)
     }
 
     socket.onclose = () => {
@@ -157,5 +156,93 @@ export class OkxSocket {
     this.attempts += 1
     const delay = Math.min(15000, 800 * Math.pow(1.7, Math.min(this.attempts, 6)))
     this.retryTimer = window.setTimeout(() => this.connect(), delay)
+  }
+}
+
+/**
+ * One OKX market feed. Tickers open the `public` socket, candles open the
+ * `business` socket; both reconnect on their own and rotate hosts when a host
+ * cannot be reached. `status` is open while either socket is up.
+ */
+export class OkxSocket {
+  private links: Record<EndpointKind, Link>
+  private started = false
+
+  status: SocketStatus = 'offline'
+  onStatus: ((status: SocketStatus) => void) | null = null
+  onTicker: TickerHandler | null = null
+  onCandle: CandleHandler | null = null
+
+  constructor() {
+    const handleTicker = (instId: string, row: Record<string, string>) => this.onTicker?.(instId, row)
+    const handleCandle = (instId: string, bar: string, candle: Candle) => this.onCandle?.(instId, bar, candle)
+    const route = () => (msg: SocketMessage) => {
+      const channel = msg.arg?.channel
+      const instId = msg.arg?.instId
+      if (!channel || !instId || !msg.data?.length) return
+
+      if (channel === 'tickers') {
+        const data = msg.data[0] as unknown
+        if (!data || typeof data !== 'object') return
+        const row: Record<string, string> = {}
+        for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+          if (typeof value === 'string') row[key] = value
+        }
+        handleTicker(instId, row)
+        return
+      }
+
+      if (channel.startsWith('candle')) {
+        const bar = channel.slice('candle'.length)
+        for (const k of msg.data) {
+          handleCandle(instId, bar, {
+            time: Math.floor(Number(k[0]) / 1000),
+            open: Number(k[1]),
+            high: Number(k[2]),
+            low: Number(k[3]),
+            close: Number(k[4]),
+            volume: Number(k[5]),
+          })
+        }
+      }
+    }
+    const refresh = () => this.refreshStatus()
+    this.links = {
+      public: new Link(ENDPOINTS.public, route(), refresh),
+      business: new Link(ENDPOINTS.business, route(), refresh),
+    }
+  }
+
+  private refreshStatus(): void {
+    const states = [this.links.public.status, this.links.business.status]
+    const next: SocketStatus = states.includes('open')
+      ? 'open'
+      : states.includes('connecting')
+        ? 'connecting'
+        : 'offline'
+    if (this.status === next) return
+    this.status = next
+    this.onStatus?.(next)
+  }
+
+  start(): void {
+    this.started = true
+    // Tickers are needed on every screen; the candle socket opens once a
+    // candle channel is actually subscribed.
+    this.links.public.start()
+    if (this.links.business.hasSubscriptions) this.links.business.start()
+    this.refreshStatus()
+  }
+
+  subscribe(channel: string, instId: string): void {
+    const link = this.links[endpointFor(channel)]
+    link.add(channel, instId)
+    if (this.started) link.start()
+  }
+
+  stop(): void {
+    this.started = false
+    this.links.public.stop()
+    this.links.business.stop()
   }
 }

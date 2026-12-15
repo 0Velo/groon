@@ -73,7 +73,21 @@ export function ChartScreen({
   }, [drawTool, setDrawTool])
 
   const drawHint =
-    drawTool === 'move' ? null : drawTool === 'hline' ? '탭해서 가로선' : drawTool === 'erase' ? '선을 탭해 삭제' : '시작점 → 끝점'
+    drawTool === 'move'
+      ? null
+      : drawTool === 'hline'
+        ? '탭해서 가로선'
+        : drawTool === 'vline'
+          ? '탭해서 세로선'
+          : drawTool === 'text'
+            ? '탭해서 메모'
+            : drawTool === 'erase'
+              ? '선을 탭해 삭제'
+              : drawTool === 'longRR'
+                ? '진입가 → 목표가'
+                : drawTool === 'shortRR'
+                  ? '진입가 → 목표가'
+                  : '시작점 → 끝점'
 
   const ticker = prices[instId]
   const price = ticker?.last
@@ -289,8 +303,12 @@ export function ChartScreen({
               showLevels={showLevels}
               tool={draw.tool}
               drawings={draw.drawings}
+              livePrice={price}
+              liveTs={ticker?.ts}
               onAddDrawing={draw.addDrawing}
               onEraseDrawing={draw.eraseDrawing}
+              onEditDrawing={draw.editDrawing}
+              onBeginEdit={draw.beginEdit}
             />
           ) : null}
           {state === 'loading' ? (
