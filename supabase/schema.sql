@@ -120,8 +120,8 @@ create policy "feed_items_insert_authenticated"
   to authenticated
   with check (
     auth.jwt() -> 'user_metadata' ->> 'nickname' = author
-    -- ADMIN badge cannot be spoofed: snapshot must match the admin email.
-    and author_is_admin = (lower(auth.jwt() ->> 'email') = 'admin@chartmate.app')
+    -- 운영자 표식(배지)은 운영자만 달 수 있다. 일반 회원은 false 로만 쓴다.
+    and (author_is_admin = false or public.is_operator())
   );
 
 -- UPDATE/DELETE 정책 없음 = 차단.
@@ -376,7 +376,7 @@ create policy "feed_items_update_own_signal"
   with check (
     kind = 'signal'
     and auth.jwt() -> 'user_metadata' ->> 'nickname' = author
-    and author_is_admin = (lower(auth.jwt() ->> 'email') = 'admin@chartmate.app')
+    and (author_is_admin = false or public.is_operator())
   );
 
 create or replace function public.feed_items_guard_update()
@@ -458,7 +458,7 @@ create policy "feed_comments_insert_authenticated"
   to authenticated
   with check (
     auth.jwt() -> 'user_metadata' ->> 'nickname' = author
-    and author_is_admin = (lower(auth.jwt() ->> 'email') = 'admin@chartmate.app')
+    and (author_is_admin = false or public.is_operator())
   );
 drop policy if exists "feed_comments_delete_own_or_admin" on public.feed_comments;
 create policy "feed_comments_delete_own_or_admin"
