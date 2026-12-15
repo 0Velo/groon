@@ -57,12 +57,18 @@ export function SignalManageSheet({ signal, price, onClose, onSaveLevels, onClos
     const sl = Number(slText)
     if (!Number.isFinite(tp) || tp <= 0) return '익절가를 입력해 주세요'
     if (!Number.isFinite(sl) || sl <= 0) return '손절가를 입력해 주세요'
-    if (signal.side === 'long' && !(tp > signal.entry && signal.entry > sl))
-      return '롱은 익절가 > 진입가 > 손절가여야 해요'
-    if (signal.side === 'short' && !(tp < signal.entry && signal.entry < sl))
-      return '숏은 익절가 < 진입가 < 손절가여야 해요'
+    // 실제 거래소처럼 '지금 가격'을 기준으로 본다. 진입가를 기준으로 잠그면
+    // 수익 중일 때 손절가를 진입가 위(본절·수익 보호)로 올릴 수 없다.
+    //   수익 중: tp > 현재가 > sl  — 손절가를 진입가 위로 올려 이익을 지킨다
+    //   손실 중: 현재가보다 먼 쪽에 목표·손절 — 본절 탈출 목표가(tp = 진입가)도 가능
+    const ref = live ?? signal.entry
+    const refLabel = live === undefined ? '진입가' : '현재가'
+    if (signal.side === 'long' && !(tp > ref && ref > sl))
+      return `롱은 익절가 > ${refLabel} > 손절가여야 해요`
+    if (signal.side === 'short' && !(tp < ref && ref < sl))
+      return `숏은 익절가 < ${refLabel} < 손절가여야 해요`
     return null
-  }, [signal, tpText, slText])
+  }, [signal, tpText, slText, live])
 
   if (!signal) return null
   const precision = precisionFor(live ?? signal.entry)

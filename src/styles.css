@@ -2518,19 +2518,40 @@ input {
 .image-viewer {
   position: fixed;
   inset: 0;
-  z-index: 90;
+  z-index: 200;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 0;
+  background: #000000;
+  animation: fadeIn 0.16s ease-out;
+  overscroll-behavior: contain;
 }
 .image-viewer-img {
   position: relative;
-  max-width: 100%;
-  max-height: 100%;
-  border-radius: 14px;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100vw;
+  max-height: 100vh;
+  max-height: 100dvh;
+  border-radius: 0;
   object-fit: contain;
-  animation: authPop 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+  background: #000000;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  animation: viewerZoom 0.22s var(--ease-out) both;
+}
+@keyframes viewerZoom {
+  from {
+    opacity: 0;
+    transform: scale(1.015);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 .image-viewer-close {
   position: absolute;
@@ -2677,7 +2698,6 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .settings-row { min-height: 52px; }
 .settings-row-hint { color: var(--text-3); }
 .toast { max-width: calc(100vw - 40px); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 14px 36px rgba(0,0,0,.55); text-align:center; line-height:1.35; }
-.image-viewer .confirm-backdrop { backdrop-filter: blur(10px); background: rgba(0,0,0,.82); }
 @media (max-width: 380px) {
   .share-btn { padding: 0 10px; }
   .quote-price { font-size: 25px; }
@@ -6224,4 +6244,33 @@ body { overscroll-behavior: none; }
 .sig-copy-row {
   margin-top: 4px;
   padding-block: 6px;
+}
+
+/* ================================================================ v0.6.9
+   본절·수익 보호 타점(손절가가 진입가 너머로 올라간 상태) 바 —
+   가격 축에 진입가까지 넣어 마커가 0%에 붙지 않게 하고, 진입~손절
+   구간은 손실 빨강 대신 무채색(이미 확보한 자리)으로 그린다.
+   채팅 사진 뷰어는 body 로 포털되어 뷰포트 전체를 순수 블랙으로 덮는다. */
+
+.sig-track-wrap.is-long .sig-track-zone.is-guard {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.16));
+}
+
+.sig-track-wrap.is-short .sig-track-zone.is-guard {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04));
+}
+
+/* 진입가가 축 끝(0% / 100%)에 걸리면 헤어라인을 레일 안쪽으로 붙인다. */
+.sig-track-entry.is-edge-start {
+  transform: translate(0, -50%);
+}
+
+.sig-track-entry.is-edge-end {
+  transform: translate(-100%, -50%);
+}
+
+/* 저장 직후 1.6초 — 버튼이 '저장됨 ✓'으로 바뀐다(전체화면 뷰어가 토스트를 덮으므로). */
+.image-viewer-save.is-saved {
+  background: rgba(74, 74, 78, 0.92);
+  color: #ffffff;
 }

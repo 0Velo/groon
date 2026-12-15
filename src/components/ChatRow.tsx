@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react'
-import { Download, MoreHorizontal, Trash2, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Check, Download, MoreHorizontal, Trash2, X } from 'lucide-react'
 import type { ChatItem, SignalItem } from '../lib/types'
 import { cn, timeAgo } from '../lib/format'
 import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
@@ -38,6 +39,9 @@ interface ChatRowProps {
 
 export function ChatRow({ item, mine, now, photo = null, grouped = false, authorIsAdmin = false, onOpenProfile, replySignal = null, onOpenReply, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onJumpToQuote }: ChatRowProps) {
   const [viewerOpen, setViewerOpen] = useState(false)
+  // 전체화면 뷰어가 화면을 다 덮는 동안에는 토스트가 가려지므로, 저장 확인은
+  // 뷰어 안 버튼이 잠깐 '저장됨'으로 바뀌어 바로 보이게 한다.
+  const [saved, setSaved] = useState(false)
   const viewerId = useId()
   // A plain message with no likes/comments keeps its action row collapsed so
   // consecutive short chats stay tight; hover, keyboard focus or a tap reveals it.
@@ -80,6 +84,8 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
     document.body.appendChild(link)
     link.click()
     link.remove()
+    setSaved(true)
+    window.setTimeout(() => setSaved(false), 1600)
     pushToast('사진을 저장했습니다', 'success')
   }
 
@@ -200,7 +206,10 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
           <button
             type="button"
             className="chat-image-btn"
-            onClick={() => setViewerOpen(true)}
+            onClick={() => {
+              setSaved(false)
+              setViewerOpen(true)
+            }}
             aria-label="사진 크게 보기"
           >
             <img className="chat-image" src={item.imageUrl} alt="채팅 사진" loading="lazy" />
@@ -211,25 +220,49 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
             <SocialBar likeCount={likeCount} liked={liked} commentCount={commentCount} onLike={onLike} onComments={onComments} onReply={onReply} className="social-bar--chat" />
           </div>
         ) : null}
-        {viewerOpen && item.imageUrl ? (
-          <div className="image-viewer" role="dialog" aria-modal="true" aria-label="사진">
-            <div className="confirm-backdrop" onClick={() => setViewerOpen(false)} aria-hidden="true" />
-            <img className="image-viewer-img" src={item.imageUrl} alt="채팅 사진" />
-            <button type="button" className="image-viewer-save" onClick={saveImage}>
-              <Download size={15} strokeWidth={2.1} aria-hidden="true" />
-              저장
-            </button>
-            <button
-              type="button"
-              className="image-viewer-close"
-              onClick={() => setViewerOpen(false)}
-              aria-label="닫기"
-            >
-              <X size={20} strokeWidth={2} />
-            </button>
-          </div>
-        ) : null}
       </div>
+      {/* 뷰어는 body 로 포털한다 — 카드의 transform·스크롤·스택 컨텍스트에 갇히지 않고
+          뷰포트 전체를 덮어야 진짜 전체화면이 된다. 탭(배경·이미지)이나 ESC 로 닫힌다. */}
+      {viewerOpen && item.imageUrl
+        ? createPortal(
+            <div
+              className="image-viewer"
+              role="dialog"
+              aria-modal="true"
+              aria-label="사진"
+              onClick={() => setViewerOpen(false)}
+            >
+              <img className="image-viewer-img" src={item.imageUrl} alt="채팅 사진" draggable={false} />
+              <button
+                type="button"
+                className={cn('image-viewer-save', saved && 'is-saved')}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  saveImage()
+                }}
+              >
+                {saved ? (
+                  <Check size={15} strokeWidth={2.6} aria-hidden="true" />
+                ) : (
+                  <Download size={15} strokeWidth={2.1} aria-hidden="true" />
+                )}
+                {saved ? '저장됨' : '저장'}
+              </button>
+              <button
+                type="button"
+                className="image-viewer-close"
+                onClick={(event) => {
+                  event.stopPropagation()
+                  setViewerOpen(false)
+                }}
+                aria-label="닫기"
+              >
+                <X size={20} strokeWidth={2} />
+              </button>
+            </div>,
+            document.body,
+          )
+        : null}
     </article>
   )
 }

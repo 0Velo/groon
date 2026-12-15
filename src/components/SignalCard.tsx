@@ -53,12 +53,19 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
   const beam = !closed && (authorIsAdmin ? 'is-beam-admin' : pnl !== null && pnl >= 5 ? 'is-beam-profit' : null)
   const precision = precisionFor(live ?? signal.entry)
   const stopped = !closed && live !== undefined && (signal.side === 'long' ? live <= signal.sl : live >= signal.sl)
+  // 본절·수익 보호 타점 — 손절가가 진입가 위(롱) / 아래(숏)로 올라간 상태.
+  // 진입~손절 구간이 손실이 아니라 이미 확보한 구간이므로 빨강 대신 무채색으로 그린다.
+  const guarded = signal.side === 'long' ? signal.sl >= signal.entry : signal.sl <= signal.entry
   // Price axis, low → high. Long: 손절 left, 목표 right. Short mirrors:
   // 목표 left, 손절 right — the marker always moves with the actual price.
-  const axisLo = Math.min(signal.sl, signal.tp)
-  const axisHi = Math.max(signal.sl, signal.tp)
+  // 진입가까지 축에 넣는다 — 손절가를 진입가 위로 올리면 진입가가 SL~TP 밖으로
+  // 나가 헤어라인이 0%에 붙고 손실 구간이 0px 로 찌그러지기 때문.
+  const axisLo = Math.min(signal.sl, signal.tp, signal.entry)
+  const axisHi = Math.max(signal.sl, signal.tp, signal.entry)
   const posOf = (value: number) => clamp(((value - axisLo) / (axisHi - axisLo || 1)) * 100, 0, 100)
   const entryPos = posOf(signal.entry)
+  // 진입가가 축 끝에 걸리면 헤어라인이 레일 밖으로 반쯤 걸리므로 안쪽으로 붙인다.
+  const entryEdge = entryPos <= 0.5 ? 'is-edge-start' : entryPos >= 99.5 ? 'is-edge-end' : null
   const slPos = posOf(signal.sl)
   const tpPos = posOf(signal.tp)
   const markerPrice = closed ? signal.closePrice : live
@@ -67,6 +74,9 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
     left: `${Math.min(from, to)}%`,
     width: `${Math.abs(to - from)}%`,
   })
+  // 보상 구간은 위험이 끝나는 자리에서 시작한다 — 손절가가 진입가 너머로 올라가면
+  // 그만큼이 이미 확보한 구간이라 목표 존이 진입가부터 겹쳐 덮지 않는다.
+  const rewardFrom = guarded ? slPos : entryPos
   // Signed price move from here to each level (long: 손절 -, 목표 +; short flips).
   const distTo = (level: number) =>
     markerPrice === undefined || markerPrice === 0 ? null : ((level - markerPrice) / markerPrice) * 100
@@ -158,21 +168,17 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
         </span>
       </div>
 
-      {/* 손절 · 진입 · 목표 — 아래 바와 같은 순서(숏은 좌우가 뒤집힌다)로 놓아
-          왼쪽부터 위험 · 기준 · 보상으로 읽히게 한다. */}
+      {/* 손절 · 진입 · 목표 — 아래 바와 같은 순서로 놓아 왼쪽부터
+          위험 · 기준 · 보상으로 읽히게 한다. 값이 같은 방향으로만 정렬하면
+          (숏은 좌우가 뒤집힌다) 본절 보호 타점에서도 라벨과 마커가 어긋나지 않는다. */}
       <div className={cn('sig-axis', closed && 'is-closed')}>
-        {(signal.side === 'long'
-          ? [
-              { key: 'sl', label: '손절', value: signal.sl, dist: distSl, tone: 'is-loss' },
-              { key: 'entry', label: '진입', value: signal.entry, dist: null, tone: 'is-entry' },
-              { key: 'tp', label: '목표', value: signal.tp, dist: distTp, tone: 'is-profit' },
-            ]
-          : [
-              { key: 'tp', label: '목표', value: signal.tp, dist: distTp, tone: 'is-profit' },
-              { key: 'entry', label: '진입', value: signal.entry, dist: null, tone: 'is-entry' },
-              { key: 'sl', label: '손절', value: signal.sl, dist: distSl, tone: 'is-loss' },
-            ]
-        ).map((level) => (
+        {[
+          { key: 'sl', label: '손절', value: signal.sl, dist: distSl, tone: 'is-loss' },
+          { key: 'entry', label: '진입', value: signal.entry, dist: null, tone: 'is-entry' },
+          { key: 'tp', label: '목표', value: signal.tp, dist: distTp, tone: 'is-profit' },
+        ]
+          .sort((a, b) => a.value - b.value)
+          .map((level) => (
           <span key={level.key} className={cn('sig-axis-level', level.tone)}>
             <span className="sig-axis-label">{level.label}</span>
             <span className="sig-axis-value num">{fmtPrice(level.value, precision)}</span>
@@ -189,13 +195,13 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
       >
         <span className="sig-track">
           <span className="sig-track-rail">
-            <span className="sig-track-zone is-loss" style={zone(entryPos, slPos)} />
-            <span className="sig-track-zone is-profit" style={zone(entryPos, tpPos)} />
+            <span className={cn('sig-track-zone', guarded ? 'is-guard' : 'is-loss')} style={zone(entryPos, slPos)} />
+            <span className="sig-track-zone is-profit" style={zone(rewardFrom, tpPos)} />
             {pricePos !== null ? (
               <span className={cn('sig-track-fill', tone)} style={zone(entryPos, pricePos)} />
             ) : null}
           </span>
-          <span className="sig-track-entry" style={{ left: `${entryPos}%` }} />
+          <span className={cn('sig-track-entry', entryEdge)} style={{ left: `${entryPos}%` }} />
           {pricePos !== null ? (
             <span className={cn('sig-track-px', tone)} style={{ left: `${pricePos}%` }} />
           ) : null}
