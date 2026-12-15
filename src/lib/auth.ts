@@ -19,6 +19,18 @@ export const PASSWORD_MIN = 8
 export const NICKNAME_MIN = 2
 export const NICKNAME_MAX = 12
 
+/**
+ * 닉네임 정규화 — **자른 뒤에 다시 trim** 한다.
+ *
+ * `trim().slice(0, 12)` 는 12번째 글자가 공백이면 **끝 공백이 남는다**
+ * (예: 디스코드 global_name ': ᴡᴏʀʀʏ_ᴇ ᝣ [ 프필…' → ': ᴡᴏʀʀʏ_ᴇ ᝣ ').
+ * 그 값이 JWT(user_metadata.nickname)에 실리고 앱은 trim 한 이름으로 글을 써서
+ * feed_items INSERT RLS(`jwt nickname = author`)가 42501 로 거부됐다.
+ */
+export function normalizeNickname(value: unknown): string {
+  return typeof value === 'string' ? value.trim().slice(0, NICKNAME_MAX).trim() : ''
+}
+
 export interface Session {
   email: string
   nickname: string
@@ -182,7 +194,7 @@ function signUpLocal(input: {
   remember: boolean
 }): AuthResult {
   const email = normalizeEmail(input.email)
-  const nickname = input.nickname.trim()
+  const nickname = normalizeNickname(input.nickname)
   const accounts = readAccounts()
   if (accounts.some((account) => account.email === email)) return { error: 'EMAIL_TAKEN' }
   if (isLocalNicknameTaken(nickname)) return { error: 'NICKNAME_TAKEN' }
@@ -221,7 +233,7 @@ function signOutLocal(): void {
 
 /** Renames the signed-in local account; duplicate nicknames are blocked. */
 function renameLocalAccount(session: Session, nickname: string): AuthResult {
-  const trimmed = nickname.trim().slice(0, NICKNAME_MAX)
+  const trimmed = normalizeNickname(nickname)
   if (!trimmed) return { session }
   if (isLocalNicknameTaken(trimmed, session.email)) return { error: 'NICKNAME_TAKEN' }
   const accounts = readAccounts().map((account) =>
@@ -274,8 +286,7 @@ function nicknameOf(user: User): string {
     (user.email ?? '').split('@')[0],
   ]
   const raw = candidates.find((value) => !!value && value.trim()) ?? ''
-  const trimmed = raw.trim().slice(0, NICKNAME_MAX)
-  return trimmed || '게스트'
+  return normalizeNickname(raw) || '게스트'
 }
 
 function sessionFromUser(user: User, remember: boolean): Session {
@@ -396,7 +407,7 @@ export async function signUp(input: {
     const { data, error } = await supabase.auth.signUp({
       email: normalizeEmail(input.email),
       password: input.password,
-      options: { data: { nickname: input.nickname.trim().slice(0, NICKNAME_MAX) } },
+      options: { data: { nickname: normalizeNickname(input.nickname) } },
     })
     if (error) return { error: mapServerError(error.message) }
     // Confirm email이 켜져 있으면 세션 없이 돌아온다 (노인증 위반 상태).
@@ -458,7 +469,7 @@ export async function signOut(): Promise<void> {
 
 /** Renames the signed-in account; duplicate nicknames (case-insensitive) are blocked. */
 export async function renameAccount(session: Session, nickname: string): Promise<AuthResult> {
-  const trimmed = nickname.trim().slice(0, NICKNAME_MAX)
+  const trimmed = normalizeNickname(nickname)
   if (!trimmed) return { session }
   if (!supabase) return renameLocalAccount(session, trimmed)
   try {
@@ -495,8 +506,8 @@ export async function renameAccount(session: Session, nickname: string): Promise
 /** 닉네임이 겹칠 때 디스코드 ID 끝 3자리로 구분한다 (항상 12자 이하). */
 function withDiscordTag(nickname: string, discordId: string | null | undefined): string {
   const tag = (discordId ?? '').slice(-3).padStart(3, '0')
-  const base = nickname.trim().slice(0, Math.max(1, NICKNAME_MAX - 4)) || '디스코드'
-  return `${base}·${tag}`.slice(0, NICKNAME_MAX)
+  const base = normalizeNickname(nickname).slice(0, Math.max(1, NICKNAME_MAX - 4)) || '디스코드'
+  return normalizeNickname(`${base}·${tag}`)
 }
 
 const adopting = new Set<string>()
@@ -516,7 +527,8 @@ async function adoptAccount(user: User, remember: boolean): Promise<Session> {
   try {
     const synced = await syncOwnProfile(user, session.nickname)
     const metaNick = (user.user_metadata as { nickname?: unknown } | undefined)?.nickname
-    const needsNickname = typeof metaNick !== 'string' || !metaNick.trim() || metaNick.trim() !== session.nickname
+    // 공백만 다른 경우에도 불일치다 — JWT 를 원문으로 비교하는 RLS 가 42501 로 막는다.
+    const needsNickname = typeof metaNick !== 'string' || metaNick !== session.nickname
     const next = synced === 'nickname_taken' ? withDiscordTag(session.nickname, session.discordId) : null
     if (!next && !needsNickname) return session
     const { data } = await supabase.auth.updateUser({ data: { nickname: next ?? session.nickname } })
@@ -530,6 +542,63 @@ async function adoptAccount(user: User, remember: boolean): Promise<Session> {
     return session
   } finally {
     adopting.delete(user.id)
+  }
+}
+
+/**
+ * 액세스 토큰(JWT) 안의 nickname 클레임. RLS 는 이 값을 author 와 그대로 비교한다.
+ * (서버의 user_metadata 가 아니라 **지금 토큰**을 봐야 한다 — 토큰은 1시간씩 산다.)
+ */
+function tokenNicknameOf(token: string | null | undefined): string | null {
+  if (!token) return null
+  const payload = token.split('.')[1]
+  if (!payload) return null
+  try {
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/')
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=')
+    const claims = JSON.parse(atob(padded)) as { user_metadata?: { nickname?: unknown } }
+    const raw = claims.user_metadata?.nickname
+    return typeof raw === 'string' ? raw : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 피드에 쓰기 직전 복구 — 지금 토큰의 nickname 이 내 이름과 다르면
+ * 메타데이터를 trim 한 값으로 고치고 토큰을 새로 받는다.
+ *
+ * 첫 디스코드 로그인 직후에는 서버 메타데이터에 이름이 없거나(토큰 이전)
+ * 끝 공백이 남아 있어서, 로그인은 멀쩡한데 INSERT 만 42501 로 막혔다.
+ * true = 토큰을 새로 받아 왔다(같은 요청을 한 번 더 보낼 만하다).
+ */
+export async function ensureFeedNickname(nickname: string): Promise<boolean> {
+  const target = normalizeNickname(nickname)
+  if (!supabase || !target) return false
+  try {
+    const { data: sessionData } = await supabase.auth.getSession()
+    const session = sessionData.session
+    if (!session) return false
+    // 서버는 **원문 그대로** 비교한다 — 앞뒤 공백이 한 칸만 붙어도 42501 이다.
+    if (tokenNicknameOf(session.access_token) === target) return false
+    const { data: userData } = await supabase.auth.getUser()
+    const user = userData.user
+    if (!user) return false
+    let current = user
+    const metaNick = (user.user_metadata as { nickname?: unknown } | undefined)?.nickname
+    if (typeof metaNick !== 'string' || metaNick !== target) {
+      const { data, error } = await supabase.auth.updateUser({ data: { nickname: target } })
+      if (error || !data.user) return false
+      current = data.user
+    }
+    const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession()
+    if (refreshError) return false
+    // 토큰이 실제로 바뀌었는지 확인 — 아니면 재전송해도 같은 42501 이다.
+    if (tokenNicknameOf(refreshed.session?.access_token) !== target) return false
+    void syncOwnProfile(current, target)
+    return true
+  } catch {
+    return false
   }
 }
 

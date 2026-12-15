@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
-import { ChevronLeft, Plus, Wallet } from 'lucide-react'
+import { ChevronLeft, ListChecks, Plus, Wallet } from 'lucide-react'
 import { cn } from '../lib/format'
 import { pushToast } from '../lib/toast'
 import { usePredictions, type CategoryFilter } from '../hooks/usePredictions'
-import { fmtPoints, wonOf, type BetError, type PayoutError, type PointWallet } from '../lib/predictions'
+import { fmtPoints, wonOf, type BetError, type MyBet, type PayoutError, type PointWallet } from '../lib/predictions'
 import { PredictCard } from './PredictCard'
-import { CreatePredictionSheet, PayoutSheet } from './PredictSheets'
+import { BetHistorySheet, CreatePredictionSheet, PayoutSheet } from './PredictSheets'
 
 const FILTERS: { value: CategoryFilter; label: string }[] = [
   { value: 'all', label: '전체' },
@@ -37,7 +37,9 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, onB
   const state = usePredictions(discordId)
   const [payoutOpen, setPayoutOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const wallet = state.feed?.wallet ?? null
+  const bets = state.feed?.bets ?? []
   // 시험(로컬) 모드는 목업 포인트로 바로 해 볼 수 있고, 서버 모드는 로그인 + 지갑이 필요하다.
   const canBet = state.mode === 'local' || (authed && !!wallet)
 
@@ -77,6 +79,16 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, onB
     setPayoutOpen(true)
   }
 
+  // 내 내역은 로그인(서버 모드)에서만 — 비로그인은 로그인 안내로 돌린다.
+  const openHistory = () => {
+    if (state.mode === 'server' && !authed) {
+      onRequireLogin()
+      pushToast('로그인하면 내 베팅 내역을 볼 수 있어요')
+      return
+    }
+    setHistoryOpen(true)
+  }
+
   const payoutError = async (input: { solAddress: string; points: number }): Promise<PayoutError | null> => {
     const error = await state.requestPayout(input)
     if (!error) pushToast('환전 신청을 접수했어요', 'success')
@@ -114,7 +126,14 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, onB
       </header>
 
       <div className="predict-scroll">
-        <WalletCard wallet={wallet} authed={authed} onLogin={onRequireLogin} onPayout={openPayout} />
+        <WalletCard
+          wallet={wallet}
+          bets={bets}
+          authed={authed}
+          onLogin={onRequireLogin}
+          onPayout={openPayout}
+          onHistory={openHistory}
+        />
 
         <div className="predict-filters" role="tablist" aria-label="예측 카테고리">
           {FILTERS.map((item) => (
@@ -161,6 +180,7 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, onB
         ) : null}
       </div>
 
+      <BetHistorySheet open={historyOpen} bets={bets} now={state.now} onClose={() => setHistoryOpen(false)} />
       <PayoutSheet
         open={payoutOpen}
         wallet={wallet}
@@ -175,16 +195,22 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, onB
 
 function WalletCard({
   wallet,
+  bets,
   authed,
   onLogin,
   onPayout,
+  onHistory,
 }: {
   wallet: PointWallet | null
+  bets: MyBet[]
   authed: boolean
   onLogin: () => void
   onPayout: () => void
+  onHistory: () => void
 }) {
   const showBalance = authed || !!wallet
+  // 아직 정산 전인 베팅 수 — 버튼에 작게 붙여 내역이 있다는 걸 알린다.
+  const pendingBets = bets.filter((bet) => !bet.settled).length
   return (
     <div className={cn('wallet-card', !showBalance && 'is-guest')}>
       <div className="wallet-top">
@@ -212,9 +238,16 @@ function WalletCard({
 
       <div className="wallet-foot">
         <span className="wallet-rate">50,000P = {wonOf(50_000).toLocaleString('ko-KR')}원</span>
-        <button type="button" className="wallet-sol" onClick={onPayout}>
-          SOL 환전
-        </button>
+        <div className="wallet-actions">
+          <button type="button" className="wallet-mine" onClick={onHistory} aria-label={`내 베팅 내역${pendingBets > 0 ? ` · 진행 중 ${pendingBets}건` : ''}`}>
+            <ListChecks size={13} strokeWidth={2.2} aria-hidden="true" />
+            내 내역
+            {pendingBets > 0 ? <b className="wallet-mine-count num">{pendingBets}</b> : null}
+          </button>
+          <button type="button" className="wallet-sol" onClick={onPayout}>
+            SOL 환전
+          </button>
+        </div>
       </div>
     </div>
   )

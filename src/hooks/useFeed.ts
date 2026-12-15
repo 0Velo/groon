@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChatItem, FeedItem, QuoteRef, SignalItem, Ticker } from '../lib/types'
+import { ensureFeedNickname } from '../lib/auth'
 import { MAX_ITEMS, newId, readFeed, readName, writeFeed, writeName } from '../lib/store'
 import { buildSeed } from '../lib/seed'
 import { supabase } from '../lib/supabase'
@@ -134,8 +135,10 @@ function requestLogin(): void {
 interface SendFailure {
   /** 사용자에게 그대로 보여 줄 한 문장. */
   text: string
-  /** 로그인이 필요하다 — 로그인 시트를 열어 준다. */
+  /** 토큰/권한 문제라 닉네임을 다시 심으면 풀릴 수 있다. */
   auth: boolean
+  /** 로그인 자체가 없거나 만료됐다 — 로그인 시트를 열어도 되는 경우. */
+  relogin: boolean
   /** 연결 문제라 한 번 더 시도할 만하다. */
   transient: boolean
 }
@@ -156,21 +159,34 @@ function describeError(error: unknown): SendFailure {
   const probe = `${message} ${code}`.toLowerCase()
 
   if (!message || /<html|<!doctype|<body|bad gateway|gateway time-?out|service unavailable/i.test(message)) {
-    return { text: '서버가 응답하지 않았어요. 잠시 뒤 다시 보내 주세요', auth: false, transient: true }
+    return { text: '서버가 응답하지 않았어요. 잠시 뒤 다시 보내 주세요', auth: false, relogin: false, transient: true }
   }
   if (/failed to fetch|load failed|networkerror|network error|fetch failed|err_internet|err_name_not_resolved|err_connection|offline|timeout/i.test(probe)) {
-    return { text: '인터넷 연결이 끊겼어요. 연결을 확인하고 다시 보내 주세요', auth: false, transient: true }
+    return { text: '인터넷 연결이 끊겼어요. 연결을 확인하고 다시 보내 주세요', auth: false, relogin: false, transient: true }
   }
   if (/jwt|token|expired|401|pgrst30[0-9]|unauthorized/i.test(probe)) {
-    return { text: '로그인이 만료됐어요. 디스코드로 다시 로그인해 주세요', auth: true, transient: false }
+    return { text: '로그인이 만료됐어요. 디스코드로 다시 로그인해 주세요', auth: true, relogin: true, transient: false }
   }
   if (/42501|row-level security|permission denied|403/i.test(probe)) {
-    return { text: '이 닉네임으로는 올릴 수 없어요. 디스코드로 다시 로그인해 주세요', auth: true, transient: false }
+    // 로그인은 되어 있다 — 닉네임(토큰)만 어긋난 경우가 대부분이다.
+    // 여기서 로그인 시트를 또 띄우면 이미 로그인한 사람에게 '디스코드로 시작하기'가 뜬다.
+    return { text: '내 닉네임이 서버와 아직 안 맞아요. 잠시 뒤 다시 보내 주세요', auth: true, relogin: false, transient: false }
   }
   if (/char_length|too long|value too long|check constraint/i.test(probe)) {
-    return { text: '내용이 너무 길어요. 조금 줄여 주세요', auth: false, transient: false }
+    return { text: '내용이 너무 길어요. 조금 줄여 주세요', auth: false, relogin: false, transient: false }
   }
-  return { text: message.slice(0, 160), auth: false, transient: false }
+  return { text: message.slice(0, 160), auth: false, relogin: false, transient: false }
+}
+
+/** 지금 서버 세션이 살아 있는가 — 로그인 시트를 열어도 되는지 가르는 기준. */
+async function hasServerSession(): Promise<boolean> {
+  if (!supabase) return false
+  try {
+    const { data } = await supabase.auth.getSession()
+    return !!data.session
+  } catch {
+    return false
+  }
 }
 
 export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | null = null, authorIsAdmin = false): FeedState {
@@ -349,6 +365,9 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
           requestLogin()
           return false
         }
+        // 첫 로그인 직후엔 토큰의 nickname 이 아직 없거나 끝에 공백이 붙어 있다.
+        // RLS 가 토큰을 그대로 비교하므로, 보내기 전에 맞춰 두는 편이 빠르다.
+        await ensureFeedNickname(item.author)
         let imageUrl: string | null = null
         if (image) {
           const { data: userData, error: userError } = await supabase.auth.getUser()
@@ -396,6 +415,20 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
           // 앞 시도가 서버에는 이미 들어갔을 수 있다(응답만 유실) — 중복 키는 성공으로 본다.
           if ((error as { code?: string } | null)?.code === '23505') error = null
         }
+        if (error && describeError(error).auth) {
+          // 로그인은 되어 있는데 RLS(42501)가 막았다: 토큰의 닉네임을 맞추고 **한 번만**
+          // 다시 보낸다. 여기서 로그인 시트를 다시 띄우지 않는 것이 이 버그의 핵심 수정.
+          const repaired = await ensureFeedNickname(item.author)
+          if (repaired) {
+            const again = await supabase.from('feed_items').insert(item.quote ? withQuote : payload)
+            let againError = again.error
+            if (againError && item.quote) {
+              againError = (await supabase.from('feed_items').insert(payload)).error
+            }
+            if ((againError as { code?: string } | null)?.code === '23505') againError = null
+            error = againError
+          }
+        }
         if (error) throw error
         if (imageUrl) replaceItem({ ...item, imageUrl })
         return true
@@ -405,7 +438,9 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
           void supabase.storage.from(CHAT_IMAGE_BUCKET).remove([storagePath]).catch(() => undefined)
         }
         const failure = describeError(error)
-        if (failure.auth) requestLogin()
+        // 이미 로그인한 사람에게 로그인 시트를 또 띄우지 않는다 —
+        // 세션이 실제로 사라졌을 때(만료·로그아웃)만 로그인으로 안내한다.
+        if (failure.relogin || (failure.auth && !(await hasServerSession()))) requestLogin()
         notifyError(`메시지를 보내지 못했어요: ${failure.text}`)
         return false
       }
@@ -595,7 +630,7 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
         replaceItem(target)
         removeItem(announcement.id)
         const failure = describeError(error)
-        if (failure.auth) requestLogin()
+        if (failure.relogin) requestLogin()
         notifyError(`포지션을 종료하지 못했어요: ${failure.text}`)
         return false
       }

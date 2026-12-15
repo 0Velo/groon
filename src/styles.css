@@ -5279,3 +5279,297 @@ body { overscroll-behavior: none; }
     padding: 16px 18px 17px;
   }
 }
+
+/* ---------------------------------------------------------------- 내 베팅 내역
+   지갑 카드의 보조 pill(`내 내역`)과 BetHistorySheet (v0.6.4).
+   OLED 블랙 무채색 — 초록/빨강은 손익(당첨·미적중)에만 쓴다.
+   지갑 카드 하단은 [환율 · 내 내역 · SOL 환전] 세 덩이가 390px에서
+   한 줄에 서도록 환율만 말줄임으로 줄인다. */
+.wallet-foot {
+  gap: 8px;
+}
+
+.wallet-rate {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wallet-actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.wallet-mine {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: transform 0.12s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.wallet-mine:active {
+  transform: scale(0.97);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.wallet-mine svg {
+  opacity: 0.55;
+}
+
+.wallet-mine-count {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #000000;
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 시트 본문 — 내역은 길어지므로 스크롤바 없이 (iOS 느낌). */
+.bet-history-body {
+  scrollbar-width: none;
+}
+
+.bet-history-body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+}
+
+.bet-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 14px 0 12px;
+}
+
+.bet-summary-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 11px 12px 12px;
+  border: 0.5px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  background: #101012;
+}
+
+.bet-summary-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+}
+
+.bet-summary-value {
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.bet-summary-value.is-win {
+  color: var(--green);
+}
+
+.bet-summary-value.is-lose {
+  color: var(--red);
+}
+
+.bet-summary-hint {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 10.5px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bet-history-filter {
+  padding-bottom: 10px;
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.06);
+}
+
+.bet-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bet-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.06);
+}
+
+.bet-row:last-child {
+  border-bottom: 0;
+}
+
+.bet-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.bet-row-title {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #f2f2f7;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.bet-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+}
+
+.bet-row-sep {
+  opacity: 0.5;
+}
+
+.bet-row-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.bet-row-pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.bet-row-side {
+  max-width: 120px;
+  height: 19px;
+  padding: 0 7px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 19px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bet-row-amount {
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 650;
+}
+
+.bet-row-result {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  padding-top: 1px;
+}
+
+.bet-badge {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.bet-badge.is-win {
+  background: rgba(48, 209, 88, 0.16);
+  color: var(--green);
+}
+
+.bet-badge.is-lose {
+  background: rgba(255, 69, 58, 0.16);
+  color: var(--red);
+}
+
+.bet-result-value {
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.bet-result-value.is-win {
+  color: var(--green);
+}
+
+.bet-result-value.is-lose {
+  color: var(--red);
+}
+
+.bet-result-sub {
+  color: var(--text-3);
+  font-size: 10.5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.bet-result-sub.is-win {
+  color: rgba(48, 209, 88, 0.66);
+}
+
+.bet-history-empty {
+  padding: 26px 0 34px;
+  color: var(--text-3);
+  font-size: 12.5px;
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+
+/* 아주 좁은 화면(갤럭시 폴드 커버 등)에서는 환율을 접어 두 버튼을 지킨다. */
+@media (max-width: 365px) {
+  .wallet-rate {
+    display: none;
+  }
+}

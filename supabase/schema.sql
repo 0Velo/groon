@@ -119,7 +119,7 @@ create policy "feed_items_insert_authenticated"
   on public.feed_items for insert
   to authenticated
   with check (
-    auth.jwt() -> 'user_metadata' ->> 'nickname' = author
+    btrim(coalesce(auth.jwt() -> 'user_metadata' ->> 'nickname', '')) = btrim(author)
     -- 운영자 표식(배지)은 운영자만 달 수 있다. 일반 회원은 false 로만 쓴다.
     and (author_is_admin = false or public.is_operator())
   );
@@ -371,11 +371,11 @@ create policy "feed_items_update_own_signal"
   to authenticated
   using (
     kind = 'signal'
-    and auth.jwt() -> 'user_metadata' ->> 'nickname' = author
+    and btrim(coalesce(auth.jwt() -> 'user_metadata' ->> 'nickname', '')) = btrim(author)
   )
   with check (
     kind = 'signal'
-    and auth.jwt() -> 'user_metadata' ->> 'nickname' = author
+    and btrim(coalesce(auth.jwt() -> 'user_metadata' ->> 'nickname', '')) = btrim(author)
     and (author_is_admin = false or public.is_operator())
   );
 
@@ -457,7 +457,7 @@ create policy "feed_comments_insert_authenticated"
   on public.feed_comments for insert
   to authenticated
   with check (
-    auth.jwt() -> 'user_metadata' ->> 'nickname' = author
+    btrim(coalesce(auth.jwt() -> 'user_metadata' ->> 'nickname', '')) = btrim(author)
     and (author_is_admin = false or public.is_operator())
   );
 drop policy if exists "feed_comments_delete_own_or_admin" on public.feed_comments;
@@ -465,7 +465,7 @@ create policy "feed_comments_delete_own_or_admin"
   on public.feed_comments for delete
   to authenticated
   using (
-    auth.jwt() -> 'user_metadata' ->> 'nickname' = author
+    btrim(coalesce(auth.jwt() -> 'user_metadata' ->> 'nickname', '')) = btrim(author)
     or public.is_operator()
   );
 
@@ -511,13 +511,13 @@ drop policy if exists "follows_insert_own" on public.follows;
 create policy "follows_insert_own"
   on public.follows for insert
   to authenticated
-  with check (auth.jwt() -> 'user_metadata' ->> 'nickname' = follower_name);
+  with check (btrim(coalesce(auth.jwt() -> 'user_metadata' ->> 'nickname', '')) = btrim(follower_name));
 
 drop policy if exists "follows_delete_own" on public.follows;
 create policy "follows_delete_own"
   on public.follows for delete
   to authenticated
-  using (auth.jwt() -> 'user_metadata' ->> 'nickname' = follower_name);
+  using (btrim(coalesce(auth.jwt() -> 'user_metadata' ->> 'nickname', '')) = btrim(follower_name));
 
 do $$
 begin

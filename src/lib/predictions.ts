@@ -50,6 +50,16 @@ export interface MyBet {
   payout: number | null
   settled: boolean
   createdAt: number
+  /** 마켓 정보 — 5분 마켓이 목록(300개)에서 밀려나도 내역의 제목·결과가 깨지지 않게 함께 담는다. */
+  predictionTitle?: string | null
+  category?: PredictionCategory | null
+  yesLabel?: string | null
+  noLabel?: string | null
+  predictionStatus?: PredictionStatus | null
+  predictionOutcome?: Side | null
+  closesAt?: number | null
+  /** 자동 마켓 종류(updown5·updown15·price_*). 배지에 '코인 5분'처럼 적는다. */
+  autoKind?: string | null
 }
 
 export interface PointWallet {
@@ -180,6 +190,100 @@ export function yesPercent(prediction: Prediction): number {
 }
 
 /* ------------------------------------------------------------------ */
+/* 내 베팅 내역 — 상태 배지·요약                                        */
+/* ------------------------------------------------------------------ */
+
+export type BetState = 'pending' | 'win' | 'refund' | 'lose'
+
+/**
+ * 정산 결과 — 돌려받은 P 가 건 P 보다 많으면 당첨, 0 이면 미적중,
+ * 그 사이는 환불(취소 마켓은 건 만큼, 수수료·단독 베팅은 조금 적게).
+ */
+export function betStateOf(bet: MyBet): BetState {
+  if (!bet.settled) return 'pending'
+  const payout = bet.payout ?? 0
+  if (payout > bet.amount) return 'win'
+  if (payout > 0) return 'refund'
+  return 'lose'
+}
+
+/** 마감은 됐는데 아직 정산 전인가 — '정산 중'과 '대기 중'을 가른다. */
+export function isSettling(bet: MyBet, now = Date.now()): boolean {
+  if (bet.settled) return false
+  if (bet.predictionStatus === 'locked' || bet.predictionStatus === 'resolved') return true
+  return typeof bet.closesAt === 'number' && bet.closesAt > 0 && bet.closesAt <= now
+}
+
+/** 내가 고른 쪽의 라벨 — 마켓 라벨(넘는다/못 넘는다)이 있으면 그걸 쓴다. */
+export function betSideLabel(bet: MyBet): string {
+  const label = bet.side === 'yes' ? bet.yesLabel : bet.noLabel
+  return label?.trim() || (bet.side === 'yes' ? 'YES' : 'NO')
+}
+
+/** 마켓 종류 배지 — 자동 마켓은 '코인 5분'처럼 적는다(카드와 같은 규칙). */
+export function betMarketLabel(bet: MyBet): string {
+  const kind = bet.autoKind ?? ''
+  if (kind === 'updown5') return '코인 5분'
+  if (kind === 'updown15') return '코인 15분'
+  if (kind.startsWith('price_')) return '코인 목표가'
+  return bet.category ? categoryLabel(bet.category) : '예측'
+}
+
+/** 부호를 붙인 P 표기 — fmtPoints 는 음수를 0 으로 만들어 손익에 못 쓴다. */
+export function fmtSignedPoints(points: number): string {
+  const rounded = Math.round(points)
+  if (!rounded) return '0P'
+  return `${rounded > 0 ? '+' : '-'}${Math.abs(rounded).toLocaleString('ko-KR')}P`
+}
+
+export interface BetSummary {
+  total: number
+  pending: number
+  settled: number
+  wins: number
+  losses: number
+  refunds: number
+  staked: number
+  returned: number
+  net: number
+  /** 당첨·미적중으로 끝난 건 중 당첨 비율(%). 정산 전이면 null. */
+  hitRate: number | null
+}
+
+/** 내역 시트 상단 3칸 — 건수·적중률·순손익은 모두 정산 기준이다. */
+export function summarizeBets(bets: MyBet[]): BetSummary {
+  const summary: BetSummary = {
+    total: bets.length,
+    pending: 0,
+    settled: 0,
+    wins: 0,
+    losses: 0,
+    refunds: 0,
+    staked: 0,
+    returned: 0,
+    net: 0,
+    hitRate: null,
+  }
+  for (const bet of bets) {
+    summary.staked += bet.amount
+    const state = betStateOf(bet)
+    if (state === 'pending') {
+      summary.pending += 1
+      continue
+    }
+    summary.settled += 1
+    summary.returned += Math.max(0, bet.payout ?? 0)
+    summary.net += Math.max(0, bet.payout ?? 0) - bet.amount
+    if (state === 'win') summary.wins += 1
+    else if (state === 'refund') summary.refunds += 1
+    else summary.losses += 1
+  }
+  const decided = summary.wins + summary.losses
+  summary.hitRate = decided > 0 ? Math.round((summary.wins / decided) * 100) : null
+  return summary
+}
+
+/* ------------------------------------------------------------------ */
 /* 서버 row → 화면 모델                                                */
 /* ------------------------------------------------------------------ */
 
@@ -264,6 +368,87 @@ function mapBet(row: Row): MyBet | null {
     settled: row.settled === true,
     createdAt: timeOf(row.created_at) ?? Date.now(),
   }
+}
+
+/** `prediction:predictions(...)` 조인 결과(객체 또는 1개짜리 배열)를 꺼낸다. */
+function embedOf(row: Row): Row | null {
+  const raw = row.prediction
+  if (Array.isArray(raw)) return (raw[0] as Row | undefined) ?? null
+  return raw && typeof raw === 'object' ? (raw as Row) : null
+}
+
+function marketFieldsFromRow(row: Row): Partial<MyBet> | null {
+  const title = str(row.title)
+  if (!title) return null
+  const outcomeRaw = str(row.outcome).toLowerCase()
+  return {
+    predictionTitle: title,
+    category: categoryOf(row.category),
+    yesLabel: str(row.yes_label, 'YES'),
+    noLabel: str(row.no_label, 'NO'),
+    predictionStatus: statusOf(row.status),
+    predictionOutcome: outcomeRaw === 'yes' || outcomeRaw === 'no' ? (outcomeRaw as Side) : null,
+    closesAt: timeOf(row.closes_at),
+    autoKind: str(row.auto_kind) || null,
+  }
+}
+
+function marketFieldsFromPrediction(prediction: Prediction): Partial<MyBet> {
+  return {
+    predictionTitle: prediction.title,
+    category: prediction.category,
+    yesLabel: prediction.yesLabel,
+    noLabel: prediction.noLabel,
+    predictionStatus: prediction.status,
+    predictionOutcome: prediction.outcome,
+    closesAt: prediction.closesAt,
+    autoKind: prediction.autoKind ?? null,
+  }
+}
+
+/**
+ * 베팅 row → 화면 모델. 마켓 정보는 ①조인 결과 ②목록에 남은 예측 순으로 붙인다.
+ * 둘 다 없으면(아주 오래된 마켓) 제목 없이 금액·상태만 남는다.
+ */
+function mapBets(rows: Row[], predictions: Prediction[]): MyBet[] {
+  const byId = new Map(predictions.map((prediction) => [prediction.id, prediction]))
+  const bets: MyBet[] = []
+  for (const row of rows) {
+    const bet = mapBet(row)
+    if (!bet) continue
+    const embed = embedOf(row)
+    const market = (embed ? marketFieldsFromRow(embed) : null) ?? null
+    if (market) bets.push({ ...bet, ...market })
+    else {
+      const known = byId.get(bet.predictionId)
+      bets.push(known ? { ...bet, ...marketFieldsFromPrediction(known) } : bet)
+    }
+  }
+  return bets.sort((a, b) => b.createdAt - a.createdAt)
+}
+
+/** 조인해서 가져올 마켓 컬럼 — prediction_bets 의 FK(prediction_id)로 붙는다. */
+const BET_DETAIL_COLUMNS =
+  '*, prediction:predictions(id, category, title, yes_label, no_label, status, outcome, closes_at, auto_kind)'
+
+async function loadMyBets(discordId: string, predictions: Prediction[]): Promise<MyBet[]> {
+  if (!supabase) return []
+  const detailed = await supabase
+    .from('prediction_bets')
+    .select(BET_DETAIL_COLUMNS)
+    .eq('discord_id', discordId)
+    .order('created_at', { ascending: false })
+    .limit(200)
+  if (!detailed.error) return mapBets((detailed.data ?? []) as Row[], predictions)
+  // 조인(관계·컬럼)이 없는 서버에서도 내역은 보이게: 평범한 조회 + 목록 매칭.
+  const plain = await supabase
+    .from('prediction_bets')
+    .select('*')
+    .eq('discord_id', discordId)
+    .order('created_at', { ascending: false })
+    .limit(200)
+  if (plain.error || !plain.data) return []
+  return mapBets(plain.data as Row[], predictions)
 }
 
 function mapWallet(row: Row): PointWallet {
@@ -491,10 +676,12 @@ function localPredictions(state: LocalState): Prediction[] {
 
 function localFeed(reason: LocalReason): PredictionFeed {
   const state = readLocal()
+  const predictions = localPredictions(state)
+  const byId = new Map(predictions.map((prediction) => [prediction.id, prediction]))
   return {
     mode: 'local',
     localReason: reason,
-    predictions: localPredictions(state),
+    predictions,
     wallet: {
       discordId: 'local',
       username: null,
@@ -502,7 +689,13 @@ function localFeed(reason: LocalReason): PredictionFeed {
       isMember: true,
       hasTag: true,
     },
-    bets: state.bets,
+    // 서버 모드와 같은 모양으로: 베팅마다 마켓 제목·라벨·결과를 붙인다.
+    bets: state.bets
+      .map((bet) => {
+        const known = byId.get(bet.predictionId)
+        return known ? { ...bet, ...marketFieldsFromPrediction(known) } : bet
+      })
+      .sort((a, b) => b.createdAt - a.createdAt),
     payouts: state.payouts,
   }
 }
@@ -543,9 +736,10 @@ export async function loadPredictionFeed(discordId: string | null): Promise<Pred
   let bets: MyBet[] = []
   let payouts: PayoutRequest[] = []
   if (discordId) {
-    const [walletRes, betRes, payoutRes] = await Promise.all([
+    const [walletRes, betList, payoutRes] = await Promise.all([
       supabase.from('point_wallets').select('*').eq('discord_id', discordId).maybeSingle(),
-      supabase.from('prediction_bets').select('*').eq('discord_id', discordId).limit(200),
+      // 5분 마켓이 계속 쌓여 목록에서 밀려난 마켓도 제목·결과가 남도록 마켓을 조인해 읽는다.
+      loadMyBets(discordId, predictions),
       supabase
         .from('payout_requests')
         .select('*')
@@ -554,9 +748,7 @@ export async function loadPredictionFeed(discordId: string | null): Promise<Pred
         .limit(20),
     ])
     if (walletRes.data) wallet = mapWallet(walletRes.data as Row)
-    if (betRes.data) {
-      bets = (betRes.data as Row[]).map(mapBet).filter((item): item is MyBet => !!item)
-    }
+    bets = betList
     if (payoutRes.data) {
       payouts = (payoutRes.data as Row[]).map(mapPayout).filter((item): item is PayoutRequest => !!item)
     }

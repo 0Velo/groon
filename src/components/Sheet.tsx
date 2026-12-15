@@ -13,9 +13,11 @@ interface SheetProps {
   tone?: 'surface' | 'black'
   /** Stacking order; a sheet opened from another sheet needs a higher layer. */
   layer?: number
+  /** Extra class on the scrolling body (scrollbar hiding, custom spacing). */
+  bodyClassName?: string
 }
 
-export function Sheet({ open, title, onClose, children, footer, tone = 'surface', layer = 50 }: SheetProps) {
+export function Sheet({ open, title, onClose, children, footer, tone = 'surface', layer = 50, bodyClassName }: SheetProps) {
   const dialogId = useId()
   const panelRef = useRef<HTMLDivElement | null>(null)
   // Parents pass a fresh arrow each render; the focus effect must not re-run on that.
@@ -75,7 +77,7 @@ export function Sheet({ open, title, onClose, children, footer, tone = 'surface'
             <X size={18} strokeWidth={2} />
           </button>
         </div>
-        <div className="sheet-body">{children}</div>
+        <div className={bodyClassName ? `sheet-body ${bodyClassName}` : 'sheet-body'}>{children}</div>
         {footer ? <div className="sheet-footer">{footer}</div> : null}
       </div>
     </div>

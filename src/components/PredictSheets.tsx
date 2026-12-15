@@ -6,9 +6,16 @@ import { Segmented, type SegmentOption } from './Segmented'
 import { Toggle } from './Toggle'
 import {
   PAYOUT_MIN_POINTS,
+  betMarketLabel,
+  betSideLabel,
+  betStateOf,
   fmtPoints,
+  fmtSignedPoints,
+  isSettling,
   isSolAddress,
+  summarizeBets,
   wonOf,
+  type MyBet,
   type PayoutError,
   type PayoutRequest,
   type PayoutStatus,
@@ -201,6 +208,147 @@ export function PayoutSheet({ open, wallet, payouts, onClose, onSubmit }: Payout
           </ul>
         )}
       </div>
+    </Sheet>
+  )
+}
+
+export type BetHistoryFilter = 'all' | 'open' | 'won' | 'closed'
+
+const HISTORY_FILTERS: SegmentOption<BetHistoryFilter>[] = [
+  { value: 'all', label: '전체' },
+  { value: 'open', label: '진행 중' },
+  { value: 'won', label: '당첨' },
+  { value: 'closed', label: '종료' },
+]
+
+const HISTORY_EMPTY: Record<BetHistoryFilter, string> = {
+  all: '아직 베팅 내역이 없어요',
+  open: '진행 중인 베팅이 없어요',
+  won: '당첨된 베팅이 없어요',
+  closed: '끝난 베팅이 없어요',
+}
+
+/** '12.15 14:32' — 같은 해 안에서 쓰는 짧은 시각. */
+function betTime(ts: number): string {
+  const date = new Date(ts)
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${date.getMonth() + 1}.${date.getDate()} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+interface BetHistorySheetProps {
+  open: boolean
+  bets: MyBet[]
+  onClose: () => void
+  /** '대기 중'과 '정산 중'을 가르는 현재 시각(마감 지남 여부). */
+  now: number
+}
+
+/**
+ * 내 베팅·당첨 내역 — 지갑 카드의 `내 내역`.
+ * OLED 블랙 무채색, 손익(당첨·미적중)만 초록/빨강.
+ */
+export function BetHistorySheet({ open, bets, onClose, now }: BetHistorySheetProps) {
+  const [filter, setFilter] = useState<BetHistoryFilter>('all')
+
+  useEffect(() => {
+    if (!open) setFilter('all')
+  }, [open])
+
+  const summary = useMemo(() => summarizeBets(bets), [bets])
+  const list = useMemo(() => {
+    if (filter === 'all') return bets
+    return bets.filter((bet) => {
+      const state = betStateOf(bet)
+      if (filter === 'open') return state === 'pending'
+      if (filter === 'won') return state === 'win'
+      // '종료' = 정산은 끝났지만 당첨은 아닌 건(환불·미적중).
+      return state === 'refund' || state === 'lose'
+    })
+  }, [bets, filter])
+
+  return (
+    <Sheet open={open} title="내 내역" tone="black" layer={60} bodyClassName="bet-history-body" onClose={onClose}>
+      <div className="bet-summary">
+        <div className="bet-summary-cell">
+          <span className="bet-summary-label">총 베팅</span>
+          <b className="bet-summary-value num">{summary.total}건</b>
+          <span className="bet-summary-hint num">누적 {fmtPoints(summary.staked)}</span>
+        </div>
+        <div className="bet-summary-cell">
+          <span className="bet-summary-label">적중률</span>
+          <b className="bet-summary-value num">{summary.hitRate === null ? '—' : `${summary.hitRate}%`}</b>
+          <span className="bet-summary-hint num">정산 {summary.settled}건</span>
+        </div>
+        <div className="bet-summary-cell">
+          <span className="bet-summary-label">순손익</span>
+          <b
+            className={cn(
+              'bet-summary-value',
+              'num',
+              summary.net > 0 && 'is-win',
+              summary.net < 0 && 'is-lose',
+            )}
+          >
+            {fmtSignedPoints(summary.net)}
+          </b>
+          <span className="bet-summary-hint">정산 기준</span>
+        </div>
+      </div>
+
+      <div className="bet-history-filter">
+        <Segmented label="내역 필터" options={HISTORY_FILTERS} value={filter} onChange={setFilter} size="sm" />
+      </div>
+
+      {list.length === 0 ? (
+        <p className="bet-history-empty">{HISTORY_EMPTY[filter]}</p>
+      ) : (
+        <ul className="bet-list">
+          {list.map((bet) => {
+            const state = betStateOf(bet)
+            const payout = Math.max(0, bet.payout ?? 0)
+            return (
+              <li key={bet.id} className="bet-row">
+                <div className="bet-row-main">
+                  <p className="bet-row-title">{bet.predictionTitle ?? '지난 예측'}</p>
+                  <p className="bet-row-meta">
+                    <span className="bet-row-cat">{betMarketLabel(bet)}</span>
+                    <span className="bet-row-sep" aria-hidden="true">
+                      ·
+                    </span>
+                    <time className="bet-row-time num">{betTime(bet.createdAt)}</time>
+                  </p>
+                  <p className="bet-row-pick">
+                    <span className="bet-row-side">{betSideLabel(bet)}</span>
+                    <b className="bet-row-amount num">{fmtPoints(bet.amount)}</b>
+                  </p>
+                </div>
+
+                <div className="bet-row-result">
+                  {state === 'pending' ? (
+                    <span className="bet-badge">{isSettling(bet, now) ? '정산 중' : '대기 중'}</span>
+                  ) : state === 'win' ? (
+                    <>
+                      <span className="bet-badge is-win">당첨</span>
+                      <b className="bet-result-value is-win num">{fmtSignedPoints(payout)}</b>
+                      <span className="bet-result-sub is-win num">순 {fmtSignedPoints(payout - bet.amount)}</span>
+                    </>
+                  ) : state === 'refund' ? (
+                    <>
+                      <span className="bet-badge">환불</span>
+                      <b className="bet-result-value num">{fmtSignedPoints(payout)}</b>
+                    </>
+                  ) : (
+                    <>
+                      <span className="bet-badge is-lose">미적중</span>
+                      <b className="bet-result-value is-lose num">{fmtSignedPoints(-bet.amount)}</b>
+                    </>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </Sheet>
   )
 }
