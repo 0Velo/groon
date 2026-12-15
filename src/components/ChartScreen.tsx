@@ -5,11 +5,13 @@ import type { SignalItem, TimeframeKey } from '../lib/types'
 import { SYMBOLS, TIMEFRAMES, baseOf, fallbackPrice } from '../lib/symbols'
 import { analyze } from '../lib/indicators'
 import { useCandles } from '../hooks/useCandles'
+import { useChartDrawings } from '../hooks/useChartDrawings'
 import { useMarket } from '../hooks/useMarket'
 import { marketKindLabel, usePredictionShortcut } from '../hooks/usePredictionShortcut'
 import { cn, clamp, fmtPct, fmtPnl, fmtPrice, precisionFor } from '../lib/format'
 import { pnlPct } from '../lib/signal'
 import { CoinPicker } from './CoinPicker'
+import { DrawingToolbar } from './DrawingToolbar'
 import { LiveBadge } from './LiveBadge'
 import { PriceChart } from './PriceChart'
 import { Sheet } from './Sheet'
@@ -57,6 +59,21 @@ export function ChartScreen({
   }, [instId, ensureTicker])
   const { candles, state, retry } = useCandles(instId, timeframe)
   const analysis = useMemo(() => analyze(candles), [candles])
+  const draw = useChartDrawings(instId)
+
+  // ESC is the keyboard way back to the default cursor mode.
+  const { tool: drawTool, setTool: setDrawTool } = draw
+  useEffect(() => {
+    if (drawTool === 'move') return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDrawTool('move')
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [drawTool, setDrawTool])
+
+  const drawHint =
+    drawTool === 'move' ? null : drawTool === 'hline' ? '탭해서 가로선' : drawTool === 'erase' ? '선을 탭해 삭제' : '시작점 → 끝점'
 
   const ticker = prices[instId]
   const price = ticker?.last
@@ -221,6 +238,17 @@ export function ChartScreen({
       </header>
 
       <div className="chart-body">
+        {state !== 'error' ? (
+          <DrawingToolbar
+            tool={draw.tool}
+            canUndo={draw.canUndo}
+            hasDrawings={draw.drawings.length > 0}
+            hint={drawHint}
+            onTool={draw.setTool}
+            onUndo={draw.undo}
+            onClear={draw.clearAll}
+          />
+        ) : null}
         <div className="legend">
           {showEma ? (
             <>
@@ -259,6 +287,10 @@ export function ChartScreen({
               showEma={showEma}
               showRsi={showRsi}
               showLevels={showLevels}
+              tool={draw.tool}
+              drawings={draw.drawings}
+              onAddDrawing={draw.addDrawing}
+              onEraseDrawing={draw.eraseDrawing}
             />
           ) : null}
           {state === 'loading' ? (
