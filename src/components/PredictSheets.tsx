@@ -396,7 +396,7 @@ export function CreatePredictionSheet({ open, onClose, onSubmit }: CreatePredict
               />
             </div>
             <p className="predict-auto-hint">
-              마감 시각 OKX {autoCoin}-USDT 종가가 목표가 {autoDirection === 'above' ? '이상' : '이하'}면
+              마감 시각 OKX {autoCoin}-USDT 종가가 목표가 {autoDirection === 'above' ? '이상' : '이하'}일 때
               '{yesLabel.trim() || 'YES'}'로 자동 정산됩니다. 끄면 운영자가 직접 정산하는 일반 예측이에요.
             </p>
           </>
