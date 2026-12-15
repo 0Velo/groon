@@ -40,6 +40,10 @@ export interface Prediction {
   createdAt: number
   /** 자동 업다운 마켓이면 'updown5' / 'updown15', 운영자가 만든 마켓이면 null. */
   autoKind?: string | null
+  /** 자동 마켓의 OKX 종목 — 업다운은 '-USDT-SWAP', 목표가는 '-USDT'(현물). */
+  autoInstId?: string | null
+  /** 업다운 = 마켓이 열릴 때의 기준가, 목표가 = 목표 가격. */
+  autoTargetPrice?: number | null
 }
 
 export interface MyBet {
@@ -351,6 +355,10 @@ function mapPrediction(row: Row): Prediction | null {
     feeBps: num(row.fee_bps, 500),
     createdAt: timeOf(row.created_at) ?? Date.now(),
     autoKind: str(row.auto_kind) || null,
+    autoInstId: str(row.auto_inst_id) || null,
+    autoTargetPrice: row.auto_target_price === null || row.auto_target_price === undefined
+      ? null
+      : num(row.auto_target_price) || null,
   }
 }
 

@@ -6,8 +6,8 @@ import { buildSeed } from '../lib/seed'
 import { supabase } from '../lib/supabase'
 import type { PreparedImage } from '../lib/image'
 import { baseOf } from '../lib/symbols'
-import { pnlPct } from '../lib/signal'
-import { fmtPnl } from '../lib/format'
+import { copyNote, isCopyOf, isOpenSignal, pnlPct } from '../lib/signal'
+import { precisionFor, roundTo, fmtPnl } from '../lib/format'
 
 export const CHAT_IMAGE_BUCKET = 'chat-images'
 
@@ -24,7 +24,9 @@ interface FeedState {
   ready: boolean
   /** Resolves false when sending failed (composer keeps text/preview). */
   sendChat: (text: string, image?: PreparedImage, quote?: QuoteRef) => Promise<boolean>
-  shareSignal: (draft: SignalDraft) => void
+  shareSignal: (draft: SignalDraft) => Promise<boolean>
+  /** 원클릭 따라타기 — 원글과 같은 타점을 내 것으로 올린다. 이미 따라탔으면 false. */
+  copySignal: (source: SignalItem) => Promise<boolean>
   rename: (name: string) => void
   /** Local mode: clears the stored feed and rebuilds the seed. Server mode: reloads the shared feed. */
   resetFeed: () => void
@@ -449,7 +451,7 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
   )
 
   const shareSignal = useCallback(
-    (draft: SignalDraft) => {
+    async (draft: SignalDraft): Promise<boolean> => {
       const item: SignalItem = {
         ...draft,
         note: draft.note.slice(0, 60),
@@ -462,28 +464,25 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
         createdAt: Date.now(),
       }
       append(item)
-      if (!supabase) return
-      void supabase
-        .from('feed_items')
-        .insert({
-          id: item.id,
-          kind: 'signal',
-          author: item.author,
-          author_avatar: item.authorAvatar ?? null,
-          author_is_admin: item.authorIsAdmin === true,
-          inst_id: item.instId,
-          side: item.side,
-          entry: item.entry,
-          tp: item.tp,
-          sl: item.sl,
-          leverage: item.leverage,
-          note: item.note,
-        })
-        .then(({ error }) => {
-          if (!error) return
-          removeItem(item.id)
-          notifyError(`타점을 공유하지 못했어요: ${error.message}`)
-        })
+      if (!supabase) return true
+      const { error } = await supabase.from('feed_items').insert({
+        id: item.id,
+        kind: 'signal',
+        author: item.author,
+        author_avatar: item.authorAvatar ?? null,
+        author_is_admin: item.authorIsAdmin === true,
+        inst_id: item.instId,
+        side: item.side,
+        entry: item.entry,
+        tp: item.tp,
+        sl: item.sl,
+        leverage: item.leverage,
+        note: item.note,
+      })
+      if (!error) return true
+      removeItem(item.id)
+      notifyError(`타점을 공유하지 못했어요: ${error.message}`)
+      return false
     },
     [append, name, removeItem],
   )
@@ -524,6 +523,40 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
 
   const itemsRef = useRef(items)
   itemsRef.current = items
+
+  /**
+   * 따라타기 — 폼 없이 같은 종목·방향·레버리지·목표가·손절가로 바로 올린다.
+   * 진입가는 **지금 시도**를 써서 지금부터 따라가는 기록이 되게 하고(현재가가
+   * 손절~목표 사이에 있을 때만 — 이미 선을 넘어 있으면 원글 진입가를 그대로), 메모의
+   * `@원작자 타점 따라타기` 표식으로 같은 원글을 두 번 올릴 수 없게 한다.
+   */
+  const copySignal = useCallback(
+    async (source: SignalItem): Promise<boolean> => {
+      if (!isOpenSignal(source) || source.author === name) return false
+      const already = itemsRef.current.some(
+        (item): item is SignalItem =>
+          item.kind === 'signal' && item.author === name && isOpenSignal(item) && isCopyOf(item, source),
+      )
+      if (already) return false
+      const live = pricesRef.current[source.instId]?.last
+      const inside =
+        live !== undefined &&
+        live > 0 &&
+        (source.side === 'long'
+          ? live > source.sl && live < source.tp
+          : live < source.sl && live > source.tp)
+      return shareSignal({
+        instId: source.instId,
+        side: source.side,
+        entry: inside ? roundTo(live, precisionFor(live)) : source.entry,
+        tp: source.tp,
+        sl: source.sl,
+        leverage: source.leverage,
+        note: copyNote(source.author),
+      })
+    },
+    [name, shareSignal],
+  )
 
   const deleteItem = useCallback(
     (id: string) => {
@@ -645,12 +678,13 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
       ready,
       sendChat,
       shareSignal,
+      copySignal,
       rename,
       resetFeed,
       deleteItem,
       updateSignalLevels,
       closeSignal,
     }),
-    [items, name, ready, sendChat, shareSignal, rename, resetFeed, deleteItem, updateSignalLevels, closeSignal],
+    [items, name, ready, sendChat, shareSignal, copySignal, rename, resetFeed, deleteItem, updateSignalLevels, closeSignal],
   )
 }

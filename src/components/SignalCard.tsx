@@ -1,4 +1,4 @@
-import { MoreHorizontal, Trash2 } from 'lucide-react'
+import { Check, MoreHorizontal, Repeat2, Trash2 } from 'lucide-react'
 import type { SignalItem, Ticker } from '../lib/types'
 import { cn, clamp, fmtPnl, fmtPrice, precisionFor, timeAgo } from '../lib/format'
 import { baseOf } from '../lib/symbols'
@@ -27,9 +27,15 @@ interface SignalCardProps {
   onLike?: () => void
   onComments?: () => void
   onReply?: () => void
+  /** 원클릭 따라타기 — 없으면 버튼을 숨긴다(내 타점·종료된 타점). */
+  onCopy?: () => void
+  /** 이 타점을 이미 따라탔는가 (내 진행 중 사본이 있다). */
+  copied?: boolean
+  /** 이 타점을 따라탄 사람 수 — 0이면 표시하지 않는다. */
+  copyCount?: number
 }
 
-export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdmin = false, onOpenProfile, onManage, onOpen, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply }: SignalCardProps) {
+export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdmin = false, onOpenProfile, onManage, onOpen, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onCopy, copied = false, copyCount = 0 }: SignalCardProps) {
   const closed = signal.status === 'closed'
   const live = price?.last
   // Closed positions freeze PnL at the close price.
@@ -192,6 +198,42 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
           </span>
         </span>
       </div>
+      {onCopy || copyCount > 0 ? (
+        <div className="sig-copy-row">
+          {copyCount > 0 ? (
+            <span className="sig-copy-count">
+              따라탄 사람 <b className="num">{copyCount}</b>명
+            </span>
+          ) : (
+            <span />
+          )}
+          {onCopy ? (
+            <button
+              type="button"
+              className={cn('sig-copy-btn', copied && 'is-copied')}
+              aria-label={copied ? `${signal.author} 님 타점을 이미 따라탔어요` : `${signal.author} 님 타점 따라타기`}
+              aria-pressed={copied}
+              disabled={copied}
+              onClick={(event) => {
+                event.stopPropagation()
+                if (!copied) onCopy()
+              }}
+            >
+              {copied ? (
+                <>
+                  따라탐
+                  <Check size={12} strokeWidth={3} aria-hidden="true" />
+                </>
+              ) : (
+                <>
+                  <Repeat2 size={12} strokeWidth={2.2} aria-hidden="true" />
+                  따라타기
+                </>
+              )}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {onLike && onComments ? (
         <SocialBar likeCount={likeCount} liked={liked} commentCount={commentCount} onLike={onLike} onComments={onComments} onReply={onReply} className="social-bar--card" />
       ) : null}

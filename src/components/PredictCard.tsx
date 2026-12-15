@@ -14,6 +14,15 @@ import {
   type Side,
 } from '../lib/predictions'
 
+import { autoInstIdOf, autoLiveOf, autoPctText, autoLiveParts } from '../lib/autoMarket'
+import { useMarket } from '../hooks/useMarket'
+import { PredictMiniChart } from './PredictMiniChart'
+
+/** 자동 마켓의 실시간 종목 — 자동 마켓이 아니면 null. */
+function autoLiveInstIdOf(prediction: Prediction): string | null {
+  return isAutoPrediction(prediction) ? autoInstIdOf(prediction) : null
+}
+
 interface PredictCardProps {
   prediction: Prediction
   bet: MyBet | null
@@ -23,6 +32,8 @@ interface PredictCardProps {
   /** 내 지갑 잔액(P). null 이면 아직 모름 — 버튼을 잠그지 않는다. */
   walletPoints?: number | null
   busy: boolean
+  /** 화면에 보이는 카드인가 — 숨은 탭의 미니 차트는 폴링을 멈춘다. */
+  active?: boolean
   onBet: (prediction: Prediction, side: Side, amount: number) => void
   onResolve: (prediction: Prediction, outcome: Side | 'canceled') => void
 }
@@ -51,6 +62,7 @@ export function PredictCard({
   canBet,
   walletPoints = null,
   busy,
+  active = true,
   onBet,
   onResolve,
 }: PredictCardProps) {
@@ -65,11 +77,36 @@ export function PredictCard({
   const total = prediction.yesPool + prediction.noPool
   const auto = isAutoPrediction(prediction)
   const feePct = Math.round((prediction.feeBps / 100) * 10) / 10
+  // 한쪽에 70% 이상 몰려 반대쪽 배수가 2.50x 이상이면, 그 반대쪽이 '역배' 기회다.
+  const REVERSE_MULT_MIN = 2.5
+  const multOf = (side: Side) => (total <= 0 ? 0 : multiplierOf(prediction, side, amount))
+  const reverse: Side | null =
+    total <= 0
+      ? null
+      : percent >= 70 && multOf('no') >= REVERSE_MULT_MIN
+        ? 'no'
+        : 100 - percent >= 70 && multOf('yes') >= REVERSE_MULT_MIN
+          ? 'yes'
+          : null
   // 아직 아무도 안 건 마켓은 배당이 0.95배로 보인다: 숫자 대신 '첫 베팅'으로 알린다.
-  const multLabel = (side: Side) => (total <= 0 ? '첫 베팅' : `×${multiplierOf(prediction, side, amount).toFixed(2)}`)
+  const multLabel = (side: Side) => {
+    if (total <= 0) return '첫 베팅'
+    const base = `×${multOf(side).toFixed(2)}`
+    return reverse === side ? `역배 ${base}` : base
+  }
   // 잔액보다 큰 금액은 아예 누를 수 없게 (보유 P가 모자란데 걸리는 것처럼 보이지 않도록).
   const short = walletPoints !== null && amount > walletPoints
   const affordable = AMOUNT_CHIPS.filter((chip) => walletPoints === null || chip <= walletPoints)
+
+  // 자동 정산 마켓은 OKX 실시간 시세로 '기준 대비 지금'을 보여 준다.
+  const { prices, ensureTicker } = useMarket()
+  const liveInstId = autoLiveInstIdOf(prediction)
+  const autoLive = autoLiveOf(prediction, liveInstId ? prices[liveInstId]?.last : undefined)
+  useEffect(() => {
+    if (!liveInstId || prediction.status !== 'open') return
+    ensureTicker(liveInstId)
+  }, [liveInstId, prediction.status, ensureTicker])
+  const liveParts = autoLive ? autoLiveParts(autoLive) : null
 
   useEffect(() => {
     if (walletPoints === null || amount <= walletPoints) return
@@ -92,6 +129,53 @@ export function PredictCard({
 
       <h3 className="pred-question">{prediction.title}</h3>
       {prediction.description ? <p className="pred-desc">{prediction.description.replace(/`/g, '')}</p> : null}
+
+      {auto && autoLive && liveParts && autoLive.line !== null ? (
+        <div className="pred-market">
+          {autoLive.live !== null ? (
+            <>
+              <div className="pred-live-row">
+                <span className="pred-live-quote">
+                  <span className="pred-live-label">{autoLive.lineLabel}</span>
+                  <b className="num">{liveParts.line}</b>
+                  <span className="pred-live-arrow" aria-hidden="true">
+                    →
+                  </span>
+                  <span className="pred-live-label">현재</span>
+                  <b
+                    className={cn(
+                      'num',
+                      autoLive.tone === 'up' && 'up',
+                      autoLive.tone === 'down' && 'down',
+                    )}
+                  >
+                    {liveParts.live}
+                  </b>
+                </span>
+                <span className={cn('pred-live-pct num', autoLive.tone)}>{autoPctText(autoLive)}</span>
+              </div>
+              {autoLive.instId ? (
+                <PredictMiniChart
+                  instId={autoLive.instId}
+                  kind={prediction.autoKind ?? ''}
+                  line={autoLive.line}
+                  live={autoLive.live ?? undefined}
+                  tone={autoLive.tone}
+                  paused={!active || prediction.status !== 'open'}
+                />
+              ) : null}
+            </>
+          ) : (
+            <div className="pred-live-row">
+              <span className="pred-live-quote">
+                <span className="pred-live-label">{autoLive.lineLabel}</span>
+                <b className="num">{liveParts.line}</b>
+              </span>
+              <span className="pred-live-pct">시세 연결 중…</span>
+            </div>
+          )}
+        </div>
+      ) : null}
 
       <div className="pred-bar" role="img" aria-label={`YES ${percent}% · NO ${100 - percent}%`}>
         <span className="pred-bar-yes" style={{ width: `${percent}%` }} />
@@ -148,21 +232,25 @@ export function PredictCard({
           <div className="pred-sides">
             <button
               type="button"
-              className="pred-side pred-side--yes"
+              className={cn('pred-side pred-side--yes', reverse === 'yes' && 'is-reverse')}
               disabled={!canBet || busy || short}
               onClick={() => onBet(prediction, 'yes', amount)}
             >
               <span className="pred-side-label">{prediction.yesLabel}</span>
-              <span className={cn('pred-side-mult', total > 0 && 'num')}>{multLabel('yes')}</span>
+              <span className={cn('pred-side-mult', total > 0 && 'num', reverse === 'yes' && 'is-reverse')}>
+                {multLabel('yes')}
+              </span>
             </button>
             <button
               type="button"
-              className="pred-side pred-side--no"
+              className={cn('pred-side pred-side--no', reverse === 'no' && 'is-reverse')}
               disabled={!canBet || busy || short}
               onClick={() => onBet(prediction, 'no', amount)}
             >
               <span className="pred-side-label">{prediction.noLabel}</span>
-              <span className={cn('pred-side-mult', total > 0 && 'num')}>{multLabel('no')}</span>
+              <span className={cn('pred-side-mult', total > 0 && 'num', reverse === 'no' && 'is-reverse')}>
+                {multLabel('no')}
+              </span>
             </button>
           </div>
           <p className={cn('pred-hint', short && 'is-short')}>

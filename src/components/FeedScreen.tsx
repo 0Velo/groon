@@ -4,6 +4,7 @@ import targetIcon from '../assets/icons/target.png'
 import predictIcon from '../assets/icons/predict.png'
 import type { FeedItem, QuoteRef, SignalItem, SocketStatus } from '../lib/types'
 import { cn } from '../lib/format'
+import { copySourceOf, isCopyOf, isOpenSignal } from '../lib/signal'
 import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
 import { baseOf } from '../lib/symbols'
 import { pushToast } from '../lib/toast'
@@ -68,6 +69,8 @@ interface FeedScreenProps {
   onOpenProfile?: (target: ProfileTarget) => void
   onUpdateSignalLevels?: (id: string, tp: number, sl: number) => Promise<boolean>
   onCloseSignal?: (id: string, closePrice: number, reason: CloseReason) => Promise<boolean>
+  /** 원클릭 따라타기 — 같은 타점을 내 것으로 올린다(로그인 확인은 이 화면에서 끝낸다). */
+  onCopySignal?: (signal: SignalItem) => void
 }
 
 export function FeedScreen({
@@ -94,6 +97,7 @@ export function FeedScreen({
   onOpenProfile,
   onUpdateSignalLevels,
   onCloseSignal,
+  onCopySignal,
 }: FeedScreenProps) {
   const { prices } = useMarket()
   const now = useNow()
@@ -156,6 +160,27 @@ export function FeedScreen({
     if (filter === 'all') return items
     return items.filter((item) => item.kind === filter)
   }, [items, filter, name, follows.followingList])
+
+  // 따라타기 상태 — 표식(`@원작자 타점 따라타기`)이 있는 진행 중 사본을 세어
+  // 원글 카드에 "따라탄 사람 N명"을 보이고, 내 사본이 있으면 '따라탐'으로 잠근다.
+  const copyState = useMemo(() => {
+    const signals = items.filter((item): item is SignalItem => item.kind === 'signal')
+    const copies = signals.filter((item) => isOpenSignal(item) && copySourceOf(item) !== null)
+    const map = new Map<string, { count: number; mine: boolean }>()
+    if (!copies.length) return map
+    for (const source of signals) {
+      if (!isOpenSignal(source)) continue
+      let count = 0
+      let mine = false
+      for (const copy of copies) {
+        if (copy.author === source.author || !isCopyOf(copy, source)) continue
+        count += 1
+        if (copy.author === name) mine = true
+      }
+      if (count) map.set(source.id, { count, mine })
+    }
+    return map
+  }, [items, name])
 
   const emptyText =
     filter === 'following'
@@ -472,6 +497,16 @@ export function FeedScreen({
                 onManage={mine && authed && onUpdateSignalLevels ? () => setManageSignal(item) : undefined}
                 onOpen={onOpenSignal}
                 onDelete={isAdmin && onDeleteItem ? () => setPendingDelete(item) : undefined}
+                onCopy={
+                  !mine && isOpenSignal(item) && onCopySignal
+                    ? () => {
+                        if (requireAuth()) return
+                        onCopySignal(item)
+                      }
+                    : undefined
+                }
+                copied={copyState.get(item.id)?.mine ?? false}
+                copyCount={copyState.get(item.id)?.count ?? 0}
                 likeCount={social.likes[item.id]?.count ?? 0}
                 liked={social.likes[item.id]?.mine ?? false}
                 commentCount={social.commentCounts[item.id] ?? 0}

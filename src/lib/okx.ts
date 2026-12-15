@@ -77,6 +77,36 @@ export async function fetchCandles(instId: string, timeframe: TimeframeKey, limi
     .sort((a, b) => a.time - b.time)
 }
 
+/**
+ * 카드에 붙는 미니 차트용 캔들 캐시.
+ *
+ * 예측 카드는 한 화면에 여러 장이 떠 있고, 여러 마켓이 같은 코인을 본다.
+ * 요청을 한 번으로 모우고(진행 중인 요청 재사용) TTL 동안은 다시 부르지 않는다.
+ */
+const candleCache = new Map<string, { at: number; candles: Candle[] }>()
+const candleInflight = new Map<string, Promise<Candle[]>>()
+
+export async function fetchCandlesCached(
+  instId: string,
+  timeframe: TimeframeKey,
+  limit: number,
+  ttlMs: number,
+): Promise<Candle[]> {
+  const key = `${instId}:${BAR[timeframe]}:${limit}`
+  const hit = candleCache.get(key)
+  if (hit && Date.now() - hit.at < ttlMs) return hit.candles
+  const running = candleInflight.get(key)
+  if (running) return running
+  const request = fetchCandles(instId, timeframe, limit)
+    .then((candles) => {
+      if (candles.length) candleCache.set(key, { at: Date.now(), candles })
+      return candles
+    })
+    .finally(() => candleInflight.delete(key))
+  candleInflight.set(key, request)
+  return request
+}
+
 interface RawInstrument {
   instId: string
   settleCcy?: string

@@ -261,10 +261,22 @@ export default function App() {
   const submitSignal = useCallback(
     (draft: SignalDraft) => {
       if (requireLogin()) return
-      feed.shareSignal(draft)
-      notify('피드에 올렸습니다')
+      void feed.shareSignal(draft).then((ok) => {
+        if (ok) notify('피드에 올렸습니다')
+      })
     },
     [feed, notify, requireLogin],
+  )
+
+  // 원클릭 따라타기: 폼 없이 원글과 같은 타점이 내 타점으로 올라간다.
+  // 올린 뒤에도 내 타점이라 수동 종료·목표/손절 수정·랭킹 반영이 그대로 된다.
+  const copySignal = useCallback(
+    (signal: SignalItem) => {
+      void feed.copySignal(signal).then((ok) => {
+        if (ok) notify(`@${signal.author} 타점을 따라탔어요`, 'success')
+      })
+    },
+    [feed, notify],
   )
 
   const sendChat = useCallback(
@@ -546,6 +558,7 @@ export default function App() {
             feed.deleteItem(id)
             notify('삭제했습니다')
           }}
+          onCopySignal={copySignal}
         />
         {!desktop ? settingsScreen('pane', tab !== 'settings') : null}
         <PredictScreen

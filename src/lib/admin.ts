@@ -5,18 +5,18 @@ import { supabase } from './supabase'
  * Pre-designated admin account.
  *
  * There is NO hardcoded admin password (public repo) and no service_role
- * key, so the account cannot be created from here. Instead the admin
- * identity is designated by email: whoever signs up FIRST with
- * VITE_ADMIN_EMAIL (default admin@chartmate.app) becomes admin.
- * Claim it before sharing the link. To use a different email, change
- * VITE_ADMIN_EMAIL *and* the admin email in supabase/schema.sql (RLS)
- * so they match.
+ * key, so the account cannot be created from here. The admin identity is
+ * designated by email: whoever signs in with that email is the operator.
+ * Default: hwangjunseong970@gmail.com (준성 님 디스코드 계정).
+ * Discord username (the_d0rian) and the app_admins allow-list also count.
+ * To use a different email, change VITE_ADMIN_EMAIL *and* the admin email
+ * in supabase/schema.sql (RLS) so they match.
  */
 const envAdminEmail = import.meta.env.VITE_ADMIN_EMAIL as string | undefined
 const envAdminDiscord = import.meta.env.VITE_ADMIN_DISCORD_USERNAME as string | undefined
 const envAdminDiscordId = import.meta.env.VITE_ADMIN_DISCORD_ID as string | undefined
 
-export const ADMIN_EMAIL = (envAdminEmail?.trim() || 'admin@chartmate.app').toLowerCase()
+export const ADMIN_EMAIL = (envAdminEmail?.trim() || 'hwangjunseong970@gmail.com').toLowerCase()
 /** 디스코드 username 으로도 운영자를 인식한다 (기본값 the_d0rian). */
 export const ADMIN_DISCORD_USERNAME = (envAdminDiscord?.trim() || 'the_d0rian').toLowerCase()
 export const ADMIN_DISCORD_ID = (envAdminDiscordId?.trim() || '').toLowerCase()

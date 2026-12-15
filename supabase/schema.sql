@@ -52,7 +52,7 @@ as $$
     or lower(coalesce(auth.jwt() -> 'user_metadata' ->> 'username', '')) = 'the_d0rian'
     or lower(coalesce(auth.jwt() -> 'user_metadata' ->> 'preferred_username', '')) = 'the_d0rian'
     or lower(coalesce(auth.jwt() -> 'user_metadata' ->> 'user_name', '')) = 'the_d0rian'
-    or lower(coalesce(auth.jwt() ->> 'email', '')) = 'admin@chartmate.app'
+    or lower(coalesce(auth.jwt() ->> 'email', '')) = 'hwangjunseong970@gmail.com'
     or exists (
       select 1 from public.app_admins a
        where a.discord_id = public.current_discord_id()
@@ -138,7 +138,7 @@ end $$;
 -- 비밀번호는 코드/저장소에 절대 넣지 않는다 (공개 저장소).
 -- 어드민 판정은 public.is_operator() 하나만 본다(파일 맨 앞 섹션):
 -- 디스코드로 로그인한 Dorian·app_admins 허용목록·service_role 은 그대로
--- 운영자이고, 아래 admin@chartmate.app 이메일 계정은 둘째 수단(백업)이다.
+-- 운영자이고, 아래 hwangjunseong970@gmail.com 이메일 계정은 둘째 수단(백업)이다.
 -- 이메일 도메인을 바꾸려면 .env의 VITE_ADMIN_EMAIL과 is_operator() 안의
 -- 이메일을 똑같이 바꿀 것. (Discord 로그인만 쓸 때는 손대지 않아도 된다.)
 -- 어드민 권한: 가입 회원 전체 목록(profiles) 조회, 피드·댓글·이미지 삭제.
@@ -190,7 +190,7 @@ drop policy if exists "profiles_delete_admin" on public.profiles;
 create policy "profiles_delete_admin"
   on public.profiles for delete
   to authenticated
-  using (lower(auth.jwt() ->> 'email') = 'admin@chartmate.app');
+  using (public.is_operator());
 
 -- =====================================================================
 -- 채팅 이미지 업로드 (Supabase Storage)
@@ -279,7 +279,9 @@ create or replace view public.public_profiles
     id,
     nickname,
     avatar_url,
-    (lower(email) = 'admin@chartmate.app') as is_admin,
+    -- 뱃지는 운영자 계정 두 개(실제 계정 + 옛 백업 계정)에만 붙인다.
+    -- (조회자마다 값이 달라지면 안 되므로 is_operator() 대신 이메일을 직접 본다.)
+    (lower(email) in ('hwangjunseong970@gmail.com', 'admin@chartmate.app')) as is_admin,
     created_at
   from public.profiles;
 grant select on public.public_profiles to anon, authenticated;
@@ -319,7 +321,7 @@ drop policy if exists "push_subscriptions_own" on public.push_subscriptions;
 create policy "push_subscriptions_own"
   on public.push_subscriptions for all
   to authenticated
-  using (user_id = auth.uid() or lower(auth.jwt() ->> 'email') = 'admin@chartmate.app')
+  using (user_id = auth.uid() or public.is_operator())
   with check (user_id = auth.uid());
 
 -- =====================================================================
@@ -339,7 +341,7 @@ set author_is_admin = true
 where author_is_admin = false
   and author in (
     select nickname from public.profiles
-    where lower(email) = 'admin@chartmate.app'
+    where lower(email) in ('hwangjunseong970@gmail.com', 'admin@chartmate.app')
   );
 
 -- 닉네임 중복 불가 (대소문자 무시). 최종 가드는 이 인덱스다.

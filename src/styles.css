@@ -5573,3 +5573,214 @@ body { overscroll-behavior: none; }
     display: none;
   }
 }
+
+/* ---------------------------------------------------------------- 따라타기
+   다른 사람의 진행 중 타점 카드 하단 한 줄(v0.6.5).
+   무채색 pill 하나뿐 — 카드 본문을 가리지 않게 배경 rgba 8% + 28px 높이. */
+.sig-copy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.sig-copy-count {
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.sig-copy-count b {
+  color: var(--text-2);
+  font-weight: 700;
+}
+
+.sig-copy-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  transition: background 0.14s ease, transform 0.12s ease, color 0.14s ease;
+}
+
+.sig-copy-btn svg {
+  flex: none;
+}
+
+.sig-copy-btn:hover,
+.sig-copy-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.sig-copy-btn:active {
+  transform: scale(0.96);
+}
+
+/* 이미 따라탐 — 누를 수 없는 표시(테두리만 남긴다). */
+.sig-copy-btn.is-copied,
+.sig-copy-btn:disabled {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  color: var(--text-3);
+  cursor: default;
+}
+
+.sig-copy-btn.is-copied:active {
+  transform: none;
+}
+
+/* ------------------------------------------------------------ 역배 배수 강조
+   한쪽에 70% 이상 몰려 반대쪽이 2.50x 이상일 때(v0.6.5).
+   네온 금지 — 테두리 한 겹과 작은 배지로만 알린다. */
+.pred-side.is-reverse {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26);
+}
+
+.pred-side--yes.is-reverse {
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+}
+
+.pred-side-mult.is-reverse {
+  height: 17px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 17px;
+  letter-spacing: -0.01em;
+  opacity: 1;
+}
+
+.pred-side--yes .pred-side-mult.is-reverse {
+  background: rgba(0, 0, 0, 0.08);
+  color: #000000;
+}
+
+/* ------------------------------------------------------- 자동 마켓 실시간 표시
+   예측 카드 안의 '기준 → 현재' 한 줄 + OKX 미니 차트(v0.6.5).
+   카드가 길어지지 않게 차트는 62px, 선은 1.5px 무채색(방향에만 초록/빨강). */
+.pred-market {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.pred-live-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  letter-spacing: -0.01em;
+}
+
+.pred-live-quote {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #f2f2f7;
+}
+
+.pred-live-label {
+  margin-right: 3px;
+  color: var(--text-3);
+  font-weight: 600;
+}
+
+.pred-live-quote b {
+  font-weight: 720;
+  color: #f2f2f7;
+}
+
+.pred-live-quote b.up {
+  color: var(--green);
+}
+
+.pred-live-quote b.down {
+  color: var(--red);
+}
+
+.pred-live-arrow {
+  margin: 0 5px;
+  color: var(--text-3);
+}
+
+.pred-live-pct {
+  flex: none;
+  color: var(--text-2);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pred-live-pct.up {
+  color: var(--green);
+}
+
+.pred-live-pct.down {
+  color: var(--red);
+}
+
+.pred-chart {
+  position: relative;
+  height: 62px;
+  margin-top: 1px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.pred-chart.is-up {
+  color: var(--green);
+}
+
+.pred-chart.is-down {
+  color: var(--red);
+}
+
+.pred-chart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.pred-chart-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 기준가·목표가 가로 점선 — 흰색 1px, 3/3 대시. */
+.pred-chart-rule {
+  stroke: rgba(255, 255, 255, 0.28);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+/* 현재가 끝점 — 검은 헤일로를 둘러 선 위에서도 또렷하다. */
+.pred-chart-dot {
+  position: absolute;
+  right: 4%;
+  width: 6px;
+  height: 6px;
+  margin-right: -3px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6);
+  transform: translateY(-50%);
+  pointer-events: none;
+}

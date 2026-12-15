@@ -166,6 +166,7 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, onB
                 canBet={canBet}
                 walletPoints={wallet ? wallet.points : null}
                 busy={state.busy}
+                active={!hidden}
                 onBet={(item, side, amount) => void placeBet(item, side, amount)}
                 onResolve={(item, outcome) => void resolve(item, outcome)}
               />
