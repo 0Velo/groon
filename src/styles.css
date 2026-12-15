@@ -448,73 +448,115 @@ input {
   transition: color 0.25s ease;
 }
 
-.sig-levels {
+/* 손절 · 진입 · 목표 — 진행 바의 가격 축과 같은 순서로 놓인 세 숫자.
+   양끝은 위험/보상, 가운데(진입)는 기준점. tabular-nums 로 자리수를 맞춘다. */
+.sig-axis {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr auto 1fr;
   gap: 6px;
-  margin-top: 9px;
+  margin-top: 12px;
 }
 
-.sig-level {
+.sig-axis-level {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 
-.sig-level-label {
-  font-size: 11px;
+.sig-axis-level:first-child {
+  align-items: flex-start;
+}
+
+.sig-axis-level:nth-child(2) {
+  align-items: center;
+  text-align: center;
+}
+
+.sig-axis-level:last-child {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.sig-axis-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
   color: var(--text-3);
 }
 
-.sig-level-value {
-  font-size: 13px;
+.sig-axis-value {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #ffffff;
+}
+
+.sig-axis-level.is-loss .sig-axis-value {
+  color: rgba(255, 124, 114, 0.94);
+}
+
+.sig-axis-level.is-profit .sig-axis-value {
+  color: rgba(112, 226, 150, 0.94);
+}
+
+.sig-axis-dist {
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
 }
 
-.sig-note {
-  display: block;
-  margin-top: 8px;
-  font-size: 13px;
-  line-height: 1.42;
-  color: #c7c7cc;
+.sig-axis-level.is-loss .sig-axis-dist {
+  color: rgba(255, 105, 97, 0.62);
 }
 
-/* Price track: 손절 zone / 진입 / 목표 zone on a low→high price axis.
-   Shorts mirror automatically (목표 left, 손절 right). */
+.sig-axis-level.is-profit .sig-axis-dist {
+  color: rgba(94, 222, 128, 0.62);
+}
+
+.sig-axis-level.is-entry .sig-axis-dist {
+  font-weight: 500;
+  color: var(--text-3);
+  opacity: 0.75;
+}
+
+.sig-axis.is-closed {
+  opacity: 0.62;
+}
+
+/* 가격 트랙: 손절 존 / 진입 / 목표 존. 4~5px 의 매끈한 레일 위에
+   진입 1px 헤어라인, 현재가 위치에 링 도트. 숏은 좌우가 뒤집힌다. */
 .sig-track-wrap {
   position: relative;
   display: block;
-  margin-top: 7px;
-  padding-top: 15px;
-}
-
-.sig-track-entry-label {
-  position: absolute;
-  top: 0;
-  transform: translateX(-50%);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  line-height: 1.2;
-  color: var(--text-2);
-  white-space: nowrap;
+  margin-top: 9px;
 }
 
 .sig-track {
   position: relative;
   display: block;
-  height: 6px;
+  height: 13px;
 }
 
 .sig-track-rail {
   position: absolute;
-  inset: 0;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 5px;
   overflow: hidden;
+  transform: translateY(-50%);
   border-radius: 999px;
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--line-soft);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
 }
 
 .sig-track-zone {
@@ -523,103 +565,99 @@ input {
   bottom: 0;
 }
 
-.sig-track-zone.is-loss {
-  background: rgba(255, 69, 58, 0.22);
+/* 존의 빛은 진입 쪽이 진하고 끝으로 갈수록 옅어진다 — 눈금이 빛의 중심. */
+.sig-track-wrap.is-long .sig-track-zone.is-loss {
+  background: linear-gradient(90deg, rgba(255, 69, 58, 0.03), rgba(255, 69, 58, 0.22));
 }
 
-.sig-track-zone.is-profit {
-  background: rgba(48, 209, 88, 0.2);
+.sig-track-wrap.is-long .sig-track-zone.is-profit {
+  background: linear-gradient(90deg, rgba(48, 209, 88, 0.18), rgba(48, 209, 88, 0.03));
 }
 
-/* Progress from entry to the current price, tinted by PnL sign. */
+.sig-track-wrap.is-short .sig-track-zone.is-loss {
+  background: linear-gradient(90deg, rgba(255, 69, 58, 0.22), rgba(255, 69, 58, 0.03));
+}
+
+.sig-track-wrap.is-short .sig-track-zone.is-profit {
+  background: linear-gradient(90deg, rgba(48, 209, 88, 0.03), rgba(48, 209, 88, 0.18));
+}
+
+/* 진입 → 현재가로 차오르는 게이지 (수익 방향은 에메랄드, 손실 방향은 레드). */
 .sig-track-fill {
   position: absolute;
   top: 0;
   bottom: 0;
-  border-radius: 999px;
-  background: var(--text-3);
-  transition: left 0.45s var(--ease-out), width 0.45s var(--ease-out), background 0.25s ease;
+  transition: left 0.5s var(--ease-out), width 0.5s var(--ease-out), background 0.3s ease;
 }
 
-.sig-track-fill.up {
-  background: rgba(48, 209, 88, 0.85);
+.sig-track-fill.flat {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.34));
 }
 
-.sig-track-fill.down {
-  background: rgba(255, 69, 58, 0.85);
+.sig-track-wrap.is-long .sig-track-fill.up {
+  background: linear-gradient(90deg, rgba(48, 209, 88, 0.18), rgba(126, 247, 170, 0.82));
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.22);
 }
 
+.sig-track-wrap.is-short .sig-track-fill.up {
+  background: linear-gradient(270deg, rgba(48, 209, 88, 0.18), rgba(126, 247, 170, 0.82));
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.22);
+}
+
+.sig-track-wrap.is-long .sig-track-fill.down {
+  background: linear-gradient(90deg, rgba(255, 69, 58, 0.18), rgba(255, 138, 128, 0.82));
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
+}
+
+.sig-track-wrap.is-short .sig-track-fill.down {
+  background: linear-gradient(270deg, rgba(255, 69, 58, 0.18), rgba(255, 138, 128, 0.82));
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* 진입 기준점 — 1px 헤어라인 하나. */
 .sig-track-entry {
   position: absolute;
   top: 50%;
-  width: 2px;
-  height: 12px;
-  border-radius: 1px;
+  width: 1px;
+  height: 13px;
   transform: translate(-50%, -50%);
-  background: rgba(255, 255, 255, 0.72);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.55);
 }
 
+/* 현재가 도트 — 검은 링으로 바에서 떼어 놓고, 방향 색의 옅은 발광 링. */
 .sig-track-px {
   position: absolute;
   top: 50%;
-  width: 13px;
-  height: 13px;
-  border: 2px solid var(--surface);
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  background: var(--text-2);
-  transition: left 0.45s var(--ease-out), background 0.25s ease, box-shadow 0.25s ease;
-}
-
-.sig-track-px::after {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  border-radius: 50%;
-  background: #ffffff;
+  background: #e5e5ea;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.72), 0 0 0 3.5px rgba(255, 255, 255, 0.1),
+    0 0 10px rgba(255, 255, 255, 0.26);
+  transition: left 0.5s var(--ease-out), background 0.3s ease, box-shadow 0.3s ease;
 }
 
 .sig-track-px.up {
-  background: var(--green);
-  box-shadow: 0 0 0 3px rgba(48, 209, 88, 0.18), 0 0 10px rgba(48, 209, 88, 0.45);
+  background: #5ee88a;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.72), 0 0 0 3.5px rgba(48, 209, 88, 0.16),
+    0 0 12px rgba(48, 209, 88, 0.55);
 }
 
 .sig-track-px.down {
-  background: var(--red);
-  box-shadow: 0 0 0 3px rgba(255, 69, 58, 0.18), 0 0 10px rgba(255, 69, 58, 0.45);
-}
-
-.sig-track-meta {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 6px;
-  font-size: 11px;
-  line-height: 1.25;
-  color: var(--text-3);
-}
-
-.sig-track-dist strong {
-  font-weight: 650;
-}
-
-.sig-track-dist.is-loss strong {
-  color: rgba(255, 105, 97, 0.95);
-}
-
-.sig-track-dist.is-profit strong {
-  color: rgba(94, 222, 128, 0.95);
+  background: #ff7a72;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.72), 0 0 0 3.5px rgba(255, 69, 58, 0.16),
+    0 0 12px rgba(255, 69, 58, 0.5);
 }
 
 /* Closed: marker frozen at the close price, everything muted, no glow. */
-.sig-track-wrap.is-closed .sig-track-rail,
-.sig-track-wrap.is-closed .sig-track-meta {
+.sig-track-wrap.is-closed .sig-track-rail {
   opacity: 0.55;
 }
 
 .sig-track-wrap.is-closed .sig-track-px {
-  box-shadow: none;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.72);
   opacity: 0.75;
 }
 
@@ -2599,10 +2637,6 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .sig-pnl.down { background: rgba(255,69,58,.13); }
 .sig-symbol { font-size: 17px; font-weight: 750; }
 .sig-price { font-size: 15px; font-weight: 650; color: var(--text); }
-.sig-levels { gap: 0; margin-top: 11px; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.28); }
-.sig-level + .sig-level { border-left: 1px solid var(--line-soft); padding-left: 12px; }
-.sig-level-label { font-size: 10.5px; font-weight: 600; letter-spacing: .04em; }
-.sig-level-value { font-size: 13.5px; font-weight: 700; }
 .sig-note { color: #d1d1d6; word-break: keep-all; }
 .sig-delete { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; margin:-4px -6px -4px 0; border-radius:50%; color:var(--text-3); }
 .sig-delete:hover, .sig-delete:focus-visible { color: var(--red); background: rgba(255,69,58,.12); }
@@ -2647,7 +2681,7 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 @media (max-width: 380px) {
   .share-btn { padding: 0 10px; }
   .quote-price { font-size: 25px; }
-  .sig-level-value { font-size: 12.5px; }
+  .sig-axis-value { font-size: 12.5px; }
 }
 @media (min-width: 1024px) {
   .feed-list, .settings-scroll, .sheet-body { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.16) transparent; }
@@ -4767,6 +4801,119 @@ body { overscroll-behavior: none; }
   opacity: 0.35;
 }
 
+/* 직접 입력 — 점선 칩 하나로 '내가 정하는 금액'을 암시하고, 누르면
+   같은 카드 안에 숫자 입력창 + 보유 전액(최대)이 열린다. */
+.pred-chip--custom {
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.03);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.pred-chip--custom.is-active {
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.pred-custom {
+  display: flex;
+  align-items: center;
+  animation: rowIn 0.18s var(--ease-out);
+}
+
+/* 아주 좁은 화면(≤344px)에서도 다섯 칩이 한 줄에 서도록 글자만 살짝 줄인다. */
+@media (max-width: 344px) {
+  .pred-chips {
+    gap: 4px;
+  }
+
+  .pred-chip {
+    font-size: 10.5px;
+  }
+}
+
+/* 금액 한 칸 + 그 안의 '최대' — 입력창과 보조 버튼을 한 덩이로 묶어
+   칩·베팅 버튼과 시각적으로 겹치지 않게 한다. */
+.pred-custom-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  height: 36px;
+  padding: 0 4px 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.pred-custom-field:focus-within {
+  border-color: rgba(255, 255, 255, 0.32);
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.05);
+}
+
+.pred-custom-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  text-align: right;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.pred-custom-input::placeholder {
+  color: var(--text-3);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.pred-custom-unit {
+  margin-left: 2px;
+  padding-right: 8px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+
+.pred-custom-divide {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.pred-custom-max {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+
+.pred-custom-max:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  transform: scale(0.97);
+}
+
+.pred-custom-max:disabled {
+  color: var(--text-3);
+}
+
 .pred-sides {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -6005,6 +6152,7 @@ body { overscroll-behavior: none; }
    스크롤 컨테이너(overflow)는 세로 패딩을 같이 줘 히트박스가 잘리지 않게 한다. */
 .sig-copy-btn,
 .pred-chip,
+.pred-custom-max,
 .predict-filter,
 .predict-live-toggle,
 .tf-chip,
@@ -6019,6 +6167,7 @@ body { overscroll-behavior: none; }
 
 .sig-copy-btn::after,
 .pred-chip::after,
+.pred-custom-max::after,
 .predict-filter::after,
 .predict-live-toggle::after,
 .tf-chip::after,

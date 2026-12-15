@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cn } from '../lib/format'
 import {
   AMOUNT_CHIPS,
@@ -66,7 +66,15 @@ export function PredictCard({
   onBet,
   onResolve,
 }: PredictCardProps) {
-  const [amount, setAmount] = useState(AMOUNT_CHIPS[1])
+  // 금액: 고정 칩(amount) 하나, 또는 '직접 입력'(customText) 하나.
+  const [chipAmount, setChipAmount] = useState(AMOUNT_CHIPS[1])
+  // null 이면 고정 칩 모드, 문자열이면 직접 입력 모드(빈 문자열 = 아직 안 적음).
+  const [customText, setCustomText] = useState<string | null>(null)
+  const customRef = useRef<HTMLInputElement | null>(null)
+  const customOpen = customText !== null
+  const amount = customOpen ? Number(customText || '0') : chipAmount
+  // DB 제약 — prediction_bets.amount >= 100 (place_prediction_bet 도 같은 하한).
+  const MIN_AMOUNT = 100
   const [confirming, setConfirming] = useState<Side | 'canceled' | null>(null)
   // 고액(10,000P 이상)은 한 번 더 누르게 확인을 받는다 — 엄지가 미끄러진 한 번에
   // 만 단위가 나가지 않도록. 3초 동안만 열려 있던 확인 상태.
@@ -85,7 +93,7 @@ export function PredictCard({
   const REVERSE_MULT_MIN = 2.5
   const multOf = (side: Side) => (total <= 0 ? 0 : multiplierOf(prediction, side, amount))
   const reverse: Side | null =
-    total <= 0
+    total <= 0 || amount < MIN_AMOUNT
       ? null
       : percent >= 70 && multOf('no') >= REVERSE_MULT_MIN
         ? 'no'
@@ -94,23 +102,40 @@ export function PredictCard({
           : null
   // 아직 아무도 안 건 마켓은 배당이 0.95배로 보인다: 숫자 대신 '첫 베팅'으로 알린다.
   const multLabel = (side: Side) => {
+    // 금액이 아직 하한(100P)에 못 미치면 배당은 계산하지 않는다 — '×0.00' 대신 '—'.
+    if (amount < MIN_AMOUNT) return '—'
     if (total <= 0) return '첫 베팅'
     const base = `×${multOf(side).toFixed(2)}`
     return reverse === side ? `역배 ${base}` : base
   }
   // 잔액보다 큰 금액은 아예 누를 수 없게 (보유 P가 모자란데 걸리는 것처럼 보이지 않도록).
   const short = walletPoints !== null && amount > walletPoints
+  // 100P 미만(직접 입력의 빈 칸·한 자리 포함)은 DB가 거절하는 금액이다.
+  const tooSmall = amount < MIN_AMOUNT
   const affordable = AMOUNT_CHIPS.filter((chip) => walletPoints === null || chip <= walletPoints)
+  const maxAmount = walletPoints === null ? null : Math.floor(walletPoints)
 
   // 자동 정산 마켓은 OKX 실시간 시세로 '기준 대비 지금'을 보여 준다.
   // 시세 구독은 PredictScreen 한 곳에서만 하고, 카드는 값만 받는다.
   const autoLive = autoLiveOf(prediction, livePrice)
   const liveParts = autoLive ? autoLiveParts(autoLive) : null
 
+  // 잔액이 줄어 고른 칩을 못 걸게 되면 마지막으로 걸 수 있는 칩으로 내린다.
+  // 직접 입력은 손대지 않는다 — 사용자가 적은 금액을 앱이 몰래 고치면 안 된다.
   useEffect(() => {
-    if (walletPoints === null || amount <= walletPoints) return
-    if (affordable.length) setAmount(affordable[affordable.length - 1])
-  }, [walletPoints, amount, affordable])
+    if (customText !== null) return
+    if (walletPoints === null || chipAmount <= walletPoints) return
+    if (affordable.length) setChipAmount(affordable[affordable.length - 1])
+  }, [walletPoints, chipAmount, customText])
+
+  // 직접 입력을 열면 바로 커서가 들어가 숫자 키패드가 올라온다.
+  useEffect(() => {
+    if (!customOpen) return
+    const el = customRef.current
+    if (!el) return
+    el.focus({ preventScroll: true })
+    el.setSelectionRange(el.value.length, el.value.length)
+  }, [customOpen])
 
   // 금액·마켓이 바뀌면 확인 상태는 의미가 없다 — 바로 걷는다.
   useEffect(() => {
@@ -136,6 +161,7 @@ export function PredictCard({
       : 0
 
   const press = (side: Side) => {
+    if (tooSmall) return
     if (amount < BIG_AMOUNT) {
       onBet(prediction, side, amount)
       return
@@ -255,11 +281,12 @@ export function PredictCard({
               <button
                 key={chip}
                 type="button"
-                className={cn('pred-chip', amount === chip && 'is-active')}
-                aria-pressed={amount === chip}
+                className={cn('pred-chip', !customOpen && amount === chip && 'is-active')}
+                aria-pressed={!customOpen && amount === chip}
                 disabled={walletPoints !== null && chip > walletPoints}
                 onClick={() => {
-                  setAmount(chip)
+                  setChipAmount(chip)
+                  setCustomText(null)
                   // 금액을 다시 고르면 확인 상태는 해제된다.
                   setArmed(null)
                 }}
@@ -267,7 +294,67 @@ export function PredictCard({
                 {chip.toLocaleString('ko-KR')}P
               </button>
             ))}
+            <button
+              type="button"
+              className={cn('pred-chip pred-chip--custom', customOpen && 'is-active')}
+              aria-pressed={customOpen}
+              aria-expanded={customOpen}
+              aria-controls={`pred-amount-${prediction.id}`}
+              onClick={() => {
+                setCustomText((prev) => (prev === null ? String(chipAmount) : null))
+                setArmed(null)
+              }}
+            >
+              직접 입력
+            </button>
           </div>
+          {customOpen ? (
+            <div className="pred-custom" id={`pred-amount-${prediction.id}`}>
+              <span className="pred-custom-field">
+                <input
+                  ref={customRef}
+                  className="pred-custom-input num"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  maxLength={7}
+                  placeholder={`${MIN_AMOUNT} 이상 입력`}
+                  aria-label="직접 입력할 베팅 금액"
+                  value={customText ? Number(customText).toLocaleString('ko-KR') : ''}
+                  onChange={(event) => {
+                    // 숫자만 — 붙여넣은 '3,500P' 도 3500 으로.
+                    const digits = event.target.value.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '')
+                    setCustomText(digits.slice(0, 7))
+                    setArmed(null)
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') event.currentTarget.blur()
+                  }}
+                />
+                <span className="pred-custom-unit" aria-hidden="true">
+                  P
+                </span>
+                <span className="pred-custom-divide" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="pred-custom-max"
+                  disabled={maxAmount === null || maxAmount < MIN_AMOUNT}
+                  aria-label={
+                    maxAmount === null ? '보유 전액' : `보유 전액 ${fmtPoints(maxAmount)} 넣기`
+                  }
+                  onClick={() => {
+                    if (maxAmount === null) return
+                    setCustomText(String(maxAmount))
+                    setArmed(null)
+                  }}
+                >
+                  최대
+                </button>
+              </span>
+            </div>
+          ) : null}
           <div className="pred-sides">
             <button
               type="button"
@@ -276,7 +363,7 @@ export function PredictCard({
                 reverse === 'yes' && 'is-reverse',
                 armedSide === 'yes' && 'is-armed',
               )}
-              disabled={!canBet || busy || short}
+              disabled={!canBet || busy || short || tooSmall}
               aria-label={
                 armedSide === 'yes'
                   ? `${fmtPoints(amount)} ${prediction.yesLabel} 한 번 더 눌러 확정`
@@ -305,7 +392,7 @@ export function PredictCard({
                 reverse === 'no' && 'is-reverse',
                 armedSide === 'no' && 'is-armed',
               )}
-              disabled={!canBet || busy || short}
+              disabled={!canBet || busy || short || tooSmall}
               aria-label={
                 armedSide === 'no'
                   ? `${fmtPoints(amount)} ${prediction.noLabel} 한 번 더 눌러 확정`
@@ -328,12 +415,14 @@ export function PredictCard({
               </span>
             </button>
           </div>
-          <p className={cn('pred-hint', short && 'is-short', armedSide && 'is-armed')}>
+          <p className={cn('pred-hint', (short || tooSmall) && 'is-short', armedSide && 'is-armed')}>
             {!canBet
               ? '로그인하면 P로 베팅할 수 있어요'
               : short
                 ? `잔액이 부족해요 · 보유 ${fmtPoints(walletPoints ?? 0)}`
-                : armedSide
+                : tooSmall
+                  ? `${MIN_AMOUNT.toLocaleString('ko-KR')}P부터 걸 수 있어요`
+                  : armedSide
                   ? `${fmtPoints(amount)}는 큰 금액이에요 · 한 번 더 누르면 확정돼요`
                   : `${amount.toLocaleString('ko-KR')}P 걸면 성공 시 ${fmtPoints(
                       Math.max(expectedPayout(prediction, 'yes', amount), expectedPayout(prediction, 'no', amount)),

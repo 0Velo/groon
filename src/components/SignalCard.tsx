@@ -158,18 +158,47 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
         </span>
       </div>
 
-      <div className="sig-levels">
-        <span className="sig-level">
-          <span className="sig-level-label">진입</span>
-          <span className="sig-level-value num">{fmtPrice(signal.entry, precision)}</span>
-        </span>
-        <span className="sig-level">
-          <span className="sig-level-label">목표</span>
-          <span className="sig-level-value num up">{fmtPrice(signal.tp, precision)}</span>
-        </span>
-        <span className="sig-level">
-          <span className="sig-level-label">손절</span>
-          <span className="sig-level-value num down">{fmtPrice(signal.sl, precision)}</span>
+      {/* 손절 · 진입 · 목표 — 아래 바와 같은 순서(숏은 좌우가 뒤집힌다)로 놓아
+          왼쪽부터 위험 · 기준 · 보상으로 읽히게 한다. */}
+      <div className={cn('sig-axis', closed && 'is-closed')}>
+        {(signal.side === 'long'
+          ? [
+              { key: 'sl', label: '손절', value: signal.sl, dist: distSl, tone: 'is-loss' },
+              { key: 'entry', label: '진입', value: signal.entry, dist: null, tone: 'is-entry' },
+              { key: 'tp', label: '목표', value: signal.tp, dist: distTp, tone: 'is-profit' },
+            ]
+          : [
+              { key: 'tp', label: '목표', value: signal.tp, dist: distTp, tone: 'is-profit' },
+              { key: 'entry', label: '진입', value: signal.entry, dist: null, tone: 'is-entry' },
+              { key: 'sl', label: '손절', value: signal.sl, dist: distSl, tone: 'is-loss' },
+            ]
+        ).map((level) => (
+          <span key={level.key} className={cn('sig-axis-level', level.tone)}>
+            <span className="sig-axis-label">{level.label}</span>
+            <span className="sig-axis-value num">{fmtPrice(level.value, precision)}</span>
+            <span className="sig-axis-dist num">
+              {level.key === 'entry' ? '기준' : fmtDist(level.dist)}
+            </span>
+          </span>
+        ))}
+      </div>
+
+      <div
+        className={cn('sig-track-wrap', signal.side === 'long' ? 'is-long' : 'is-short', closed && 'is-closed')}
+        aria-hidden="true"
+      >
+        <span className="sig-track">
+          <span className="sig-track-rail">
+            <span className="sig-track-zone is-loss" style={zone(entryPos, slPos)} />
+            <span className="sig-track-zone is-profit" style={zone(entryPos, tpPos)} />
+            {pricePos !== null ? (
+              <span className={cn('sig-track-fill', tone)} style={zone(entryPos, pricePos)} />
+            ) : null}
+          </span>
+          <span className="sig-track-entry" style={{ left: `${entryPos}%` }} />
+          {pricePos !== null ? (
+            <span className={cn('sig-track-px', tone)} style={{ left: `${pricePos}%` }} />
+          ) : null}
         </span>
       </div>
 
@@ -196,35 +225,6 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
         </p>
       ) : null}
 
-      <div className={cn('sig-track-wrap', closed && 'is-closed')} aria-hidden="true">
-        <span
-          className="sig-track-entry-label"
-          style={{ left: `clamp(13px, ${entryPos}%, calc(100% - 13px))` }}
-        >
-          진입
-        </span>
-        <span className="sig-track">
-          <span className="sig-track-rail">
-            <span className="sig-track-zone is-loss" style={zone(entryPos, slPos)} />
-            <span className="sig-track-zone is-profit" style={zone(entryPos, tpPos)} />
-            {pricePos !== null ? (
-              <span className={cn('sig-track-fill', tone)} style={zone(entryPos, pricePos)} />
-            ) : null}
-          </span>
-          <span className="sig-track-entry" style={{ left: `${entryPos}%` }} />
-          {pricePos !== null ? (
-            <span className={cn('sig-track-px', tone)} style={{ left: `${pricePos}%` }} />
-          ) : null}
-        </span>
-        <span className="sig-track-meta num">
-          <span className="sig-track-dist is-loss">
-            손절까지 <strong>{fmtDist(distSl)}</strong>
-          </span>
-          <span className="sig-track-dist is-profit">
-            목표까지 <strong>{fmtDist(distTp)}</strong>
-          </span>
-        </span>
-      </div>
       {onCopy || copyCount > 0 ? (
         <div className="sig-copy-row">
           {copyCount > 0 ? (
