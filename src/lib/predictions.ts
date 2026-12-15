@@ -170,6 +170,19 @@ function statusOf(value: unknown): PredictionStatus {
   return 'open'
 }
 
+/** 아직 살아 있는 베팅 → 마감(정산 대기) → 정산/취소. 살아 있는 것만 마감 임박순. */
+function comparePredictions(a: Prediction, b: Prediction): number {
+  const now = Date.now()
+  const rank = (item: Prediction) => {
+    if (item.status === 'open') return item.closesAt > now ? 0 : 1
+    if (item.status === 'locked') return 1
+    return 2
+  }
+  const diff = rank(a) - rank(b)
+  if (diff !== 0) return diff
+  return rank(a) === 0 ? a.closesAt - b.closesAt : b.closesAt - a.closesAt
+}
+
 function mapPrediction(row: Row): Prediction | null {
   const id = str(row.id)
   const title = str(row.title ?? row.question)
@@ -430,11 +443,7 @@ function localPredictions(state: LocalState): Prediction[] {
       if (next.status === 'open' && next.closesAt <= Date.now()) next.status = 'locked'
       return next
     })
-    .sort((a, b) => {
-      const rank = (item: Prediction) => (item.status === 'open' ? 0 : 1)
-      if (rank(a) !== rank(b)) return rank(a) - rank(b)
-      return a.closesAt - b.closesAt
-    })
+    .sort(comparePredictions)
 }
 
 function localFeed(reason: LocalReason): PredictionFeed {
@@ -477,18 +486,15 @@ export async function loadPredictionFeed(discordId: string | null): Promise<Pred
   const { data, error } = await supabase
     .from('predictions')
     .select('*')
-    .order('closes_at', { ascending: true })
-    .limit(200)
+    // 최신 마감이 먼저: 5·15분 마켓이 계속 생기므로 오래된 것만 200개로 잘리지 않게.
+    .order('closes_at', { ascending: false })
+    .limit(300)
   if (error) return localFeed(isMissingTable(error) ? 'missing' : 'error')
 
   const predictions = ((data ?? []) as Row[])
     .map(mapPrediction)
     .filter((item): item is Prediction => !!item)
-    .sort((a, b) => {
-      const rank = (item: Prediction) => (item.status === 'open' ? 0 : 1)
-      if (rank(a) !== rank(b)) return rank(a) - rank(b)
-      return a.closesAt - b.closesAt
-    })
+    .sort(comparePredictions)
 
   let wallet: PointWallet | null = null
   let bets: MyBet[] = []

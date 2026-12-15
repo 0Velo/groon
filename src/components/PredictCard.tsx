@@ -63,7 +63,7 @@ export function PredictCard({ prediction, bet, now, isAdmin, canBet, busy, onBet
       </div>
 
       <h3 className="pred-question">{prediction.title}</h3>
-      {prediction.description ? <p className="pred-desc">{prediction.description}</p> : null}
+      {prediction.description ? <p className="pred-desc">{prediction.description.replace(/`/g, '')}</p> : null}
 
       <div className="pred-bar" role="img" aria-label={`YES ${percent}% · NO ${100 - percent}%`}>
         <span className="pred-bar-yes" style={{ width: `${percent}%` }} />
