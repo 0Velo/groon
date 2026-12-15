@@ -5784,3 +5784,41 @@ body { overscroll-behavior: none; }
   transform: translateY(-50%);
   pointer-events: none;
 }
+
+/* --------------------------------------------------- 지난 예측 더 보기
+   끝난 마켓(resolved·canceled)은 최근 12장만 DOM 에 올리고 나머지는
+   버튼 뒤로 접는다(v0.6.6 — iOS Safari 탭 크래시 대응). */
+.predict-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 46px;
+  margin-top: 4px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  transition: background 0.14s ease;
+}
+
+.predict-more:hover,
+.predict-more:focus-visible {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.predict-more:active {
+  transform: scale(0.995);
+}
+
+.predict-more-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 700;
+}

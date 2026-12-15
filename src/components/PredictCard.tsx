@@ -14,14 +14,8 @@ import {
   type Side,
 } from '../lib/predictions'
 
-import { autoInstIdOf, autoLiveOf, autoPctText, autoLiveParts } from '../lib/autoMarket'
-import { useMarket } from '../hooks/useMarket'
+import { autoLiveOf, autoPctText, autoLiveParts } from '../lib/autoMarket'
 import { PredictMiniChart } from './PredictMiniChart'
-
-/** 자동 마켓의 실시간 종목 — 자동 마켓이 아니면 null. */
-function autoLiveInstIdOf(prediction: Prediction): string | null {
-  return isAutoPrediction(prediction) ? autoInstIdOf(prediction) : null
-}
 
 interface PredictCardProps {
   prediction: Prediction
@@ -32,7 +26,12 @@ interface PredictCardProps {
   /** 내 지갑 잔액(P). null 이면 아직 모름 — 버튼을 잠그지 않는다. */
   walletPoints?: number | null
   busy: boolean
-  /** 화면에 보이는 카드인가 — 숨은 탭의 미니 차트는 폴링을 멈춘다. */
+  /**
+   * 지금 시세(운영자·PredictScreen 한 곳에서만 useMarket 을 구독해 내려 준다).
+   * 카드 200장이 각자 Context 를 구독하면 iOS WebKit 메모리가 터진다(v0.6.6).
+   */
+  livePrice?: number
+  /** 화면에 보이는 카드인가 — 숨은 탭에서는 미니 차트를 아예 마운트하지 않는다. */
   active?: boolean
   onBet: (prediction: Prediction, side: Side, amount: number) => void
   onResolve: (prediction: Prediction, outcome: Side | 'canceled') => void
@@ -62,6 +61,7 @@ export function PredictCard({
   canBet,
   walletPoints = null,
   busy,
+  livePrice,
   active = true,
   onBet,
   onResolve,
@@ -99,13 +99,8 @@ export function PredictCard({
   const affordable = AMOUNT_CHIPS.filter((chip) => walletPoints === null || chip <= walletPoints)
 
   // 자동 정산 마켓은 OKX 실시간 시세로 '기준 대비 지금'을 보여 준다.
-  const { prices, ensureTicker } = useMarket()
-  const liveInstId = autoLiveInstIdOf(prediction)
-  const autoLive = autoLiveOf(prediction, liveInstId ? prices[liveInstId]?.last : undefined)
-  useEffect(() => {
-    if (!liveInstId || !open) return
-    ensureTicker(liveInstId)
-  }, [liveInstId, open, ensureTicker])
+  // 시세 구독은 PredictScreen 한 곳에서만 하고, 카드는 값만 받는다.
+  const autoLive = autoLiveOf(prediction, livePrice)
   const liveParts = autoLive ? autoLiveParts(autoLive) : null
 
   useEffect(() => {
@@ -154,14 +149,13 @@ export function PredictCard({
                 </span>
                 <span className={cn('pred-live-pct num', autoLive.tone)}>{autoPctText(autoLive)}</span>
               </div>
-              {autoLive.instId ? (
+              {autoLive.instId && active ? (
                 <PredictMiniChart
                   instId={autoLive.instId}
                   kind={prediction.autoKind ?? ''}
                   line={autoLive.line}
                   live={autoLive.live ?? undefined}
                   tone={autoLive.tone}
-                  paused={!active}
                 />
               ) : null}
             </>

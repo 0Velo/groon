@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Candle, TimeframeKey } from '../lib/types'
 import { fetchCandlesCached } from '../lib/okx'
 import { cn } from '../lib/format'
@@ -13,8 +13,6 @@ interface PredictMiniChartProps {
   /** 실시간 현재가. 들어오면 선 끝에 붙여 지금 위치를 그린다. */
   live: number | undefined
   tone: AutoTone
-  /** 화면에 보이지 않거나 마감된 카드는 폴링을 멈춘다(배터리·API 절약). */
-  paused: boolean
 }
 
 const VIEW_W = 100
@@ -30,14 +28,13 @@ const PLOT_W = 96
  * 캔들은 공개 REST(`/api/v5/market/candles`)에서 받아 모듈 캐시에 담고,
  * 업다운 5·15분은 1분봉 20개(30초 TTL), 목표가 마켓은 1시간봉 72개(5분 TTL)를 쓴다.
  */
-export function PredictMiniChart({ instId, kind, line, live, tone, paused }: PredictMiniChartProps) {
+export function PredictMiniChart({ instId, kind, line, live, tone }: PredictMiniChartProps) {
   const updown = kind === 'updown5' || kind === 'updown15'
   const timeframe: TimeframeKey = updown ? '1m' : '1h'
   const limit = updown ? 20 : 72
   const ttl = updown ? 30_000 : 300_000
   const refresh = updown ? 30_000 : 120_000
   const [candles, setCandles] = useState<Candle[]>([])
-  const gradientId = useId().replace(/:/g, '')
 
   useEffect(() => {
     let alive = true
@@ -51,13 +48,12 @@ export function PredictMiniChart({ instId, kind, line, live, tone, paused }: Pre
         })
     }
     load()
-    if (paused) return () => { alive = false }
     const timer = window.setInterval(load, refresh)
     return () => {
       alive = false
       window.clearInterval(timer)
     }
-  }, [instId, timeframe, limit, ttl, refresh, paused])
+  }, [instId, timeframe, limit, ttl, refresh])
 
   const geo = useMemo(() => {
     const closes = candles.map((candle) => candle.close).filter((value) => isFinite(value) && value > 0)
@@ -102,12 +98,6 @@ export function PredictMiniChart({ instId, kind, line, live, tone, paused }: Pre
       }
     >
       <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="currentColor" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
-          </linearGradient>
-        </defs>
         {geo.lineY !== null ? (
           <line
             className="pred-chart-rule"
@@ -118,7 +108,7 @@ export function PredictMiniChart({ instId, kind, line, live, tone, paused }: Pre
             vectorEffect="non-scaling-stroke"
           />
         ) : null}
-        <path className="pred-chart-area" d={geo.area} fill={`url(#${gradientId})`} />
+        <path className="pred-chart-area" d={geo.area} fill="currentColor" fillOpacity="0.10" />
         <path className="pred-chart-line" d={geo.path} vectorEffect="non-scaling-stroke" />
       </svg>
       <span className="pred-chart-dot" style={{ top: `${geo.dotTop}%` }} />

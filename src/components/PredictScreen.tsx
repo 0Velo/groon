@@ -1,8 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ListChecks, Plus, Wallet } from 'lucide-react'
 import { cn } from '../lib/format'
 import { pushToast } from '../lib/toast'
 import { usePredictions, type CategoryFilter } from '../hooks/usePredictions'
+import { useMarket } from '../hooks/useMarket'
+import { autoInstIdOf } from '../lib/autoMarket'
+import type { Prediction } from '../lib/predictions'
 import { fmtPoints, wonOf, type BetError, type MyBet, type PayoutError, type PointWallet } from '../lib/predictions'
 import { PredictCard } from './PredictCard'
 import { BetHistorySheet, CreatePredictionSheet, PayoutSheet } from './PredictSheets'
@@ -103,6 +106,38 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, onB
 
   const list = useMemo(() => state.predictions, [state.predictions])
 
+  // ── 실시간 시세 구독은 여기 한 곳에서만 한다(v0.6.6) ──────────────────
+  // 카드 200장이 각자 useMarket() 을 부르면 iOS WebKit 탭이 죽는다.
+  const { prices, ensureTicker } = useMarket()
+  const liveInstIds = useMemo(
+    () =>
+      [
+        ...new Set(
+          list
+            .filter((item) => item.status === 'open' && item.autoKind)
+            .map((item) => autoInstIdOf(item))
+            .filter((id): id is string => !!id),
+        ),
+      ],
+    [list],
+  )
+  useEffect(() => {
+    for (const instId of liveInstIds) ensureTicker(instId)
+  }, [liveInstIds, ensureTicker])
+
+  // ── 지난 예측은 접어 둔다 ─────────────────────────────────────────────
+  // 끝난 마켓이 200개씩 DOM 에 올라가면 첫 렌더만으로 메모리가 터진다.
+  const PAST_PAGE = 12
+  const [pastShown, setPastShown] = useState(PAST_PAGE)
+  const isPast = (item: Prediction) => item.status === 'resolved' || item.status === 'canceled'
+  const liveList = useMemo(() => list.filter((item) => !isPast(item)), [list])
+  const pastList = useMemo(() => list.filter(isPast), [list])
+  const shownList = useMemo(
+    () => [...liveList, ...pastList.slice(0, pastShown)],
+    [liveList, pastList, pastShown],
+  )
+  const hiddenPast = Math.max(0, pastList.length - Math.min(pastShown, pastList.length))
+
   return (
     <section className={cn('pane predict-pane', hidden && 'is-hidden')} aria-hidden={hidden || undefined}>
       <header className="predict-head">
@@ -156,22 +191,36 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, onB
           ) : list.length === 0 ? (
             <p className="predict-empty">아직 열린 예측이 없어요</p>
           ) : (
-            list.map((prediction) => (
-              <PredictCard
-                key={prediction.id}
-                prediction={prediction}
-                bet={state.betOf(prediction.id)}
-                now={state.now}
-                isAdmin={isAdmin}
-                canBet={canBet}
-                walletPoints={wallet ? wallet.points : null}
-                busy={state.busy}
-                active={!hidden}
-                onBet={(item, side, amount) => void placeBet(item, side, amount)}
-                onResolve={(item, outcome) => void resolve(item, outcome)}
-              />
-            ))
+            shownList.map((prediction) => {
+              const instId = prediction.autoKind ? autoInstIdOf(prediction) : null
+              return (
+                <PredictCard
+                  key={prediction.id}
+                  prediction={prediction}
+                  bet={state.betOf(prediction.id)}
+                  now={state.now}
+                  isAdmin={isAdmin}
+                  canBet={canBet}
+                  walletPoints={wallet ? wallet.points : null}
+                  busy={state.busy}
+                  livePrice={instId ? prices[instId]?.last : undefined}
+                  active={!hidden}
+                  onBet={(item, side, amount) => void placeBet(item, side, amount)}
+                  onResolve={(item, outcome) => void resolve(item, outcome)}
+                />
+              )
+            })
           )}
+          {hiddenPast > 0 ? (
+            <button
+              type="button"
+              className="predict-more"
+              onClick={() => setPastShown((shown) => shown + PAST_PAGE * 3)}
+            >
+              지난 예측 더 보기
+              <span className="predict-more-count num">{hiddenPast}</span>
+            </button>
+          ) : null}
         </div>
 
         {state.mode === 'local' ? (
