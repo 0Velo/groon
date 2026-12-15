@@ -279,9 +279,9 @@ create or replace view public.public_profiles
     id,
     nickname,
     avatar_url,
-    -- 뱃지는 운영자 계정 두 개(실제 계정 + 옛 백업 계정)에만 붙인다.
+    -- 뱃지는 운영자 계정(hwangjunseong970@gmail.com)에만 붙인다.
     -- (조회자마다 값이 달라지면 안 되므로 is_operator() 대신 이메일을 직접 본다.)
-    (lower(email) in ('hwangjunseong970@gmail.com', 'admin@chartmate.app')) as is_admin,
+    (lower(email) = 'hwangjunseong970@gmail.com') as is_admin,
     created_at
   from public.profiles;
 grant select on public.public_profiles to anon, authenticated;
@@ -341,7 +341,7 @@ set author_is_admin = true
 where author_is_admin = false
   and author in (
     select nickname from public.profiles
-    where lower(email) in ('hwangjunseong970@gmail.com', 'admin@chartmate.app')
+    where lower(email) = 'hwangjunseong970@gmail.com'
   );
 
 -- 닉네임 중복 불가 (대소문자 무시). 최종 가드는 이 인덱스다.

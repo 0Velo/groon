@@ -7,7 +7,7 @@
 -- 대상 프로젝트: egvgrjrfirkoegvscohw (Pickt / 차트메이트)
 -- 바뀌는 것
 --   1) public.is_operator()        — 이메일 판정에 새 주소 추가
---   2) public.public_profiles 뷰    — is_admin(운영자 뱃지)을 두 주소 모두 true
+--   2) public.public_profiles 뷰    — is_admin(운영자 뱃지)을 새 주소만 true
 --   3) profiles_delete_admin 정책   — is_operator() 로 통일
 --   4) push_subscriptions_own 정책  — is_operator() 로 통일
 --   5) feed_items.author_is_admin   — 운영자 옛 글 뱃지 소급 적용
@@ -15,7 +15,7 @@
 
 -- 1) 운영자 판정 ---------------------------------------------------------
 -- 디스코드 Dorian(the_d0rian) · app_admins 허용목록 · service_role 은 그대로 두고
--- 이메일만 새 주소로 바꾼다. (옛 주소 admin@chartmate.app 은 아래 뱃지에서만 유지)
+-- 이메일을 새 주소 하나로 통일한다. (옛 주소 admin@chartmate.app 은 더 이상 쓰지 않는다)
 create or replace function public.is_operator()
 returns boolean
 language sql
@@ -44,7 +44,7 @@ create or replace view public.public_profiles
     id,
     nickname,
     avatar_url,
-    (lower(email) in ('hwangjunseong970@gmail.com', 'admin@chartmate.app')) as is_admin,
+    (lower(email) = 'hwangjunseong970@gmail.com') as is_admin,
     created_at
   from public.profiles;
 grant select on public.public_profiles to anon, authenticated;
@@ -70,10 +70,10 @@ set author_is_admin = true
 where author_is_admin = false
   and author in (
     select nickname from public.profiles
-    where lower(email) in ('hwangjunseong970@gmail.com', 'admin@chartmate.app')
+    where lower(email) = 'hwangjunseong970@gmail.com'
   );
 
--- 확인용: 운영자로 잡히는 프로필 (기대: Dorian · 도리안 두 행)
-select nickname, email, (lower(email) in ('hwangjunseong970@gmail.com', 'admin@chartmate.app')) as is_admin
+-- 확인용: 운영자로 잡히는 프로필 (기대: Dorian 한 행)
+select nickname, email, (lower(email) = 'hwangjunseong970@gmail.com') as is_admin
   from public.profiles
  order by created_at;
