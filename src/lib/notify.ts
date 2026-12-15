@@ -13,6 +13,21 @@ export function notificationsSupported(): boolean {
   return typeof window !== 'undefined' && 'Notification' in window && 'serviceWorker' in navigator
 }
 
+/**
+ * 아이폰 Safari 탭은 Notification 은 있어도 Web Push 가 없다.
+ * 홈 화면에 추가(standalone)해야 앱을 닫고도 알림이 온다 — 실패 안내에 쓴다.
+ */
+export function iosNeedsInstall(): boolean {
+  if (typeof navigator === 'undefined' || typeof window === 'undefined') return false
+  const ua = navigator.userAgent
+  const iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  if (!iOS) return false
+  const standalone =
+    window.matchMedia?.('(display-mode: standalone)').matches === true ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  return !standalone
+}
+
 /** 구독이 어디서 멈췄는지 — 토스트 문구와 console.warn 이 같은 값을 쓴다. */
 export type PushSubscribeReason =
   | 'ok'

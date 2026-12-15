@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { notificationsSupported, showLocalNotification, subscribePush } from './lib/notify'
+import { iosNeedsInstall, notificationsSupported, showLocalNotification, subscribePush } from './lib/notify'
 import { clearAvatarRemote, fetchOwnAvatarUrl, syncAvatarUrl, uploadAvatar } from './lib/avatarRemote'
 import type { QuoteRef, SignalItem, TimeframeKey } from './lib/types'
 import type { PreparedImage } from './lib/image'
@@ -564,6 +564,7 @@ export default function App() {
     else if (push.reason === 'no-session') notify('알림은 보냈어요 · 로그인하면 앱을 닫아도 받아요')
     else if (push.reason === 'no-vapid-key') notify('알림은 보냈어요 · 이 빌드엔 푸시 키가 없어요')
     else if (push.reason === 'sw-not-ready') notify('알림은 보냈어요 · 백그라운드 준비가 늦어요. 잠시 뒤 다시 눌러 주세요')
+    else if (iosNeedsInstall()) notify('아이폰은 홈 화면에 추가해야 앱을 닫고도 알림이 와요')
     else notify('알림은 보냈어요 · 백그라운드 등록에 실패했어요')
   }, [askNotifyPermission, notify])
 
