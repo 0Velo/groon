@@ -59,7 +59,10 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, onB
   const resolve = async (prediction: Parameters<typeof state.resolve>[0], outcome: 'yes' | 'no' | 'canceled') => {
     const error = await state.resolve(prediction, outcome)
     if (error) {
-      pushToast(error === 'FORBIDDEN' ? '운영자만 정산할 수 있어요' : '정산하지 못했어요', 'error')
+      pushToast(
+        error === 'FORBIDDEN' ? '운영자만 정산할 수 있어요' : error === 'ALREADY' ? '이미 정산된 예측이에요' : '정산하지 못했어요',
+        'error',
+      )
       return
     }
     pushToast(outcome === 'canceled' ? '예측을 취소했습니다' : '정산했습니다', 'success')
@@ -142,6 +145,7 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, onB
                 now={state.now}
                 isAdmin={isAdmin}
                 canBet={canBet}
+                walletPoints={wallet ? wallet.points : null}
                 busy={state.busy}
                 onBet={(item, side, amount) => void placeBet(item, side, amount)}
                 onResolve={(item, outcome) => void resolve(item, outcome)}

@@ -88,7 +88,21 @@ export interface CreateDraftLike {
 }
 
 export type BetError = 'GUEST' | 'INSUFFICIENT' | 'CLOSED' | 'AMOUNT' | 'NETWORK'
-export type PayoutError = 'GUEST' | 'INSUFFICIENT' | 'MIN' | 'ADDRESS' | 'NETWORK'
+export type PayoutError = 'GUEST' | 'INSUFFICIENT' | 'MIN' | 'ADDRESS' | 'NOT_ELIGIBLE' | 'NETWORK'
+export type ResolveError = 'FORBIDDEN' | 'ALREADY' | 'NETWORK'
+
+/** 백엔드 RPC 는 HTTP 200 + {ok:false, error:'...'} 로 실패를 돌려준다. */
+interface RpcBody {
+  ok?: boolean
+  error?: string
+}
+
+function rpcCodeOf(body: unknown): string | null {
+  if (!body || typeof body !== 'object') return null
+  const parsed = body as RpcBody
+  if (parsed.ok !== false) return null
+  return typeof parsed.error === 'string' ? parsed.error : 'error'
+}
 
 /** 50,000P = 5,000원: 환전 최소 단위와 P→원 비율. */
 export const PAYOUT_MIN_POINTS = 50_000
@@ -560,7 +574,7 @@ export async function placeBet(input: {
   }
 
   if (!supabase || !discordId) return { error: 'GUEST' }
-  const { error } = await supabase.rpc('place_prediction_bet', {
+  const { data, error } = await supabase.rpc('place_prediction_bet', {
     p_prediction_id: prediction.id,
     p_side: side,
     p_amount: amount,
@@ -571,6 +585,13 @@ export async function placeBet(input: {
     if (/closed|locked|마감|ended/.test(message)) return { error: 'CLOSED' }
     if (/amount|금액|invalid/.test(message)) return { error: 'AMOUNT' }
     return { error: 'NETWORK' }
+  }
+  const code = rpcCodeOf(data)
+  if (code) {
+    if (code === 'not_logged_in') return { error: 'GUEST' }
+    if (code === 'insufficient') return { error: 'INSUFFICIENT' }
+    if (code === 'closed' || code === 'not_found') return { error: 'CLOSED' }
+    return { error: 'AMOUNT' }
   }
   return { error: null, feed: await loadPredictionFeed(discordId) }
 }
@@ -607,7 +628,7 @@ export async function requestPayout(input: {
   }
 
   if (!supabase || !discordId) return { error: 'GUEST' }
-  const { error } = await supabase.rpc('request_sol_payout', {
+  const { data, error } = await supabase.rpc('request_sol_payout', {
     p_sol_address: address,
     p_points: points,
   })
@@ -616,6 +637,15 @@ export async function requestPayout(input: {
     if (/insufficient|잔액|balance/.test(message)) return { error: 'INSUFFICIENT' }
     if (/minimum|최소|50000|50,000/.test(message)) return { error: 'MIN' }
     if (/address|주소/.test(message)) return { error: 'ADDRESS' }
+    return { error: 'NETWORK' }
+  }
+  const code = rpcCodeOf(data)
+  if (code) {
+    if (code === 'not_logged_in') return { error: 'GUEST' }
+    if (code === 'min_points') return { error: 'MIN' }
+    if (code === 'bad_address') return { error: 'ADDRESS' }
+    if (code === 'insufficient') return { error: 'INSUFFICIENT' }
+    if (code === 'not_eligible' || code === 'no_wallet') return { error: 'NOT_ELIGIBLE' }
     return { error: 'NETWORK' }
   }
   return { error: null, feed: await loadPredictionFeed(discordId) }
@@ -676,7 +706,7 @@ export async function resolvePrediction(input: {
   mode: 'server' | 'local'
   prediction: Prediction
   outcome: Side | 'canceled'
-}): Promise<{ error: string | null; feed?: PredictionFeed }> {
+}): Promise<{ error: ResolveError | null; feed?: PredictionFeed }> {
   const { mode, prediction, outcome } = input
 
   if (mode === 'local') {
@@ -699,11 +729,15 @@ export async function resolvePrediction(input: {
   }
 
   if (!supabase) return { error: 'NETWORK' }
-  const { error } = await supabase.rpc('resolve_prediction', {
+  const { data, error } = await supabase.rpc('resolve_prediction', {
     p_prediction_id: prediction.id,
     p_outcome: outcome,
   })
   if (error) return { error: /permission|admin|policy/i.test(error.message) ? 'FORBIDDEN' : 'NETWORK' }
+  const code = rpcCodeOf(data)
+  if (code === 'forbidden') return { error: 'FORBIDDEN' }
+  if (code === 'already_done' || code === 'not_found') return { error: 'ALREADY' }
+  if (code) return { error: 'NETWORK' }
   return { error: null }
 }
 

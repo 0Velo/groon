@@ -4219,7 +4219,8 @@ body { overscroll-behavior: none; }
   flex: none;
   align-items: center;
   gap: 2px;
-  margin: 4px 18px calc(8px + env(safe-area-inset-bottom));
+  /* 하단 여백 없이 화면 바닥에 붙인다 (v0.6.1). */
+  margin: 4px 18px 0;
   padding: 4px;
   border: 0.5px solid rgba(255, 255, 255, 0.14);
   border-radius: 999px;
@@ -4784,6 +4785,10 @@ body { overscroll-behavior: none; }
   opacity: 0.62;
 }
 
+.pred-hint.is-short {
+  color: var(--red);
+}
+
 .pred-hint {
   font-size: 11px;
   color: var(--text-3);
@@ -4938,6 +4943,17 @@ body { overscroll-behavior: none; }
 .payout-convert b {
   color: #ffffff;
   font-weight: 700;
+}
+
+.payout-note {
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-2);
+  font-size: 11.5px;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
 }
 
 .payout-error,

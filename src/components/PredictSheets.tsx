@@ -27,6 +27,7 @@ const PAYOUT_MESSAGE: Record<PayoutError, string> = {
   INSUFFICIENT: '포인트가 부족합니다',
   MIN: `최소 ${PAYOUT_MIN_POINTS.toLocaleString('ko-KR')}P부터 환전할 수 있어요`,
   ADDRESS: 'SOL 지갑 주소를 확인해 주세요',
+  NOT_ELIGIBLE: '환전은 가입회원 + [비트백] 태그가 있어야 신청할 수 있어요',
   NETWORK: '환전 신청을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요',
 }
 
@@ -55,10 +56,12 @@ export function PayoutSheet({ open, wallet, payouts, onClose, onSubmit }: Payout
     }
   }, [open])
 
+  // 백엔드 규칙: 가입회원 + [비트백] 태그를 모두 가진 지갑만 환전 신청할 수 있다.
+  const eligible = !!wallet && wallet.isMember && wallet.hasTag
   const amount = Number(points.replace(/[^0-9]/g, ''))
   const validAddress = isSolAddress(address)
   const enoughPoints = amount >= PAYOUT_MIN_POINTS && amount <= balance
-  const canSubmit = validAddress && enoughPoints && !busy
+  const canSubmit = validAddress && enoughPoints && eligible && !busy
 
   const submit = async () => {
     if (!canSubmit) {
@@ -85,6 +88,8 @@ export function PayoutSheet({ open, wallet, payouts, onClose, onSubmit }: Payout
         <b className="payout-balance-value num">{fmtPoints(balance)}</b>
         <span className="payout-balance-rate">{PAYOUT_MIN_POINTS.toLocaleString('ko-KR')}P = {wonOf(PAYOUT_MIN_POINTS).toLocaleString('ko-KR')}원</span>
       </div>
+
+      {!eligible ? <p className="payout-note">환전은 가입회원 + [비트백] 태그가 있어야 신청할 수 있어요</p> : null}
 
       <label className="payout-field">
         <span className="payout-label">SOL 지갑 주소</span>

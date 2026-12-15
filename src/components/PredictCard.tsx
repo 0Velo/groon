@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { cn } from '../lib/format'
 import {
   AMOUNT_CHIPS,
@@ -18,6 +18,8 @@ interface PredictCardProps {
   now: number
   isAdmin: boolean
   canBet: boolean
+  /** 내 지갑 잔액(P). null 이면 아직 모름 — 버튼을 잠그지 않는다. */
+  walletPoints?: number | null
   busy: boolean
   onBet: (prediction: Prediction, side: Side, amount: number) => void
   onResolve: (prediction: Prediction, outcome: Side | 'canceled') => void
@@ -39,7 +41,17 @@ function countdown(closesAt: number, now: number): { text: string; urgent: boole
   return { text: `${days}일 ${hours % 24}시간 남음`, urgent: false, closed: false }
 }
 
-export function PredictCard({ prediction, bet, now, isAdmin, canBet, busy, onBet, onResolve }: PredictCardProps) {
+export function PredictCard({
+  prediction,
+  bet,
+  now,
+  isAdmin,
+  canBet,
+  walletPoints = null,
+  busy,
+  onBet,
+  onResolve,
+}: PredictCardProps) {
   const [amount, setAmount] = useState(AMOUNT_CHIPS[1])
   const [confirming, setConfirming] = useState<Side | 'canceled' | null>(null)
   const percent = yesPercent(prediction)
@@ -52,6 +64,14 @@ export function PredictCard({ prediction, bet, now, isAdmin, canBet, busy, onBet
   const feePct = Math.round((prediction.feeBps / 100) * 10) / 10
   // 아직 아무도 안 건 마켓은 배당이 0.95배로 보인다: 숫자 대신 '첫 베팅'으로 알린다.
   const multLabel = (side: Side) => (total <= 0 ? '첫 베팅' : `×${multiplierOf(prediction, side, amount).toFixed(2)}`)
+  // 잔액보다 큰 금액은 아예 누를 수 없게 (보유 P가 모자란데 걸리는 것처럼 보이지 않도록).
+  const short = walletPoints !== null && amount > walletPoints
+  const affordable = AMOUNT_CHIPS.filter((chip) => walletPoints === null || chip <= walletPoints)
+
+  useEffect(() => {
+    if (walletPoints === null || amount <= walletPoints) return
+    if (affordable.length) setAmount(affordable[affordable.length - 1])
+  }, [walletPoints, amount, affordable])
 
   return (
     <article className={cn('pred-card', resolved && 'is-resolved', canceled && 'is-canceled')}>
@@ -110,6 +130,7 @@ export function PredictCard({ prediction, bet, now, isAdmin, canBet, busy, onBet
                 type="button"
                 className={cn('pred-chip', amount === chip && 'is-active')}
                 aria-pressed={amount === chip}
+                disabled={walletPoints !== null && chip > walletPoints}
                 onClick={() => setAmount(chip)}
               >
                 {chip.toLocaleString('ko-KR')}P
@@ -120,7 +141,7 @@ export function PredictCard({ prediction, bet, now, isAdmin, canBet, busy, onBet
             <button
               type="button"
               className="pred-side pred-side--yes"
-              disabled={!canBet || busy}
+              disabled={!canBet || busy || short}
               onClick={() => onBet(prediction, 'yes', amount)}
             >
               <span className="pred-side-label">{prediction.yesLabel}</span>
@@ -129,19 +150,21 @@ export function PredictCard({ prediction, bet, now, isAdmin, canBet, busy, onBet
             <button
               type="button"
               className="pred-side pred-side--no"
-              disabled={!canBet || busy}
+              disabled={!canBet || busy || short}
               onClick={() => onBet(prediction, 'no', amount)}
             >
               <span className="pred-side-label">{prediction.noLabel}</span>
               <span className={cn('pred-side-mult', total > 0 && 'num')}>{multLabel('no')}</span>
             </button>
           </div>
-          <p className="pred-hint">
-            {canBet
-              ? `${amount.toLocaleString('ko-KR')}P 걸면 성공 시 ${fmtPoints(
-                  Math.max(expectedPayout(prediction, 'yes', amount), expectedPayout(prediction, 'no', amount)),
-                )} (수수료 ${feePct}% 반영)`
-              : '로그인하면 P로 베팅할 수 있어요'}
+          <p className={cn('pred-hint', short && 'is-short')}>
+            {!canBet
+              ? '로그인하면 P로 베팅할 수 있어요'
+              : short
+                ? `잔액이 부족해요 · 보유 ${fmtPoints(walletPoints ?? 0)}`
+                : `${amount.toLocaleString('ko-KR')}P 걸면 성공 시 ${fmtPoints(
+                    Math.max(expectedPayout(prediction, 'yes', amount), expectedPayout(prediction, 'no', amount)),
+                  )} (수수료 ${feePct}% 반영)`}
           </p>
         </div>
       ) : null}
