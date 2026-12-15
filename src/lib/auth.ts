@@ -488,6 +488,51 @@ export async function renameAccount(session: Session, nickname: string): Promise
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* 디스코드 로그인 후 계정 준비                                        */
+/* ------------------------------------------------------------------ */
+
+/** 닉네임이 겹칠 때 디스코드 ID 끝 3자리로 구분한다 (항상 12자 이하). */
+function withDiscordTag(nickname: string, discordId: string | null | undefined): string {
+  const tag = (discordId ?? '').slice(-3).padStart(3, '0')
+  const base = nickname.trim().slice(0, Math.max(1, NICKNAME_MAX - 4)) || '디스코드'
+  return `${base}·${tag}`.slice(0, NICKNAME_MAX)
+}
+
+const adopting = new Set<string>()
+
+/**
+ * 디스코드 첫 로그인 때 계정을 피드 규칙에 맞춘다.
+ * feed_items·follows 의 RLS 는 JWT 의 user_metadata.nickname 과 author 가
+ * 같아야 쓰기를 허용한다. 디스코드 메타데이터에는 nickname 이 없으므로,
+ * 비어 있거나 다르면 지금 닉네임을 심고 토큰을 새로 받는다 (RLS 는 토큰을 본다).
+ * 닉네임이 이미 다른 사람 것이면 디스코드 ID 끝자리로 구분한 이름을 쓴다.
+ */
+async function adoptAccount(user: User, remember: boolean): Promise<Session> {
+  let session = sessionFromUser(user, remember)
+  writeSession(session)
+  if (!supabase || adopting.has(user.id)) return session
+  adopting.add(user.id)
+  try {
+    const synced = await syncOwnProfile(user, session.nickname)
+    const metaNick = (user.user_metadata as { nickname?: unknown } | undefined)?.nickname
+    const needsNickname = typeof metaNick !== 'string' || !metaNick.trim() || metaNick.trim() !== session.nickname
+    const next = synced === 'nickname_taken' ? withDiscordTag(session.nickname, session.discordId) : null
+    if (!next && !needsNickname) return session
+    const { data } = await supabase.auth.updateUser({ data: { nickname: next ?? session.nickname } })
+    if (!data.user) return session
+    await supabase.auth.refreshSession().catch(() => undefined)
+    session = sessionFromUser(data.user, remember)
+    writeSession(session)
+    void syncOwnProfile(data.user, session.nickname)
+    return session
+  } catch {
+    return session
+  } finally {
+    adopting.delete(user.id)
+  }
+}
+
 /**
  * Restores the server session on load and follows auth changes.
  * Returns an unsubscribe function. No-op (local mode) without env vars.
@@ -495,16 +540,19 @@ export async function renameAccount(session: Session, nickname: string): Promise
 export function watchServerSession(onSession: (session: Session | null) => void): () => void {
   if (!supabase) return () => undefined
   let cancelled = false
+
+  const restore = (user: User) => {
+    void adoptAccount(user, authRemember()).then((session) => {
+      if (!cancelled) onSession(session)
+    })
+  }
+
   void supabase.auth
     .getSession()
     .then(({ data }) => {
       if (cancelled) return
-      if (data.session?.user) {
-        const session = sessionFromUser(data.session.user, authRemember())
-        writeSession(session)
-        void syncOwnProfile(data.session.user, session.nickname)
-        onSession(session)
-      } else {
+      if (data.session?.user) restore(data.session.user)
+      else {
         clearSession()
         onSession(null)
       }
@@ -512,12 +560,8 @@ export function watchServerSession(onSession: (session: Session | null) => void)
     .catch(() => undefined)
   const { data: listener } = supabase.auth.onAuthStateChange((_event, authSession) => {
     if (cancelled) return
-    if (authSession?.user) {
-      const session = sessionFromUser(authSession.user, authRemember())
-      writeSession(session)
-      void syncOwnProfile(authSession.user, session.nickname)
-      onSession(session)
-    } else {
+    if (authSession?.user) restore(authSession.user)
+    else {
       clearSession()
       onSession(null)
     }
