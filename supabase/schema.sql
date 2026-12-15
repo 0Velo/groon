@@ -6,6 +6,65 @@
 -- 이 파일을 Supabase SQL Editor에서 실행/재실행할 것.
 create extension if not exists pgcrypto;
 
+-- =====================================================================
+-- 운영자 판정 — 어드민 권한의 단일 기준 (public.is_operator())
+-- 피드·프로필·댓글·이미지 RLS 가 모두 이 함수를 보므로, 그 정책들보다
+-- 먼저 파일 맨 앞에서 만든다(새 DB에서 위에서부터 실행해도 순서가 맞도록).
+-- 허용: service_role(봇·서버) · 디스코드 username the_d0rian · 어드민 이메일 ·
+--       app_admins 에 등록된 디스코드 ID(표시 이름 변경으로는 못 뚫는다).
+-- =====================================================================
+
+-- JWT 에서 디스코드 ID 를 꺼낸다 (Discord OAuth → user_metadata.provider_id = Discord id).
+create or replace function public.current_discord_id()
+returns text
+language sql
+stable
+as $$
+  select nullif(coalesce(
+    auth.jwt() -> 'user_metadata' ->> 'provider_id',
+    auth.jwt() -> 'user_metadata' ->> 'sub',
+    auth.jwt() ->> 'sub'
+  ), '')
+$$;
+
+-- 운영자 허용목록 (디스코드 ID)
+create table if not exists public.app_admins (
+  discord_id text primary key,
+  note text,
+  created_at timestamptz not null default now()
+);
+alter table public.app_admins enable row level security;
+drop policy if exists "app_admins_select_self" on public.app_admins;
+create policy "app_admins_select_self"
+  on public.app_admins for select
+  to authenticated
+  using (discord_id = public.current_discord_id());
+
+create or replace function public.is_operator()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select (
+    auth.role() = 'service_role'
+    or lower(coalesce(auth.jwt() -> 'user_metadata' ->> 'username', '')) = 'the_d0rian'
+    or lower(coalesce(auth.jwt() -> 'user_metadata' ->> 'preferred_username', '')) = 'the_d0rian'
+    or lower(coalesce(auth.jwt() -> 'user_metadata' ->> 'user_name', '')) = 'the_d0rian'
+    or lower(coalesce(auth.jwt() ->> 'email', '')) = 'admin@chartmate.app'
+    or exists (
+      select 1 from public.app_admins a
+       where a.discord_id = public.current_discord_id()
+    )
+  )
+$$;
+
+-- 준성 님(디스코드 Dorian) 계정을 운영자로 등록 — 예측 마켓 생성·정산 권한
+insert into public.app_admins (discord_id, note) values
+  ('1185166784005947432', 'Dorian (운영자)')
+on conflict (discord_id) do nothing;
+
 create table if not exists public.feed_items (
   id uuid primary key default gen_random_uuid(),
   kind text not null check (kind in ('chat', 'signal')),
@@ -75,27 +134,25 @@ exception
 end $$;
 
 -- =====================================================================
--- 어드민 계정 (미리 지정된 계정 1개)
--- 비밀번호는 코드/저장소에 절대 넣지 않는다 (공개 저장소). 어드민은
--- 이메일로만 지정한다: 아래 admin@chartmate.app 으로 가장 먼저
--- 가입한 사람이 어드민이 된다. 링크를 공유하기 전에 먼저 가입해서
--- 차지할 것. 다른 이메일을 쓰려면 .env의 VITE_ADMIN_EMAIL과 아래
--- SQL의 이메일을 똑같이 바꿀 것 (둘이 일치해야 한다).
--- 가입 방법: 1) Confirm email 끄기 2) 이 SQL 실행 3) 앱에서
--- admin@chartmate.app + 본인 비밀번호(8자+) + 닉네임 Dorian으로 가입
--- (또는 대시보드 Authentication > Add user로 생성).
--- 어드민 권한: 가입 회원 전체 목록(profiles) 조회, 피드 글 삭제.
+-- 어드민 계정
+-- 비밀번호는 코드/저장소에 절대 넣지 않는다 (공개 저장소).
+-- 어드민 판정은 public.is_operator() 하나만 본다(파일 맨 앞 섹션):
+-- 디스코드로 로그인한 Dorian·app_admins 허용목록·service_role 은 그대로
+-- 운영자이고, 아래 admin@chartmate.app 이메일 계정은 둘째 수단(백업)이다.
+-- 이메일 도메인을 바꾸려면 .env의 VITE_ADMIN_EMAIL과 is_operator() 안의
+-- 이메일을 똑같이 바꿀 것. (Discord 로그인만 쓸 때는 손대지 않아도 된다.)
+-- 어드민 권한: 가입 회원 전체 목록(profiles) 조회, 피드·댓글·이미지 삭제.
 -- =====================================================================
 
 -- DELETE realtime 이벤트에 id가 실리도록
 alter table public.feed_items replica identity full;
 
--- 어드민만 피드 글 삭제 가능. UPDATE는 여전히 정책 없음 = 차단.
+-- 어드민(운영자)만 피드 글 삭제 가능. UPDATE는 여전히 정책 없음 = 차단.
 drop policy if exists "feed_items_delete_admin" on public.feed_items;
 create policy "feed_items_delete_admin"
   on public.feed_items for delete
   to authenticated
-  using (lower(auth.jwt() ->> 'email') = 'admin@chartmate.app');
+  using (public.is_operator());
 
 -- 가입 회원 목록 (어드민 패널용). 본인 행은 본인이 쓰고,
 -- 조회는 어드민만 — 회원 이메일이 일반 유저에게 노출되지 않는다.
@@ -122,12 +179,12 @@ create policy "profiles_update_own"
   using (id = auth.uid())
   with check (id = auth.uid());
 
--- 본인 행 조회 + 어드민 전체 조회
+-- 본인 행 조회 + 운영자 전체 조회
 drop policy if exists "profiles_select_admin" on public.profiles;
 create policy "profiles_select_admin"
   on public.profiles for select
   to authenticated
-  using (id = auth.uid() or lower(auth.jwt() ->> 'email') = 'admin@chartmate.app');
+  using (id = auth.uid() or public.is_operator());
 
 drop policy if exists "profiles_delete_admin" on public.profiles;
 create policy "profiles_delete_admin"
@@ -203,7 +260,7 @@ create policy "chat_images_delete_admin"
   to authenticated
   using (
     bucket_id = 'chat-images'
-    and lower(auth.jwt() ->> 'email') = 'admin@chartmate.app'
+    and public.is_operator()
   );
 
 -- =====================================================================
@@ -409,7 +466,7 @@ create policy "feed_comments_delete_own_or_admin"
   to authenticated
   using (
     auth.jwt() -> 'user_metadata' ->> 'nickname' = author
-    or lower(auth.jwt() ->> 'email') = 'admin@chartmate.app'
+    or public.is_operator()
   );
 
 do $$
@@ -495,57 +552,8 @@ alter table public.profiles add column if not exists bio text
 -- =====================================================================
 create extension if not exists pgcrypto;
 
--- JWT 에서 디스코드 ID 를 꺼낸다 (Discord OAuth → user_metadata.provider_id = Discord id).
-create or replace function public.current_discord_id()
-returns text
-language sql
-stable
-as $$
-  select nullif(coalesce(
-    auth.jwt() -> 'user_metadata' ->> 'provider_id',
-    auth.jwt() -> 'user_metadata' ->> 'sub',
-    auth.jwt() ->> 'sub'
-  ), '')
-$$;
-
--- 운영자 판정 — service_role(봇·서버) · 디스코드 username the_d0rian · 어드민 이메일 ·
---              app_admins 에 등록된 디스코드 ID(표시 이름 변경으로는 못 뚫는다).
-create table if not exists public.app_admins (
-  discord_id text primary key,
-  note text,
-  created_at timestamptz not null default now()
-);
-alter table public.app_admins enable row level security;
-drop policy if exists "app_admins_select_self" on public.app_admins;
-create policy "app_admins_select_self"
-  on public.app_admins for select
-  to authenticated
-  using (discord_id = public.current_discord_id());
-
-create or replace function public.is_operator()
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select (
-    auth.role() = 'service_role'
-    or lower(coalesce(auth.jwt() -> 'user_metadata' ->> 'username', '')) = 'the_d0rian'
-    or lower(coalesce(auth.jwt() -> 'user_metadata' ->> 'preferred_username', '')) = 'the_d0rian'
-    or lower(coalesce(auth.jwt() -> 'user_metadata' ->> 'user_name', '')) = 'the_d0rian'
-    or lower(coalesce(auth.jwt() ->> 'email', '')) = 'admin@chartmate.app'
-    or exists (
-      select 1 from public.app_admins a
-       where a.discord_id = public.current_discord_id()
-    )
-  )
-$$;
-
--- 준성 님(디스코드 Dorian) 계정을 운영자로 등록 — 예측 마켓 생성·정산 권한
-insert into public.app_admins (discord_id, note) values
-  ('1185166784005947432', 'Dorian (운영자)')
-on conflict (discord_id) do nothing;
+-- 운영자 판정 함수(public.is_operator)·허용목록(public.app_admins)은 위
+-- "운영자 판정" 섹션에서 만든다 — 여기서 다시 만들지 않는다.
 
 -- ---------------------------------------------------------------
 -- 1) point_wallets — 웹·봇 공통 포인트 원장
