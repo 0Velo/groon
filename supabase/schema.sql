@@ -849,7 +849,16 @@ begin
   v_dist := v_total - v_fee;
   v_win := case when p_outcome = 'yes' then v_pred.yes_pool else v_pred.no_pool end;
 
-  -- 승리 측 베팅이 없으면 아무도 못 받는다 → 전액 환불(취소 처리)
+  -- 아무도 안 건 마켓(자동 업다운 등): 결과만 기록하고 끝낸다 — 취소가 아니라 정상 정산
+  if v_total <= 0 then
+    update public.predictions
+       set status = 'resolved', outcome = p_outcome, resolves_at = coalesce(resolves_at, now())
+     where id = p_prediction_id;
+    return jsonb_build_object('ok', true, 'status', 'resolved', 'outcome', p_outcome,
+                              'total', 0, 'fee', 0, 'distributed', 0, 'winner_pool', 0, 'paid', 0);
+  end if;
+
+  -- 베팅은 있는데 승리 측 베팅이 없으면 아무도 못 받는다 → 전액 환불(취소 처리)
   if v_win <= 0 then
     for v_bet in
       select * from public.prediction_bets
