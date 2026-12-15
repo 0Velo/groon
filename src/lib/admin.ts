@@ -23,8 +23,8 @@ const envAdminDiscordId = import.meta.env.VITE_ADMIN_DISCORD_ID as string | unde
  */
 export const OPERATOR_EMAILS = ['hwangjunseong970@gmail.com']
 
-/** 화면에 보여 줄 대표 운영자 이메일 (환경변수가 있으면 그 값). */
-export const ADMIN_EMAIL = (envAdminEmail?.trim() || OPERATOR_EMAILS[0]).toLowerCase()
+/** 화면에 보여 줄 대표 운영자 이메일 — 환경변수에 옛 값이 남아도 이 상수를 쓴다. */
+export const ADMIN_EMAIL = OPERATOR_EMAILS[0]
 /** 디스코드 username 으로도 운영자를 인식한다 (기본값 the_d0rian). */
 export const ADMIN_DISCORD_USERNAME = (envAdminDiscord?.trim() || 'the_d0rian').toLowerCase()
 export const ADMIN_DISCORD_ID = (envAdminDiscordId?.trim() || '').toLowerCase()
@@ -32,7 +32,9 @@ export const ADMIN_DISCORD_ID = (envAdminDiscordId?.trim() || '').toLowerCase()
 export function isAdminEmail(email: string | null | undefined): boolean {
   const value = email?.trim().toLowerCase()
   if (!value) return false
-  return value === ADMIN_EMAIL || OPERATOR_EMAILS.includes(value)
+  if (OPERATOR_EMAILS.includes(value)) return true
+  // 환경변수로 다른 운영자 이메일을 추가할 수 있다(코드 수정 없이).
+  return value === (envAdminEmail?.trim().toLowerCase() ?? '')
 }
 
 interface AdminIdentity {

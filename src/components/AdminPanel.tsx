@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Trash2 } from 'lucide-react'
-import { isAdminEmail, fetchFeedCounts, fetchMembers, type MemberProfile } from '../lib/admin'
+import { ADMIN_EMAIL, isAdminEmail, fetchFeedCounts, fetchMembers, type MemberProfile } from '../lib/admin'
 import { listLocalMembers } from '../lib/auth'
 import { isSupabaseConfigured } from '../lib/supabase'
 import type { FeedItem } from '../lib/types'
@@ -87,7 +87,7 @@ export function AdminPanel({ open, items, onClose, onDeleteItem }: AdminPanelPro
         <div className="settings-group">
           <div className="settings-row">
             <span className="settings-row-label">어드민 계정</span>
-            <span className="settings-row-value">hwangjunseong970@gmail.com</span>
+            <span className="settings-row-value">{ADMIN_EMAIL}</span>
           </div>
           <div className="settings-row">
             <span className="settings-row-label">회원 수</span>
