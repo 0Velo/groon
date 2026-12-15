@@ -6,6 +6,7 @@ import { SYMBOLS, TIMEFRAMES, baseOf, fallbackPrice } from '../lib/symbols'
 import { analyze } from '../lib/indicators'
 import { useCandles } from '../hooks/useCandles'
 import { useMarket } from '../hooks/useMarket'
+import { marketKindLabel, usePredictionShortcut } from '../hooks/usePredictionShortcut'
 import { cn, clamp, fmtPct, fmtPnl, fmtPrice, precisionFor } from '../lib/format'
 import { pnlPct } from '../lib/signal'
 import { CoinPicker } from './CoinPicker'
@@ -27,6 +28,8 @@ interface ChartScreenProps {
   onClearSignal: () => void
   /** Opens SignalSheet pre-filled with the coin currently on screen. */
   onShareSignal?: () => void
+  /** 예측 탭으로 — 이 코인에 열린 예측이 있을 때만 pill 이 뜬다. */
+  onPredict?: () => void
 }
 
 export function ChartScreen({
@@ -42,10 +45,12 @@ export function ChartScreen({
   onTimeframe,
   onClearSignal,
   onShareSignal,
+  onPredict,
 }: ChartScreenProps) {
   const { prices, status, ensureTicker } = useMarket()
   const [pickerOpen, setPickerOpen] = useState(false)
   const [tfOpen, setTfOpen] = useState(false)
+  const prediction = usePredictionShortcut(instId)
 
   useEffect(() => {
     ensureTicker(instId)
@@ -120,6 +125,28 @@ export function ChartScreen({
             </button>
           ) : null}
         </div>
+        {prediction && onPredict ? (
+          <div className="chart-predict-row">
+            <button
+              type="button"
+              className="chart-predict-pill"
+              onClick={onPredict}
+              aria-label={
+                prediction.count > 1
+                  ? `${baseOf(instId)} 예측 ${prediction.count}개 보기`
+                  : `${baseOf(instId)} ${marketKindLabel(prediction.kind)} 보기`
+              }
+            >
+              <span className="chart-predict-dot" aria-hidden="true" />
+              {prediction.count > 1
+                ? `예측 ${prediction.count}개 보기`
+                : `${marketKindLabel(prediction.kind)} 보기`}
+              <span className="chart-predict-arrow" aria-hidden="true">
+                →
+              </span>
+            </button>
+          </div>
+        ) : null}
         {rangePos !== null && low24 !== undefined && high24 !== undefined ? (
           <div
             className="range24"

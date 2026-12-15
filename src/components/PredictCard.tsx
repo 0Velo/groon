@@ -68,6 +68,10 @@ export function PredictCard({
 }: PredictCardProps) {
   const [amount, setAmount] = useState(AMOUNT_CHIPS[1])
   const [confirming, setConfirming] = useState<Side | 'canceled' | null>(null)
+  // 고액(10,000P 이상)은 한 번 더 누르게 확인을 받는다 — 엄지가 미끄러진 한 번에
+  // 만 단위가 나가지 않도록. 3초 동안만 열려 있던 확인 상태.
+  const BIG_AMOUNT = 10_000
+  const [armed, setArmed] = useState<{ side: Side; until: number } | null>(null)
   const percent = yesPercent(prediction)
   const clock = countdown(prediction.closesAt, now)
   const open = prediction.status === 'open' && !clock.closed
@@ -107,6 +111,43 @@ export function PredictCard({
     if (walletPoints === null || amount <= walletPoints) return
     if (affordable.length) setAmount(affordable[affordable.length - 1])
   }, [walletPoints, amount, affordable])
+
+  // 금액·마켓이 바뀌면 확인 상태는 의미가 없다 — 바로 걷는다.
+  useEffect(() => {
+    setArmed(null)
+  }, [amount])
+
+  useEffect(() => {
+    if (!armed) return
+    const left = armed.until - Date.now()
+    if (left <= 0) {
+      setArmed(null)
+      return
+    }
+    const timer = window.setTimeout(() => setArmed(null), left)
+    return () => window.clearTimeout(timer)
+  }, [armed])
+
+  const armedSide = armed && armed.until > now ? armed.side : null
+  // now 는 1초 간격이라 최대 1초 늦게 따라온다 — 화면에는 3초부터 보이게 자른다.
+  const armedLeft =
+    armed && armed.until > now
+      ? Math.min(3, Math.max(1, Math.ceil((armed.until - now) / 1000)))
+      : 0
+
+  const press = (side: Side) => {
+    if (amount < BIG_AMOUNT) {
+      onBet(prediction, side, amount)
+      return
+    }
+    // 반대쪽을 누르면 취소가 아니라 그쪽으로 확인을 옮긴다(다시 두 번 눌러야 확정).
+    if (armedSide !== side) {
+      setArmed({ side, until: Date.now() + 3000 })
+      return
+    }
+    setArmed(null)
+    onBet(prediction, side, amount)
+  }
 
   return (
     <article className={cn('pred-card', resolved && 'is-resolved', canceled && 'is-canceled')}>
@@ -217,7 +258,11 @@ export function PredictCard({
                 className={cn('pred-chip', amount === chip && 'is-active')}
                 aria-pressed={amount === chip}
                 disabled={walletPoints !== null && chip > walletPoints}
-                onClick={() => setAmount(chip)}
+                onClick={() => {
+                  setAmount(chip)
+                  // 금액을 다시 고르면 확인 상태는 해제된다.
+                  setArmed(null)
+                }}
               >
                 {chip.toLocaleString('ko-KR')}P
               </button>
@@ -226,35 +271,73 @@ export function PredictCard({
           <div className="pred-sides">
             <button
               type="button"
-              className={cn('pred-side pred-side--yes', reverse === 'yes' && 'is-reverse')}
+              className={cn(
+                'pred-side pred-side--yes',
+                reverse === 'yes' && 'is-reverse',
+                armedSide === 'yes' && 'is-armed',
+              )}
               disabled={!canBet || busy || short}
-              onClick={() => onBet(prediction, 'yes', amount)}
+              aria-label={
+                armedSide === 'yes'
+                  ? `${fmtPoints(amount)} ${prediction.yesLabel} 한 번 더 눌러 확정`
+                  : undefined
+              }
+              onClick={() => press('yes')}
             >
-              <span className="pred-side-label">{prediction.yesLabel}</span>
-              <span className={cn('pred-side-mult', total > 0 && 'num', reverse === 'yes' && 'is-reverse')}>
-                {multLabel('yes')}
+              <span className="pred-side-label">
+                {armedSide === 'yes' ? '한 번 더 눌러 확정' : prediction.yesLabel}
+              </span>
+              <span
+                className={cn(
+                  'pred-side-mult',
+                  armedSide !== 'yes' && total > 0 && 'num',
+                  reverse === 'yes' && 'is-reverse',
+                  armedSide === 'yes' && 'is-armed',
+                )}
+              >
+                {armedSide === 'yes' ? `${armedLeft}초 안에` : multLabel('yes')}
               </span>
             </button>
             <button
               type="button"
-              className={cn('pred-side pred-side--no', reverse === 'no' && 'is-reverse')}
+              className={cn(
+                'pred-side pred-side--no',
+                reverse === 'no' && 'is-reverse',
+                armedSide === 'no' && 'is-armed',
+              )}
               disabled={!canBet || busy || short}
-              onClick={() => onBet(prediction, 'no', amount)}
+              aria-label={
+                armedSide === 'no'
+                  ? `${fmtPoints(amount)} ${prediction.noLabel} 한 번 더 눌러 확정`
+                  : undefined
+              }
+              onClick={() => press('no')}
             >
-              <span className="pred-side-label">{prediction.noLabel}</span>
-              <span className={cn('pred-side-mult', total > 0 && 'num', reverse === 'no' && 'is-reverse')}>
-                {multLabel('no')}
+              <span className="pred-side-label">
+                {armedSide === 'no' ? '한 번 더 눌러 확정' : prediction.noLabel}
+              </span>
+              <span
+                className={cn(
+                  'pred-side-mult',
+                  armedSide !== 'no' && total > 0 && 'num',
+                  reverse === 'no' && 'is-reverse',
+                  armedSide === 'no' && 'is-armed',
+                )}
+              >
+                {armedSide === 'no' ? `${armedLeft}초 안에` : multLabel('no')}
               </span>
             </button>
           </div>
-          <p className={cn('pred-hint', short && 'is-short')}>
+          <p className={cn('pred-hint', short && 'is-short', armedSide && 'is-armed')}>
             {!canBet
               ? '로그인하면 P로 베팅할 수 있어요'
               : short
                 ? `잔액이 부족해요 · 보유 ${fmtPoints(walletPoints ?? 0)}`
-                : `${amount.toLocaleString('ko-KR')}P 걸면 성공 시 ${fmtPoints(
-                    Math.max(expectedPayout(prediction, 'yes', amount), expectedPayout(prediction, 'no', amount)),
-                  )} (수수료 ${feePct}% 반영)`}
+                : armedSide
+                  ? `${fmtPoints(amount)}는 큰 금액이에요 · 한 번 더 누르면 확정돼요`
+                  : `${amount.toLocaleString('ko-KR')}P 걸면 성공 시 ${fmtPoints(
+                      Math.max(expectedPayout(prediction, 'yes', amount), expectedPayout(prediction, 'no', amount)),
+                    )} (수수료 ${feePct}% 반영)`}
           </p>
         </div>
       ) : null}

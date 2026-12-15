@@ -10,10 +10,11 @@ import { baseOf } from '../lib/symbols'
 import { pushToast } from '../lib/toast'
 import type { FollowsState } from '../hooks/useFollows'
 import { useMarket } from '../hooks/useMarket'
-import { useNow } from '../hooks/useUi'
+import { useNow, useOnline } from '../hooks/useUi'
 import { Avatar } from './Avatar'
 import { ChatRow } from './ChatRow'
 import { LiveBadge } from './LiveBadge'
+import { LoadBanner } from './LoadBanner'
 import { Segmented } from './Segmented'
 import { SignalCard } from './SignalCard'
 import { prepareChatImage, type PreparedImage } from '../lib/image'
@@ -71,6 +72,10 @@ interface FeedScreenProps {
   onCloseSignal?: (id: string, closePrice: number, reason: CloseReason) => Promise<boolean>
   /** 원클릭 따라타기 — 같은 타점을 내 것으로 올린다(로그인 확인은 이 화면에서 끝낸다). */
   onCopySignal?: (signal: SignalItem) => void
+  /** 서버 피드를 다시 읽기 — 오프라인·조회 실패 배너의 '다시 시도'. */
+  onRetryLoad?: () => void
+  /** 피드 조회가 폴백(로컬)으로 떨어졌는가 — 배너를 띄우는 기준. */
+  stale?: boolean
 }
 
 export function FeedScreen({
@@ -98,9 +103,12 @@ export function FeedScreen({
   onUpdateSignalLevels,
   onCloseSignal,
   onCopySignal,
+  onRetryLoad,
+  stale = false,
 }: FeedScreenProps) {
   const { prices } = useMarket()
   const now = useNow()
+  const online = useOnline()
   const [filter, setFilter] = useState<Filter>('all')
   const [text, setText] = useState('')
   /** Message being answered: the composer shows a quote bar until sent/cleared. */
@@ -400,6 +408,8 @@ export function FeedScreen({
         </div>
       </header>
 
+      <LoadBanner show={!online || stale} onRetry={onRetryLoad} />
+
       <div className="feed-filter">
         <Segmented
           label="피드 필터"
@@ -446,6 +456,17 @@ export function FeedScreen({
                 joinedAt: pub?.joinedAt ?? null,
                 mine,
               })
+            // 따라타기 출처 — `@원작자` 를 누르면 그 사람 프로필로 바로 간다.
+            const openSourceProfile = (author: string) => {
+              const sourcePub = profileMap[author]
+              onOpenProfile?.({
+                author,
+                avatarUrl: author === name ? photo : sourcePub?.avatarUrl ?? null,
+                isAdmin: sourcePub?.isAdmin === true,
+                joinedAt: sourcePub?.joinedAt ?? null,
+                mine: author === name,
+              })
+            }
             return item.kind === 'chat' ? (
               <ChatRow
                 key={item.id}
@@ -494,6 +515,7 @@ export function FeedScreen({
                 photo={authorPhoto}
                 authorIsAdmin={authorIsAdmin}
                 onOpenProfile={openProfile}
+                onOpenSource={openSourceProfile}
                 onManage={mine && authed && onUpdateSignalLevels ? () => setManageSignal(item) : undefined}
                 onOpen={onOpenSignal}
                 onDelete={isAdmin && onDeleteItem ? () => setPendingDelete(item) : undefined}

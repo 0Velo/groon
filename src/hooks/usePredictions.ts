@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   createPrediction as createPredictionRequest,
+  fmtPoints,
   loadPredictionFeed,
   placeBet as placeBetRequest,
   requestPayout as requestPayoutRequest,
   resolvePrediction as resolvePredictionRequest,
+  watchMyBets,
   watchPredictions,
   type BetError,
   type CreateDraftLike,
@@ -15,6 +17,7 @@ import {
   type PredictionFeed,
   type Side,
 } from '../lib/predictions'
+import { pushToast } from '../lib/toast'
 import { useNow } from './useUi'
 
 export type CategoryFilter = 'all' | PredictionCategory
@@ -43,6 +46,12 @@ export function usePredictions(discordId: string | null): PredictionsState {
   const [busy, setBusy] = useState(false)
   const [filter, setFilter] = useState<CategoryFilter>('all')
   const now = useNow(1000)
+  /**
+   * 정산 알림의 기준선 — '이전에 안 정산됐던 베팅'만 골라 내기 위한 스냅숏.
+   * 첫 피드(앱을 열었을 때 이미 끝나 있던 과거 정산)는 조용히 기준선으로만 쓰고
+   * 토스트를 띄우지 않는다.
+   */
+  const settledSeen = useRef<Map<string, boolean> | null>(null)
 
   const reload = useCallback(async () => {
     const next = await loadPredictionFeed(discordId)
@@ -65,15 +74,44 @@ export function usePredictions(discordId: string | null): PredictionsState {
   // 다른 기기에서 풀·정산이 바뀌면 실시간으로 다시 읽는다 (연결이 없으면 조용히 무시).
   useEffect(() => {
     let timer = 0
-    const stop = watchPredictions(() => {
+    const refresh = () => {
       window.clearTimeout(timer)
       timer = window.setTimeout(() => void reload(), 700)
-    })
+    }
+    const stopPredictions = watchPredictions(refresh)
+    const stopBets = discordId ? watchMyBets(discordId, refresh) : () => undefined
     return () => {
       window.clearTimeout(timer)
-      stop()
+      stopPredictions()
+      stopBets()
     }
-  }, [reload])
+  }, [reload, discordId])
+
+  // 정산 순간 한 번만 알린다 — 목록을 다시 읽는 사이 상태가 사라지므로
+  // 알림은 여기(피드가 갱신되는 한 곳)에서 만든다.
+  useEffect(() => {
+    const bets = feed?.bets ?? []
+    const next = new Map(bets.map((bet) => [bet.id, bet.settled]))
+    const previous = settledSeen.current
+    settledSeen.current = next
+    if (!previous || !feed || feed.mode !== 'server') return
+    // 앱을 보고 있을 때만 — 백그라운드에서 지나간 토스트는 보이지 않는다.
+    if (typeof document !== 'undefined' && document.hidden) return
+    const fresh = bets.filter((bet) => previous.get(bet.id) === false && bet.settled)
+    if (!fresh.length) return
+    // 당첨이 있으면 당첨부터 — 한 화면에 여러 건이 정산되면 가장 중요한 하나만 알린다.
+    const won = fresh.filter((bet) => (bet.payout ?? 0) > bet.amount)
+    const refunded = fresh.filter((bet) => {
+      const payout = bet.payout ?? 0
+      return payout > 0 && payout <= bet.amount
+    })
+    const picked = won[0] ?? refunded[0] ?? fresh[0]
+    const others = fresh.length > 1 ? ` 외 ${fresh.length - 1}건` : ''
+    const payout = Math.max(0, picked.payout ?? 0)
+    if (payout > picked.amount) pushToast(`🎉 +${fmtPoints(payout)} 적중!${others}`, 'success')
+    else if (payout > 0) pushToast(`베팅액 ${fmtPoints(payout)} 환불됐어요${others}`, 'info')
+    else pushToast(`미적중이에요${others}`, 'info')
+  }, [feed])
 
   const mode = feed?.mode ?? 'local'
 

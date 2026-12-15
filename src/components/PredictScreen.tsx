@@ -4,9 +4,11 @@ import { cn } from '../lib/format'
 import { pushToast } from '../lib/toast'
 import { usePredictions, type CategoryFilter } from '../hooks/usePredictions'
 import { useMarket } from '../hooks/useMarket'
+import { useOnline } from '../hooks/useUi'
 import { autoInstIdOf } from '../lib/autoMarket'
 import type { Prediction } from '../lib/predictions'
 import { fmtPoints, wonOf, type BetError, type MyBet, type PayoutError, type PointWallet } from '../lib/predictions'
+import { LoadBanner } from './LoadBanner'
 import { PredictCard } from './PredictCard'
 import { BetHistorySheet, CreatePredictionSheet, PayoutSheet } from './PredictSheets'
 
@@ -41,6 +43,9 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, onB
   const [payoutOpen, setPayoutOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [onlyLive, setOnlyLive] = useState(false)
+  const [retrying, setRetrying] = useState(false)
+  const online = useOnline()
   const wallet = state.feed?.wallet ?? null
   const bets = state.feed?.bets ?? []
   // 시험(로컬) 모드는 목업 포인트로 바로 해 볼 수 있고, 서버 모드는 로그인 + 지갑이 필요하다.
@@ -132,11 +137,19 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, onB
   const isPast = (item: Prediction) => item.status === 'resolved' || item.status === 'canceled'
   const liveList = useMemo(() => list.filter((item) => !isPast(item)), [list])
   const pastList = useMemo(() => list.filter(isPast), [list])
+  // `진행 중만` 을 켜면 지난 5분 마켓을 통째로 가리고 열린 마켓만 남긴다.
   const shownList = useMemo(
-    () => [...liveList, ...pastList.slice(0, pastShown)],
-    [liveList, pastList, pastShown],
+    () => (onlyLive ? liveList : [...liveList, ...pastList.slice(0, pastShown)]),
+    [onlyLive, liveList, pastList, pastShown],
   )
-  const hiddenPast = Math.max(0, pastList.length - Math.min(pastShown, pastList.length))
+  const hiddenPast = onlyLive ? 0 : Math.max(0, pastList.length - Math.min(pastShown, pastList.length))
+
+  // 서버 조회가 실패했거나 오프라인 — 빈 화면 대신 한 줄로 알리고 다시 시도한다.
+  const stale = !online || state.localReason === 'error' || state.localReason === 'offline'
+  const retryLoad = () => {
+    setRetrying(true)
+    void state.reload().finally(() => setRetrying(false))
+  }
 
   return (
     <section className={cn('pane predict-pane', hidden && 'is-hidden')} aria-hidden={hidden || undefined}>
@@ -159,6 +172,8 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, onB
           </button>
         ) : null}
       </header>
+
+      <LoadBanner show={stale} onRetry={retryLoad} retrying={retrying} />
 
       <div className="predict-scroll">
         <WalletCard
@@ -185,11 +200,23 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, onB
           ))}
         </div>
 
+        <div className="predict-live-row">
+          <button
+            type="button"
+            className={cn('predict-live-toggle', onlyLive && 'is-active')}
+            aria-pressed={onlyLive}
+            onClick={() => setOnlyLive((on) => !on)}
+          >
+            <span className="predict-live-dot" aria-hidden="true" />
+            진행 중만
+          </button>
+        </div>
+
         <div className="predict-list">
           {state.loading && list.length === 0 ? (
             <p className="predict-empty">예측을 불러오는 중…</p>
-          ) : list.length === 0 ? (
-            <p className="predict-empty">아직 열린 예측이 없어요</p>
+          ) : shownList.length === 0 ? (
+            <p className="predict-empty">{onlyLive ? '지금 진행 중인 예측이 없어요' : '아직 열린 예측이 없어요'}</p>
           ) : (
             shownList.map((prediction) => {
               const instId = prediction.autoKind ? autoInstIdOf(prediction) : null

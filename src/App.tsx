@@ -517,6 +517,7 @@ export default function App() {
           onTimeframe={setTimeframe}
           onClearSignal={() => setActiveSignal(null)}
           onShareSignal={requestShare}
+          onPredict={() => changeTab('predict')}
         />
         <FeedScreen
           items={feed.items}
@@ -559,6 +560,8 @@ export default function App() {
             notify('삭제했습니다')
           }}
           onCopySignal={copySignal}
+          stale={feed.stale}
+          onRetryLoad={feed.reload}
         />
         {!desktop ? settingsScreen('pane', tab !== 'settings') : null}
         <PredictScreen

@@ -982,6 +982,41 @@ export async function resolvePrediction(input: {
   return { error: null }
 }
 
+/**
+ * 진행 중인 자동 마켓만 가볍게 읽는다(차트 → 예측 바로가기용).
+ * 300장 목록·지갑까지 끌어오는 loadPredictionFeed 와 달리 4개 컬럼만 본다.
+ */
+export interface OpenAutoMarket {
+  /** 종목 베이스 — 'BTC-USDT-SWAP' → 'BTC'. */
+  base: string
+  /** updown5 · updown15 · price_above · price_below … */
+  kind: string
+  closesAt: number
+}
+
+export async function loadOpenAutoMarkets(): Promise<OpenAutoMarket[]> {
+  if (!supabase) return []
+  const { data, error } = await supabase
+    .from('predictions')
+    .select('id, auto_kind, auto_inst_id, closes_at')
+    .eq('status', 'open')
+    .not('auto_inst_id', 'is', null)
+    .gt('closes_at', new Date().toISOString())
+    .order('closes_at', { ascending: true })
+    .limit(200)
+  if (error || !data) return []
+  const markets: OpenAutoMarket[] = []
+  for (const row of data as Row[]) {
+    const instId = str(row.auto_inst_id)
+    const base = instId.split('-')[0]
+    const kind = str(row.auto_kind)
+    const closesAt = timeOf(row.closes_at)
+    if (!base || !kind || !closesAt) continue
+    markets.push({ base, kind, closesAt })
+  }
+  return markets
+}
+
 /** 예측 목록·풀 변화를 실시간으로 받아 화면 숫자를 맞춘다. */
 export function watchPredictions(onChange: () => void): () => void {
   if (!supabase) return () => undefined
@@ -989,6 +1024,29 @@ export function watchPredictions(onChange: () => void): () => void {
     const channel = supabase
       .channel('tcapp-predictions')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'predictions' }, () => onChange())
+      .subscribe()
+    return () => {
+      void supabase?.removeChannel(channel)
+    }
+  } catch {
+    return () => undefined
+  }
+}
+
+/**
+ * 내 베팅의 정산(settled·payout UPDATE)만 실시간으로 받는다.
+ * 목록 채널 하나로도 다시 읽지만, 정산은 화면에 바로 알려야 해서 따로 좁혀 듣는다.
+ */
+export function watchMyBets(discordId: string, onChange: () => void): () => void {
+  if (!supabase || !discordId) return () => undefined
+  try {
+    const channel = supabase
+      .channel(`tcapp-my-bets-${discordId}`)
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'prediction_bets', filter: `discord_id=eq.${discordId}` },
+        () => onChange(),
+      )
       .subscribe()
     return () => {
       void supabase?.removeChannel(channel)

@@ -5822,3 +5822,257 @@ body { overscroll-behavior: none; }
   font-size: 11px;
   font-weight: 700;
 }
+
+/* ---------------------------------------------------------------- v0.6.7
+   UI·UX·AX 8종 개선 — 조용한 필터, 연결 안내, 고액 확인, 출처 링크,
+   차트 → 예측 바로가기, 44px 터치 히트박스. */
+
+/* 예측 — 진행 중만 토글 (카테고리 필 바로 아래 한 줄) */
+.predict-live-row {
+  display: flex;
+  justify-content: flex-end;
+  margin: -2px 0 10px;
+}
+
+.predict-live-toggle {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.predict-live-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.55;
+  transition: opacity 0.16s ease, background 0.16s ease;
+}
+
+.predict-live-toggle.is-active {
+  border-color: rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
+}
+
+.predict-live-toggle.is-active .predict-live-dot {
+  opacity: 1;
+  background: #ffffff;
+}
+
+.predict-live-toggle:active {
+  transform: scale(0.97);
+}
+
+/* 연결이 잠시 불안정해요 — 한 줄 무채색 안내 */
+.load-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  min-height: 30px;
+  padding: 0 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.load-banner-text {
+  color: var(--text-2);
+}
+
+.load-banner-sep {
+  color: var(--text-3);
+}
+
+.load-banner-retry {
+  padding: 0;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 11.5px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.load-banner-retry:disabled {
+  color: var(--text-3);
+  text-decoration: none;
+}
+
+/* 예측 — 고액(10,000P) 한 번 더 눌러 확정 */
+.pred-side.is-armed {
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.55) inset;
+}
+
+.pred-side--no.is-armed {
+  background: #2c2c2e;
+}
+
+.pred-side.is-armed .pred-side-label {
+  font-size: 12.5px;
+  letter-spacing: -0.02em;
+}
+
+.pred-side-mult.is-armed {
+  opacity: 0.8;
+}
+
+.pred-hint.is-armed {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* 따라타기 출처 — 메모 안의 @원작자 */
+.sig-note-src {
+  display: inline;
+  padding: 0;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.28);
+  text-underline-offset: 2px;
+}
+
+.sig-note-src:hover,
+.sig-note-src:focus-visible {
+  text-decoration-color: rgba(255, 255, 255, 0.9);
+}
+
+/* 차트 — 이 코인의 진행 중 예측으로 바로 가는 pill */
+.chart-predict-row {
+  display: flex;
+  margin-top: -2px;
+}
+
+.chart-predict-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.chart-predict-pill:hover,
+.chart-predict-pill:focus-visible {
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+}
+
+.chart-predict-pill:active {
+  transform: scale(0.98);
+}
+
+.chart-predict-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.7;
+}
+
+.chart-predict-arrow {
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+/* ------------------------------------------------ 44px 터치 히트박스 (AX)
+   시각 높이는 그대로 두고 투명 ::after 로 엄지 터치 영역만 넓힌다.
+   스크롤 컨테이너(overflow)는 세로 패딩을 같이 줘 히트박스가 잘리지 않게 한다. */
+.sig-copy-btn,
+.pred-chip,
+.predict-filter,
+.predict-live-toggle,
+.tf-chip,
+.wallet-sol,
+.wallet-mine,
+.chart-share-btn,
+.chart-predict-pill,
+.sig-note-src,
+.load-banner-retry {
+  position: relative;
+}
+
+.sig-copy-btn::after,
+.pred-chip::after,
+.predict-filter::after,
+.predict-live-toggle::after,
+.tf-chip::after,
+.wallet-sol::after,
+.wallet-mine::after,
+.chart-share-btn::after,
+.chart-predict-pill::after,
+.load-banner-retry::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 44px;
+  transform: translateY(-50%);
+  border-radius: inherit;
+  background: transparent;
+}
+
+/* 인라인 텍스트 링크(@원작자)는 히트박스를 좌우로 조금만 넓힌다. */
+.sig-note-src::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -4px;
+  right: -4px;
+  height: 30px;
+  transform: translateY(-50%);
+  background: transparent;
+}
+
+/* 히트박스가 스크롤 컨테이너에 잘리지 않도록 세로 여백을 상쇄해서 준다.
+   (padding 과 음수 margin 이 짝을 이뤄 시각 위치는 그대로) */
+.pred-chips {
+  padding-block: 7px;
+  margin-block: -7px;
+}
+
+.predict-filters {
+  margin: 7px -16px 5px;
+  padding: 7px 16px;
+}
+
+.chips {
+  margin: -7px -16px;
+  padding: 7px 16px;
+}
+
+.tf-bar {
+  padding: 7px;
+  margin-block: -5px;
+}
+
+.sig-copy-row {
+  margin-top: 4px;
+  padding-block: 6px;
+}

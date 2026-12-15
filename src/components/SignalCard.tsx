@@ -2,7 +2,7 @@ import { Check, MoreHorizontal, Repeat2, Trash2 } from 'lucide-react'
 import type { SignalItem, Ticker } from '../lib/types'
 import { cn, clamp, fmtPnl, fmtPrice, precisionFor, timeAgo } from '../lib/format'
 import { baseOf } from '../lib/symbols'
-import { pnlPct } from '../lib/signal'
+import { copySourceOf, pnlPct } from '../lib/signal'
 import { AdminBadge } from './AdminBadge'
 import { Avatar } from './Avatar'
 import { useAnimatedNumber } from '../hooks/useAnimatedNumber'
@@ -19,6 +19,11 @@ interface SignalCardProps {
   /** Owner only: open TP/SL edit + close sheet. */
   onManage?: () => void
   onOpen: (signal: SignalItem) => void
+  /**
+   * 메모가 `@원작자 타점 따라타기` 일 때 `@원작자` — 누르면 원작자 프로필.
+   * 따라탄 사람에게 '누구를 따라탔는지' 한 번에 보이게 한다(v0.6.7).
+   */
+  onOpenSource?: (author: string) => void
   /** Admin only: request deletion (parent confirms). */
   onDelete?: () => void
   likeCount?: number
@@ -35,8 +40,9 @@ interface SignalCardProps {
   copyCount?: number
 }
 
-export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdmin = false, onOpenProfile, onManage, onOpen, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onCopy, copied = false, copyCount = 0 }: SignalCardProps) {
+export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdmin = false, onOpenProfile, onManage, onOpen, onOpenSource, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onCopy, copied = false, copyCount = 0 }: SignalCardProps) {
   const closed = signal.status === 'closed'
+  const sourceAuthor = copySourceOf(signal)
   const live = price?.last
   // Closed positions freeze PnL at the close price.
   const pnl = pnlPct(signal, closed ? signal.closePrice : live)
@@ -167,7 +173,28 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
         </span>
       </div>
 
-      {signal.note ? <p className="sig-note">{signal.note}</p> : null}
+      {signal.note ? (
+        <p className="sig-note">
+          {sourceAuthor && onOpenSource ? (
+            <>
+              <button
+                type="button"
+                className="sig-note-src"
+                aria-label={`${sourceAuthor} 프로필 보기`}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onOpenSource(sourceAuthor)
+                }}
+              >
+                @{sourceAuthor}
+              </button>
+              {signal.note.slice(sourceAuthor.length + 1)}
+            </>
+          ) : (
+            signal.note
+          )}
+        </p>
+      ) : null}
 
       <div className={cn('sig-track-wrap', closed && 'is-closed')} aria-hidden="true">
         <span

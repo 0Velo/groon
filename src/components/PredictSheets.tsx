@@ -296,59 +296,72 @@ export function BetHistorySheet({ open, bets, onClose, now }: BetHistorySheetPro
       </div>
 
       <div className="bet-history-filter">
-        <Segmented label="내역 필터" options={HISTORY_FILTERS} value={filter} onChange={setFilter} size="sm" />
+        <Segmented
+          label="내역 필터"
+          options={HISTORY_FILTERS}
+          value={filter}
+          onChange={setFilter}
+          size="sm"
+          panelId="bet-history-list"
+        />
       </div>
 
-      {list.length === 0 ? (
-        <p className="bet-history-empty">{HISTORY_EMPTY[filter]}</p>
-      ) : (
-        <ul className="bet-list">
-          {list.map((bet) => {
-            const state = betStateOf(bet)
-            const payout = Math.max(0, bet.payout ?? 0)
-            return (
-              <li key={bet.id} className="bet-row">
-                <div className="bet-row-main">
-                  <p className="bet-row-title">{bet.predictionTitle ?? '지난 예측'}</p>
-                  <p className="bet-row-meta">
-                    <span className="bet-row-cat">{betMarketLabel(bet)}</span>
-                    <span className="bet-row-sep" aria-hidden="true">
-                      ·
-                    </span>
-                    <time className="bet-row-time num">{betTime(bet.createdAt)}</time>
-                  </p>
-                  <p className="bet-row-pick">
-                    <span className="bet-row-side">{betSideLabel(bet)}</span>
-                    <b className="bet-row-amount num">{fmtPoints(bet.amount)}</b>
-                  </p>
-                </div>
+      <div
+        id="bet-history-list"
+        role="tabpanel"
+        aria-label={`${HISTORY_FILTERS.find((item) => item.value === filter)?.label ?? '전체'} 베팅 내역`}
+      >
+        {list.length === 0 ? (
+          <p className="bet-history-empty">{HISTORY_EMPTY[filter]}</p>
+        ) : (
+          <ul className="bet-list">
+            {list.map((bet) => {
+              const state = betStateOf(bet)
+              const payout = Math.max(0, bet.payout ?? 0)
+              return (
+                <li key={bet.id} className="bet-row">
+                  <div className="bet-row-main">
+                    <p className="bet-row-title">{bet.predictionTitle ?? '지난 예측'}</p>
+                    <p className="bet-row-meta">
+                      <span className="bet-row-cat">{betMarketLabel(bet)}</span>
+                      <span className="bet-row-sep" aria-hidden="true">
+                        ·
+                      </span>
+                      <time className="bet-row-time num">{betTime(bet.createdAt)}</time>
+                    </p>
+                    <p className="bet-row-pick">
+                      <span className="bet-row-side">{betSideLabel(bet)}</span>
+                      <b className="bet-row-amount num">{fmtPoints(bet.amount)}</b>
+                    </p>
+                  </div>
 
-                <div className="bet-row-result">
-                  {state === 'pending' ? (
-                    <span className="bet-badge">{isSettling(bet, now) ? '정산 중' : '대기 중'}</span>
-                  ) : state === 'win' ? (
-                    <>
-                      <span className="bet-badge is-win">당첨</span>
-                      <b className="bet-result-value is-win num">{fmtSignedPoints(payout)}</b>
-                      <span className="bet-result-sub is-win num">순 {fmtSignedPoints(payout - bet.amount)}</span>
-                    </>
-                  ) : state === 'refund' ? (
-                    <>
-                      <span className="bet-badge">환불</span>
-                      <b className="bet-result-value num">{fmtSignedPoints(payout)}</b>
-                    </>
-                  ) : (
-                    <>
-                      <span className="bet-badge is-lose">미적중</span>
-                      <b className="bet-result-value is-lose num">{fmtSignedPoints(-bet.amount)}</b>
-                    </>
-                  )}
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+                  <div className="bet-row-result">
+                    {state === 'pending' ? (
+                      <span className="bet-badge">{isSettling(bet, now) ? '정산 중' : '대기 중'}</span>
+                    ) : state === 'win' ? (
+                      <>
+                        <span className="bet-badge is-win">당첨</span>
+                        <b className="bet-result-value is-win num">{fmtSignedPoints(payout)}</b>
+                        <span className="bet-result-sub is-win num">순 {fmtSignedPoints(payout - bet.amount)}</span>
+                      </>
+                    ) : state === 'refund' ? (
+                      <>
+                        <span className="bet-badge">환불</span>
+                        <b className="bet-result-value num">{fmtSignedPoints(payout)}</b>
+                      </>
+                    ) : (
+                      <>
+                        <span className="bet-badge is-lose">미적중</span>
+                        <b className="bet-result-value is-lose num">{fmtSignedPoints(-bet.amount)}</b>
+                      </>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
     </Sheet>
   )
 }
@@ -462,7 +475,13 @@ export function CreatePredictionSheet({ open, onClose, onSubmit }: CreatePredict
     <Sheet open={open} title="예측 추가" tone="black" onClose={onClose} layer={60}>
       <div className="predict-form">
         <span className="payout-label">카테고리</span>
-        <Segmented label="예측 카테고리" options={CATEGORY_OPTIONS} value={category} onChange={setCategory} />
+        <Segmented
+          label="예측 카테고리"
+          options={CATEGORY_OPTIONS}
+          value={category}
+          onChange={setCategory}
+          variant="choice"
+        />
       </div>
 
       <label className="payout-field">
@@ -522,7 +541,14 @@ export function CreatePredictionSheet({ open, onClose, onSubmit }: CreatePredict
         </div>
         {autoOn ? (
           <>
-            <Segmented label="자동 정산 코인" options={AUTO_COINS} value={autoCoin} onChange={setAutoCoin} size="sm" />
+            <Segmented
+              label="자동 정산 코인"
+              options={AUTO_COINS}
+              value={autoCoin}
+              onChange={setAutoCoin}
+              size="sm"
+              variant="choice"
+            />
             <div className="predict-auto-row">
               <Segmented
                 label="자동 정산 조건"
@@ -530,6 +556,7 @@ export function CreatePredictionSheet({ open, onClose, onSubmit }: CreatePredict
                 value={autoDirection}
                 onChange={setAutoDirection}
                 size="sm"
+                variant="choice"
               />
               <input
                 className="payout-input predict-auto-price"

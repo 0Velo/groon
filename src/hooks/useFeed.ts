@@ -22,6 +22,10 @@ interface FeedState {
   items: FeedItem[]
   name: string
   ready: boolean
+  /** 서버 피드 조회가 실패해 로컬 폴백으로 떨어졌는가 — 조용한 안내 배너용(v0.6.7). */
+  stale: boolean
+  /** 피드를 서버에서 다시 읽는다(배너의 '다시 시도'). */
+  reload: () => void
   /** Resolves false when sending failed (composer keeps text/preview). */
   sendChat: (text: string, image?: PreparedImage, quote?: QuoteRef) => Promise<boolean>
   shareSignal: (draft: SignalDraft) => Promise<boolean>
@@ -195,6 +199,10 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
   const [items, setItems] = useState<FeedItem[]>([])
   const [name, setName] = useState<string>(() => readName())
   const [ready, setReady] = useState(false)
+  const [stale, setStale] = useState(false)
+  /** 다시 읽기 요청 — 값이 바뀌면 아래 로드 효과가 한 번 더 돈다. */
+  const [loadKey, setLoadKey] = useState(0)
+  const reload = useCallback(() => setLoadKey((key) => key + 1), [])
 
   const pricesRef = useRef(prices)
   pricesRef.current = prices
@@ -268,6 +276,7 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
         .limit(100)
       if (cancelled) return
       if (error) {
+        setStale(true)
         notifyError(`피드를 불러오지 못했어요: ${error.message}`)
         cleanupLocal = startLocalMode()
         return
@@ -277,6 +286,7 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
         .filter((item): item is FeedItem => item !== null)
         .sort((a, b) => a.createdAt - b.createdAt)
       setItems(loaded.slice(-MAX_ITEMS))
+      setStale(false)
       setReady(true)
       // Supabase is the source of truth; do not persist remote feed locally.
       persistRef.current = false
@@ -320,7 +330,7 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
       cleanupLocal?.()
       void client.removeChannel(channel)
     }
-  }, [mergeItems, removeItem, startLocalMode])
+  }, [mergeItems, removeItem, startLocalMode, loadKey])
 
   useEffect(() => {
     if (!persistRef.current) return
@@ -676,6 +686,8 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
       items,
       name,
       ready,
+      stale,
+      reload,
       sendChat,
       shareSignal,
       copySignal,
@@ -685,6 +697,6 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
       updateSignalLevels,
       closeSignal,
     }),
-    [items, name, ready, sendChat, shareSignal, copySignal, rename, resetFeed, deleteItem, updateSignalLevels, closeSignal],
+    [items, name, ready, stale, reload, sendChat, shareSignal, copySignal, rename, resetFeed, deleteItem, updateSignalLevels, closeSignal],
   )
 }
