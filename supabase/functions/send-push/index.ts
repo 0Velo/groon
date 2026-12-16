@@ -1,4 +1,4 @@
-// 픽캔들(Pickt) Web Push sender (app-closed notifications).
+// Peak Web Push sender (app-closed notifications).
 // Deploy: supabase functions deploy send-push --use-api
 // Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:...),
 //          PICKT_SERVICE_KEY (service_role 키). SUPABASE_URL is injected.
@@ -51,7 +51,7 @@ Deno.serve(async (req: Request) => {
     headers: restHeaders(key),
   })
   const subs = subsRes.ok ? await subsRes.json() : []
-  const title = payload.title ?? (record.kind === 'signal' ? '새 타점' : '픽캔들')
+  const title = payload.title ?? (record.kind === 'signal' ? '새 타점' : 'Peak')
   const body =
     payload.body ??
     (record.kind === 'signal'

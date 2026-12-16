@@ -14,14 +14,38 @@ interface LiveBadgeProps {
    * 없으면(미연결) 기존 시세 소켓 상태 라벨을 그대로 쓴다.
    */
   count?: number | null
+  /** 넘기면 접속자 목록을 여는 버튼이 된다. 없으면 지금처럼 표시 전용. */
+  onClick?: () => void
 }
 
-export function LiveBadge({ status, count = null }: LiveBadgeProps) {
+export function LiveBadge({ status, count = null, onClick }: LiveBadgeProps) {
   const online = status === 'open' && typeof count === 'number'
-  return (
-    <span className={cn('live', `live--${status}`)} role="status" aria-label={online ? `온라인 ${count}명` : LABEL[status]}>
+  const label = online ? `온라인 ${count}명` : LABEL[status]
+  const body = (
+    <>
       <span className="live-dot" aria-hidden="true" />
-      <span className="live-label">{online ? `온라인 ${count}명` : LABEL[status]}</span>
+      <span className="live-label">{label}</span>
+    </>
+  )
+
+  // 누를 수 있는 배지는 버튼이다 — 키보드·스크린리더에서도 목록이 열린다.
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        className={cn('live', `live--${status}`, 'live--action')}
+        onClick={onClick}
+        aria-label={`${label} — 접속자 목록 보기`}
+        aria-haspopup="dialog"
+      >
+        {body}
+      </button>
+    )
+  }
+
+  return (
+    <span className={cn('live', `live--${status}`)} role="status" aria-label={label}>
+      {body}
     </span>
   )
 }

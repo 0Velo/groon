@@ -587,7 +587,7 @@ export default function App() {
       return
     }
     const push = await subscribePush()
-    await showLocalNotification('픽캔들 테스트 알림', '알림이 정상 동작해요!', 'test-push')
+    await showLocalNotification('Peak 테스트 알림', '알림이 정상 동작해요!', 'test-push')
     if (push.ok) notify('테스트 알림을 보냈어요')
     else if (push.reason === 'no-session') notify('알림은 보냈어요 · 로그인하면 앱을 닫아도 받아요')
     else if (push.reason === 'no-vapid-key') notify('알림은 보냈어요 · 이 빌드엔 푸시 키가 없어요')

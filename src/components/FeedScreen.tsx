@@ -26,6 +26,7 @@ import { SignalManageSheet } from './SignalManageSheet'
 import type { CloseReason } from '../hooks/useFeed'
 import { useSocial } from '../hooks/useSocial'
 import { CommentsSheet } from './CommentsSheet'
+import { OnlineUsersSheet } from './OnlineUsersSheet'
 import { RankingSheet } from './RankingSheet'
 
 type Filter = 'all' | 'following' | 'chat' | 'signal'
@@ -121,7 +122,8 @@ export function FeedScreen({
   const { prices } = useMarket()
   const now = useNow()
   const online = useOnline()
-  const presence = usePresence()
+  // 헤더가 이미 아는 내 닉네임·사진을 넘겨, 공개 프로필 조회 전에도 명단에 내 이름이 선다.
+  const presence = usePresence({ nickname: authed ? name : '', avatarUrl: photo ?? null })
   const [filter, setFilter] = useState<Filter>('all')
   const [text, setText] = useState('')
   /** Message being answered: the composer shows a quote bar until sent/cleared. */
@@ -134,6 +136,7 @@ export function FeedScreen({
   const [sending, setSending] = useState(false)
   const [commentItem, setCommentItem] = useState<FeedItem | null>(null)
   const [rankingOpen, setRankingOpen] = useState(false)
+  const [onlineOpen, setOnlineOpen] = useState(false)
   const [newBelow, setNewBelow] = useState(false)
   const social = useSocial(items.map((i) => i.id), name, photo, isAdmin)
   const requireAuth = () => {
@@ -373,8 +376,13 @@ export function FeedScreen({
     <section className={cn('pane feed-pane', hidden && 'is-hidden')} aria-hidden={hidden || undefined}>
       <header className="feed-head">
         <div className="feed-title">
-          <h1 className="brand">픽캔들</h1>
-          <LiveBadge status={presence.status ?? status} count={presence.count} />
+          <h1 className="brand">Peak</h1>
+          <LiveBadge
+            status={presence.status ?? status}
+            count={presence.count}
+            // 명단이 실제로 있을 때만 버튼 — 연결 중·오프라인엔 표시 전용.
+            onClick={presence.status === 'open' && presence.count !== null ? () => setOnlineOpen(true) : undefined}
+          />
         </div>
         <div className="feed-actions">
           {desktop && onPredict ? (
@@ -613,6 +621,16 @@ export function FeedScreen({
         loadComments={social.loadComments}
         addComment={social.addComment}
         deleteComment={social.deleteComment}
+      />
+      <OnlineUsersSheet
+        open={onlineOpen}
+        presence={presence}
+        me={authed ? name : ''}
+        onClose={() => setOnlineOpen(false)}
+        onOpenProfile={(target) => {
+          setOnlineOpen(false)
+          onOpenProfile?.(target)
+        }}
       />
       <RankingSheet
         open={rankingOpen}

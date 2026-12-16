@@ -147,6 +147,28 @@ export async function fetchProfileMap(nicknames: string[]): Promise<Record<strin
 }
 
 /**
+ * 계정 id 목록 -> 공개 프로필. 접속자 명단처럼 닉네임이 아니라 id 로만
+ * 상대를 아는 곳에서 최신 닉네임·사진·배지를 맞추는 데 쓴다.
+ */
+export async function fetchProfilesByIds(ids: string[]): Promise<Record<string, PublicProfile>> {
+  const client = supabase
+  const unique = [...new Set(ids.filter((id) => !!id))]
+  if (!client || unique.length === 0) return {}
+  try {
+    const rows = await selectProfileRows((fields) =>
+      client.from('public_profiles').select(`id, ${fields}`).in('id', unique),
+    )
+    const map: Record<string, PublicProfile> = {}
+    for (const row of rows ?? []) {
+      if (row.id) map[row.id] = toPublicProfile(row)
+    }
+    return map
+  } catch {
+    return {}
+  }
+}
+
+/**
  * 내 계정의 가입회원 여부 — 설정 상단 프로필 카드의 인증 배지용.
  * 뷰에 is_member 가 없거나 행이 아직 없으면 null(배지 없음).
  */
