@@ -27,6 +27,15 @@ interface PollCardProps {
   onReply?: () => void
 }
 
+/** 남은 시간을 짧게 — 38분 · 2시간 · 3일. timeAgo 는 미래시각을 '방금'으로 뭉개므로 따로 둔다. */
+function fmtLeft(endsAt: number, now: number): string {
+  const min = Math.max(1, Math.ceil((endsAt - now) / 60000))
+  if (min < 60) return `${min}분`
+  const hour = Math.ceil(min / 60)
+  if (hour < 24) return `${hour}시간`
+  return `${Math.ceil(hour / 24)}일`
+}
+
 export function PollCard({
   poll,
   mine,
@@ -134,9 +143,7 @@ export function PollCard({
       <p className="poll-foot num" role="status">
         {total > 0 ? `${total}명 참여` : '아직 표 없음'}
         {closed ? <span className="poll-closed-label"> · 마감</span> : null}
-        {!closed && poll.endsAt !== undefined ? (
-          <span className="poll-ends-label"> · {timeAgo(poll.endsAt, now)} 후 마감</span>
-        ) : null}
+        {!closed && poll.endsAt !== undefined ? <span className="poll-ends-label"> · 마감까지 {fmtLeft(poll.endsAt, now)}</span> : null}
       </p>
 
       {onLike && onComments ? (
