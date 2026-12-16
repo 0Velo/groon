@@ -377,7 +377,7 @@ export function FeedScreen({
     <section className={cn('pane feed-pane', hidden && 'is-hidden')} aria-hidden={hidden || undefined}>
       <header className="feed-head">
         <div className="feed-title">
-          <h1 className="brand">Peak</h1>
+          <h1 className="brand">Groon</h1>
           <LiveBadge
             status={presence.status ?? status}
             count={presence.count}

@@ -355,7 +355,7 @@ export function SettingsScreen({
         </SettingsSection>
 
         <p className="settings-foot">
-          Peak · OKX 무기한 시세 · {isSupabaseConfigured ? '실시간 동기화' : '이 기기에만 저장됨'}
+          Groon · OKX 무기한 시세 · {isSupabaseConfigured ? '실시간 동기화' : '이 기기에만 저장됨'}
         </p>
       </div>
 

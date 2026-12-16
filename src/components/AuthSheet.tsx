@@ -92,7 +92,7 @@ export function AuthSheet({ onClose, onDiscordSignIn, onNotice }: AuthSheetProps
           <button type="button" className="icon-btn" onClick={onClose} aria-label="닫기">
             <X size={18} strokeWidth={2} />
           </button>
-          <span className="auth-brand">Peak</span>
+          <span className="auth-brand">Groon</span>
           <span className="auth-head-spacer" aria-hidden="true" />
         </header>
 
@@ -145,7 +145,7 @@ export function AuthSheet({ onClose, onDiscordSignIn, onNotice }: AuthSheetProps
           로그인 없이 둘러보기
         </button>
 
-        <p className="auth-terms">계속하면 Peak 이용약관과 개인정보 처리방침에 동의하는 것으로 봅니다.</p>
+        <p className="auth-terms">계속하면 Groon 이용약관과 개인정보 처리방침에 동의하는 것으로 봅니다.</p>
       </div>
     </div>
   )

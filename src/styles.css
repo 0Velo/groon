@@ -1,4 +1,4 @@
-/* Peak — Apple HIG dark / OLED black design tokens (monochrome) */
+/* Groon — Apple HIG dark / OLED black design tokens (monochrome) */
 :root {
   --bg: #000000;
   --surface: #1c1c1e;
@@ -4269,7 +4269,7 @@ body { overscroll-behavior: none; }
 
 /* ---------------------------------------------------------------- header spacing
    iOS standalone의 반투명 상태바 블러 스크림(black-translucent)을 없애고,
-   그 대신 헤더 여백을 6px 늘려 Peak·랭킹·로그인이 상단 엣지를 스치지
+   그 대신 헤더 여백을 6px 늘려 Groon·랭킹·로그인이 상단 엣지를 스치지
    않게 한다. */
 @media (max-width: 1023px) {
   .feed-head,

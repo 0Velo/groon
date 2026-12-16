@@ -1,5 +1,5 @@
 /**
- * Peak accounts.
+ * Groon accounts.
  *
  * Supabase env vars set  -> server accounts (Supabase Auth, real email +
  * password + nickname metadata). 노인증: no email/phone verification —

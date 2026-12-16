@@ -1,7 +1,7 @@
 {
-  "name": "Peak",
-  "short_name": "Peak",
-  "description": "Peak — 코인 트레이더 커뮤니티. 실시간 채팅, 타점 공유, OKX 실시간 차트",
+  "name": "Groon",
+  "short_name": "Groon",
+  "description": "Groon — 코인 트레이더 커뮤니티. 실시간 채팅, 타점 공유, OKX 실시간 차트",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "./",
@@ -34,5 +34,5 @@
       "purpose": "maskable"
     }
   ],
-  "version": "0.8.2"
+  "version": "0.8.3"
 }
