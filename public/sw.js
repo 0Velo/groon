@@ -1,7 +1,7 @@
-/* Pickt service worker: fresh app shell + notifications.
+/* 픽캔들(Pickt) service worker: fresh app shell + notifications.
    Relative paths only — GitHub Pages serves under /tcapp-/.
    Bump CACHE on every release that must evict old shells. */
-const CACHE = 'pickt-v0.7.5'
+const CACHE = 'pickcandle-v0.8.0'
 const SHELL = ['./manifest.json', './icons/icon-192.png', './icons/icon-512.png']
 
 self.addEventListener('install', (event) => {
@@ -101,7 +101,7 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : '' }
   }
-  const title = data.title || 'Pickt'
+  const title = data.title || '픽캔들'
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || '새 타점이 올라왔어요',

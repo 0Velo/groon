@@ -20,6 +20,16 @@ function isFeedItem(value: unknown): value is FeedItem {
       typeof item.text === 'string' &&
       (item.imageUrl === undefined || typeof item.imageUrl === 'string')
     )
+  if (item.kind === 'poll') {
+    return (
+      typeof item.question === 'string' &&
+      Array.isArray(item.options) &&
+      item.options.length >= 2 &&
+      item.options.length <= 4 &&
+      item.options.every((option) => typeof option === 'string') &&
+      (item.endsAt === undefined || typeof item.endsAt === 'number')
+    )
+  }
   if (item.kind === 'signal') {
     return (
       typeof item.instId === 'string' &&

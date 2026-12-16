@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { newId } from '../lib/store'
-import type { FeedComment } from '../lib/types'
+import type { FeedComment, PollTally } from '../lib/types'
 
 export interface LikeState { count: number; mine: boolean }
 
@@ -11,20 +11,25 @@ interface CommentRow {
   author_avatar: string | null; author_is_admin: boolean | null
   text: string; created_at: string
 }
+interface PollVoteRow { poll_id: string; user_id: string; option_index: number }
 
 const LOCAL_KEY = 'tcapp.social.v1'
 
 interface LocalSocial {
   likes: Record<string, string[]> // itemId -> nicknames
   comments: FeedComment[]
+  polls: Record<string, { counts: number[]; mine: number | null }> // itemId -> local tally
 }
 
 function readLocal(): LocalSocial {
   try {
     const raw = localStorage.getItem(LOCAL_KEY)
-    if (raw) { const p = JSON.parse(raw) as LocalSocial; if (p.likes && p.comments) return p }
+    if (raw) {
+      const p = JSON.parse(raw) as LocalSocial
+      if (p.likes && p.comments) return { likes: p.likes, comments: p.comments, polls: p.polls ?? {} }
+    }
   } catch { /* ignore */ }
-  return { likes: {}, comments: [] }
+  return { likes: {}, comments: [], polls: {} }
 }
 function writeLocal(v: LocalSocial) {
   try { localStorage.setItem(LOCAL_KEY, JSON.stringify(v)) } catch { /* ignore */ }
@@ -32,6 +37,13 @@ function writeLocal(v: LocalSocial) {
 
 function toast(message: string) {
   try { window.dispatchEvent(new CustomEvent('tcapp:toast', { detail: { message, type: 'error' } })) } catch { /* ignore */ }
+}
+
+function bump(counts: number[], index: number, delta: number): number[] {
+  const next = [...counts]
+  while (next.length <= index) next.push(0)
+  next[index] = Math.max(0, (next[index] ?? 0) + delta)
+  return next
 }
 
 function rowToComment(r: CommentRow): FeedComment {
@@ -46,6 +58,7 @@ function rowToComment(r: CommentRow): FeedComment {
 export function useSocial(itemIds: string[], name: string, photo: string | null, isAdmin: boolean) {
   const [likes, setLikes] = useState<Record<string, LikeState>>({})
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({})
+  const [pollVotes, setPollVotes] = useState<Record<string, PollTally>>({})
   const [userId, setUserId] = useState<string | null>(null)
   const idsKey = useMemo(() => [...new Set(itemIds)].sort().join(','), [itemIds])
   const userIdRef = useRef<string | null>(null)
@@ -69,7 +82,7 @@ export function useSocial(itemIds: string[], name: string, photo: string | null,
     }
     const counts: Record<string, number> = {}
     for (const c of local.comments) counts[c.itemId] = (counts[c.itemId] ?? 0) + 1
-    setLikes(nextLikes); setCommentCounts(counts)
+    setLikes(nextLikes); setCommentCounts(counts); setPollVotes(local.polls ?? {})
   }, [])
 
   // Load counts for visible items.
@@ -79,9 +92,10 @@ export function useSocial(itemIds: string[], name: string, photo: string | null,
     if (!supabase) { applyLocal(); return }
     let alive = true
     void (async () => {
-      const [likeRes, commentRes] = await Promise.all([
+      const [likeRes, commentRes, voteRes] = await Promise.all([
         supabase.from('feed_likes').select('item_id, user_id').in('item_id', ids),
         supabase.from('feed_comments').select('item_id').in('item_id', ids),
+        supabase.from('poll_votes').select('poll_id, user_id, option_index').in('poll_id', ids),
       ])
       if (!alive) return
       if (!likeRes.error && likeRes.data) {
@@ -98,6 +112,15 @@ export function useSocial(itemIds: string[], name: string, photo: string | null,
         const counts: Record<string, number> = {}
         for (const row of commentRes.data as { item_id: string }[]) counts[row.item_id] = (counts[row.item_id] ?? 0) + 1
         setCommentCounts((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, counts[id] ?? 0])) }))
+      }
+      if (!voteRes.error && voteRes.data) {
+        const tallies: Record<string, PollTally> = {}
+        for (const row of voteRes.data as PollVoteRow[]) {
+          const cur = tallies[row.poll_id] ?? { counts: [], mine: null }
+          const counts = bump(cur.counts, row.option_index, 1)
+          tallies[row.poll_id] = { counts, mine: row.user_id === userIdRef.current ? row.option_index : cur.mine }
+        }
+        setPollVotes((prev) => ({ ...prev, ...tallies }))
       }
     })()
     return () => { alive = false }
@@ -135,6 +158,42 @@ export function useSocial(itemIds: string[], name: string, photo: string | null,
         if (!row.item_id) return
         setCommentCounts((prev) => ({ ...prev, [row.item_id!]: Math.max(0, (prev[row.item_id!] ?? 0) - 1) }))
         window.dispatchEvent(new CustomEvent('tcapp:comment-deleted', { detail: { id: row.id, itemId: row.item_id } }))
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'poll_votes' }, (p) => {
+        const row = p.new as PollVoteRow
+        if (row.user_id === userIdRef.current) return // optimistic already applied
+        const pollId = row.poll_id
+        setPollVotes((prev) => {
+          const cur = prev[pollId] ?? { counts: [], mine: null }
+          return { ...prev, [pollId]: { counts: bump(cur.counts, row.option_index, 1), mine: cur.mine } }
+        })
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'poll_votes' }, (p) => {
+        const row = p.new as PollVoteRow
+        const old = p.old as Partial<PollVoteRow>
+        if (row.user_id === userIdRef.current) return // optimistic already applied
+        const pollId = row.poll_id
+        const oldIndex = old.option_index
+        setPollVotes((prev) => {
+          const cur = prev[pollId] ?? { counts: [], mine: null }
+          let counts = cur.counts
+          if (typeof oldIndex === 'number' && oldIndex !== row.option_index) {
+            counts = bump(counts, oldIndex, -1)
+          }
+          return { ...prev, [pollId]: { counts: bump(counts, row.option_index, 1), mine: cur.mine } }
+        })
+      })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'poll_votes' }, (p) => {
+        const row = p.old as Partial<PollVoteRow>
+        if (!row.poll_id || typeof row.option_index !== 'number') return
+        if (row.user_id === userIdRef.current) return
+        const pollId = row.poll_id
+        const index = row.option_index
+        setPollVotes((prev) => {
+          const cur = prev[pollId]
+          if (!cur) return prev
+          return { ...prev, [pollId]: { counts: bump(cur.counts, index, -1), mine: cur.mine } }
+        })
       })
       .subscribe()
     return () => { void client.removeChannel(channel) }
@@ -209,5 +268,37 @@ export function useSocial(itemIds: string[], name: string, photo: string | null,
     return true
   }, [])
 
-  return { likes, commentCounts, toggleLike, loadComments, addComment, deleteComment }
+  /**
+   * 투표하기 — 1인 1표(unique (poll_id, user_id)), 다시 누르면 upsert 로 바꾼다.
+   * 낙관적으로 먼저 반영하고 실패하면 되돌린다. 게스트는 false (호출부가 로그인으로 안내).
+   */
+  const castVote = useCallback(async (pollId: string, optionIndex: number): Promise<boolean> => {
+    const cur = pollVotes[pollId] ?? { counts: [], mine: null }
+    const previous = cur.mine
+    if (previous === optionIndex) return true
+    let counts = bump(cur.counts, optionIndex, 1)
+    if (previous !== null) counts = bump(counts, previous, -1)
+    const next: PollTally = { counts, mine: optionIndex }
+    setPollVotes((prev) => ({ ...prev, [pollId]: next }))
+    if (!supabase) {
+      const local = readLocal()
+      local.polls = local.polls ?? {}
+      local.polls[pollId] = next
+      writeLocal(local)
+      return true
+    }
+    const uid = userIdRef.current
+    if (!uid) { setPollVotes((prev) => ({ ...prev, [pollId]: cur })); return false }
+    const { error } = await supabase
+      .from('poll_votes')
+      .upsert({ poll_id: pollId, user_id: uid, option_index: optionIndex }, { onConflict: 'poll_id,user_id' })
+    if (error) {
+      setPollVotes((prev) => ({ ...prev, [pollId]: cur }))
+      toast(`투표를 반영하지 못했어요: ${error.message}`)
+      return false
+    }
+    return true
+  }, [pollVotes])
+
+  return { likes, commentCounts, pollVotes, toggleLike, loadComments, addComment, deleteComment, castVote }
 }

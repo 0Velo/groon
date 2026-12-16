@@ -1,5 +1,13 @@
 export type Side = 'long' | 'short'
 
+/** Aggregate vote state of one poll, as seen by the current viewer. */
+export interface PollTally {
+  /** Votes per option index; shorter than options means those options have 0. */
+  counts: number[]
+  /** The viewer's own option index, or null while they have not voted. */
+  mine: number | null
+}
+
 /** Snapshot of the message a chat replies to (quote row above the text). */
 export interface QuoteRef {
   id: string
@@ -45,7 +53,21 @@ export interface SignalItem {
   closedAt?: number
 }
 
-export type FeedItem = ChatItem | SignalItem
+/** A feed poll: 2–4 options, one vote per account, re-tappable to change. */
+export interface PollItem {
+  id: string
+  kind: 'poll'
+  author: string
+  authorAvatar?: string
+  authorIsAdmin?: boolean
+  question: string
+  options: string[]
+  /** Optional deadline (ms epoch). Results become public once it passes. */
+  endsAt?: number
+  createdAt: number
+}
+
+export type FeedItem = ChatItem | SignalItem | PollItem
 
 export interface FeedComment {
   id: string

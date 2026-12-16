@@ -26,6 +26,7 @@ function fmtDate(ms: number | null): string {
 }
 
 function itemLabel(item: FeedItem): string {
+  if (item.kind === 'poll') return `투표 · ${item.question}`
   return item.kind === 'chat'
     ? item.text || (item.imageUrl ? '[사진]' : '')
     : `${item.instId} ${item.side === 'long' ? '롱' : '숏'} ${item.leverage}x · 진입 ${item.entry}`
@@ -153,7 +154,7 @@ export function AdminPanel({ open, items, onClose, onDeleteItem }: AdminPanelPro
                   <span className="settings-row-label settings-row-label--inline">
                     {item.author}
                     {item.authorIsAdmin ? <AdminBadge /> : null}
-                    <span>· {item.kind === 'chat' ? '채팅' : '타점'}</span>
+                    <span>· {item.kind === 'chat' ? '채팅' : item.kind === 'poll' ? '투표' : '타점'}</span>
                   </span>
                   <span className="settings-row-hint">{itemLabel(item)}</span>
                   <span className="settings-row-hint">{fmtDate(item.createdAt)}</span>

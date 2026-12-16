@@ -67,7 +67,7 @@ on conflict (discord_id) do nothing;
 
 create table if not exists public.feed_items (
   id uuid primary key default gen_random_uuid(),
-  kind text not null check (kind in ('chat', 'signal')),
+  kind text not null check (kind in ('chat', 'signal', 'poll')),
   author text not null check (char_length(btrim(author)) between 1 and 12),
   text text check (text is null or char_length(text) <= 280),
   inst_id text check (inst_id is null or char_length(inst_id) <= 40),
@@ -78,6 +78,9 @@ create table if not exists public.feed_items (
   leverage integer check (leverage is null or leverage between 1 and 100),
   note text check (note is null or char_length(note) <= 60),
   image_url text check (image_url is null or char_length(image_url) <= 500),
+  poll_question text check (poll_question is null or char_length(btrim(poll_question)) between 1 and 120),
+  poll_options jsonb check (poll_options is null or jsonb_typeof(poll_options) = 'array'),
+  poll_ends_at timestamptz,
   author_is_admin boolean not null default false,
   reply_to uuid references public.feed_items (id) on delete set null,
   status text not null default 'open' check (status in ('open', 'closed')),
@@ -97,6 +100,14 @@ create table if not exists public.feed_items (
       and sl is not null
       and leverage is not null
       and note is not null
+    )
+    or
+    (
+      kind = 'poll'
+      and poll_question is not null
+      and poll_options is not null
+      and jsonb_typeof(poll_options) = 'array'
+      and jsonb_array_length(poll_options) between 2 and 4
     )
   )
 );
@@ -553,6 +564,173 @@ create policy "follows_delete_own"
 do $$
 begin
   alter publication supabase_realtime add table public.follows;
+exception
+  when duplicate_object then null;
+end $$;
+
+-- =====================================================================
+-- 앱 내 투표 (v0.8.0)
+-- ★ 이 섹션을 포함해 schema.sql을 다시 실행해야 투표 기능이 켜진다.
+-- feed_items.kind 에 'poll' 을 더하고, 표는 poll_votes 테이블에 1인 1표로
+-- 쌓는다(같은 (poll_id, user_id) 는 unique — 다시 누르면 UPDATE 로 바꾼다).
+-- =====================================================================
+
+-- 기존 DB 마이그레이션: kind 체크에 'poll' 추가 + poll 컬럼 3종
+alter table public.feed_items drop constraint if exists feed_items_kind_check;
+alter table public.feed_items drop constraint if exists feed_items_kind_check_new;
+do $$
+begin
+  if exists (
+    select 1 from pg_constraint
+    where conname = 'feed_items_kind_check' and conrelid = 'public.feed_items'::regclass
+  ) then
+    execute 'alter table public.feed_items drop constraint feed_items_kind_check';
+    execute 'alter table public.feed_items add constraint feed_items_kind_check check (kind in (''chat'', ''signal'', ''poll''))';
+  end if;
+end $$;
+
+alter table public.feed_items add column if not exists poll_question text
+  check (poll_question is null or char_length(btrim(poll_question)) between 1 and 120);
+alter table public.feed_items add column if not exists poll_options jsonb
+  check (poll_options is null or jsonb_typeof(poll_options) = 'array');
+alter table public.feed_items add column if not exists poll_ends_at timestamptz;
+
+-- kind_fields 제약 교체: poll 은 질문 + 선택지 2~4개를 요구한다
+alter table public.feed_items drop constraint if exists feed_items_kind_fields;
+alter table public.feed_items add constraint feed_items_kind_fields check (
+  (
+    kind = 'chat'
+    and (
+      (text is not null and char_length(btrim(text)) > 0)
+      or (image_url is not null and char_length(btrim(image_url)) > 0)
+    )
+  )
+  or
+  (
+    kind = 'signal'
+    and inst_id is not null
+    and side is not null
+    and entry is not null
+    and tp is not null
+    and sl is not null
+    and leverage is not null
+    and note is not null
+  )
+  or
+  (
+    kind = 'poll'
+    and poll_question is not null
+    and poll_options is not null
+    and jsonb_typeof(poll_options) = 'array'
+    and jsonb_array_length(poll_options) between 2 and 4
+  )
+);
+
+-- poll 행 검증: 선택지 원소는 1~30자 문자열 2~4개, 마감은 미래여야 한다
+create or replace function public.feed_items_guard_poll()
+returns trigger
+language plpgsql
+as $$
+declare
+  element jsonb;
+begin
+  if new.kind = 'poll' then
+    if new.poll_options is null or jsonb_typeof(new.poll_options) <> 'array'
+       or jsonb_array_length(new.poll_options) not between 2 and 4 then
+      raise exception 'feed_items poll needs 2-4 options';
+    end if;
+    for element in select * from jsonb_array_elements(new.poll_options) loop
+      if jsonb_typeof(element) <> 'string'
+         or char_length(btrim(element #>> '{}')) not between 1 and 30 then
+        raise exception 'feed_items poll options must be 1-30 char strings';
+      end if;
+    end loop;
+    if new.poll_ends_at is not null and new.poll_ends_at <= now() then
+      raise exception 'feed_items poll_ends_at must be in the future';
+    end if;
+  else
+    if new.poll_question is not null or new.poll_options is not null or new.poll_ends_at is not null then
+      raise exception 'poll fields are only for kind poll';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists feed_items_guard_poll on public.feed_items;
+create trigger feed_items_guard_poll
+  before insert on public.feed_items
+  for each row execute function public.feed_items_guard_poll();
+
+-- 표: 1인 1표, 다시 누르면 upsert 로 바꾼다. 조회는 누구나(득표율 계산),
+-- 쓰기는 로그인 유저 본인 행만. 마감·선택지 범위는 아래 트리거가 지킨다.
+create table if not exists public.poll_votes (
+  poll_id uuid not null references public.feed_items (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  option_index integer not null check (option_index >= 0 and option_index <= 3),
+  created_at timestamptz not null default now(),
+  primary key (poll_id, user_id)
+);
+
+alter table public.poll_votes enable row level security;
+alter table public.poll_votes replica identity full;
+
+drop policy if exists "poll_votes_select_public" on public.poll_votes;
+create policy "poll_votes_select_public"
+  on public.poll_votes for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "poll_votes_insert_own" on public.poll_votes;
+create policy "poll_votes_insert_own"
+  on public.poll_votes for insert
+  to authenticated
+  with check (user_id = auth.uid());
+
+drop policy if exists "poll_votes_update_own" on public.poll_votes;
+create policy "poll_votes_update_own"
+  on public.poll_votes for update
+  to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+drop policy if exists "poll_votes_delete_own" on public.poll_votes;
+create policy "poll_votes_delete_own"
+  on public.poll_votes for delete
+  to authenticated
+  using (user_id = auth.uid());
+
+-- 투표 유효성: poll 이 실제로 있고, 열려 있고, 선택지 범위 안인가
+create or replace function public.poll_vote_guard()
+returns trigger
+language plpgsql
+as $$
+declare
+  poll record;
+begin
+  select kind, poll_options, poll_ends_at into poll
+    from public.feed_items where id = new.poll_id;
+  if not found or poll.kind <> 'poll' or poll.poll_options is null then
+    raise exception 'poll not found';
+  end if;
+  if poll.poll_ends_at is not null and poll.poll_ends_at <= now() then
+    raise exception 'poll is closed';
+  end if;
+  if new.option_index < 0 or new.option_index >= jsonb_array_length(poll.poll_options) then
+    raise exception 'poll option index out of range';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists poll_vote_guard on public.poll_votes;
+create trigger poll_vote_guard
+  before insert or update on public.poll_votes
+  for each row execute function public.poll_vote_guard();
+
+do $$
+begin
+  alter publication supabase_realtime add table public.poll_votes;
 exception
   when duplicate_object then null;
 end $$;

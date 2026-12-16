@@ -11,10 +11,12 @@ import { pushToast } from '../lib/toast'
 import type { FollowsState } from '../hooks/useFollows'
 import { useMarket } from '../hooks/useMarket'
 import { useNow, useOnline } from '../hooks/useUi'
+import { usePresence } from '../hooks/usePresence'
 import { Avatar } from './Avatar'
 import { ChatRow } from './ChatRow'
 import { LiveBadge } from './LiveBadge'
 import { LoadBanner } from './LoadBanner'
+import { PollCard } from './PollCard'
 import { Segmented } from './Segmented'
 import { SignalCard } from './SignalCard'
 import { prepareChatImage, type PreparedImage } from '../lib/image'
@@ -37,7 +39,7 @@ function quoteOf(item: FeedItem): QuoteRef {
       text: `${baseOf(item.instId)} ${item.side === 'long' ? '롱' : '숏'} ${item.leverage}x`,
     }
   }
-  const body = item.text.trim() || (item.imageUrl ? '사진' : '')
+  const body = item.kind === 'poll' ? `📊 ${item.question}` : item.text.trim() || (item.imageUrl ? '사진' : '')
   return { id: item.id, author: item.author, text: body.slice(0, 80) }
 }
 interface FeedScreenProps {
@@ -76,6 +78,8 @@ interface FeedScreenProps {
   onSwitchSignal?: (id: string, live: number) => Promise<boolean>
   /** 원클릭 따라타기 — 같은 타점을 내 것으로 올린다(로그인 확인은 이 화면에서 끝낸다). */
   onCopySignal?: (signal: SignalItem) => void
+  /** 투표 시트 열기 — 게스트면 로그인으로 보내고 true 를 돌려준다. */
+  onOpenPoll?: () => void
   /** 서버 피드를 다시 읽기 — 오프라인·조회 실패 배너의 '다시 시도'. */
   onRetryLoad?: () => void
   /** 피드 조회가 폴백(로컬)으로 떨어졌는가 — 배너를 띄우는 기준. */
@@ -110,12 +114,14 @@ export function FeedScreen({
   onChangeLeverage,
   onSwitchSignal,
   onCopySignal,
+  onOpenPoll,
   onRetryLoad,
   stale = false,
 }: FeedScreenProps) {
   const { prices } = useMarket()
   const now = useNow()
   const online = useOnline()
+  const presence = usePresence()
   const [filter, setFilter] = useState<Filter>('all')
   const [text, setText] = useState('')
   /** Message being answered: the composer shows a quote bar until sent/cleared. */
@@ -367,8 +373,8 @@ export function FeedScreen({
     <section className={cn('pane feed-pane', hidden && 'is-hidden')} aria-hidden={hidden || undefined}>
       <header className="feed-head">
         <div className="feed-title">
-          <h1 className="brand">Pickt</h1>
-          <LiveBadge status={status} />
+          <h1 className="brand">픽캔들</h1>
+          <LiveBadge status={presence.status ?? status} count={presence.count} />
         </div>
         <div className="feed-actions">
           {desktop && onPredict ? (
@@ -509,6 +515,29 @@ export function FeedScreen({
                 onReply={() => startReply(item)}
                 onJumpToQuote={item.quote ? () => jumpToQuote(item.quote!) : undefined}
               />
+            ) : item.kind === 'poll' ? (
+              <PollCard
+                key={item.id}
+                poll={item}
+                mine={mine}
+                now={now}
+                photo={authorPhoto}
+                authorIsAdmin={authorIsAdmin}
+                authorIsMember={authorIsMember}
+                tally={social.pollVotes[item.id]}
+                onOpenProfile={openProfile}
+                onDelete={isAdmin && onDeleteItem ? () => setPendingDelete(item) : undefined}
+                onVote={(index) => {
+                  if (requireAuth()) return
+                  void social.castVote(item.id, index)
+                }}
+                likeCount={social.likes[item.id]?.count ?? 0}
+                liked={social.likes[item.id]?.mine ?? false}
+                commentCount={social.commentCounts[item.id] ?? 0}
+                onLike={() => { if (!requireAuth()) void social.toggleLike(item.id) }}
+                onComments={() => setCommentItem(item)}
+                onReply={() => startReply(item)}
+              />
             ) : (
               <SignalCard
                 key={item.id}
@@ -552,7 +581,7 @@ export function FeedScreen({
           <div className="confirm-card" role="alertdialog" aria-modal="true" aria-label="글 삭제">
             <h3 className="confirm-title">글 삭제</h3>
             <p className="confirm-text">
-              {pendingDelete.author} 님의 {pendingDelete.kind === 'chat' ? '채팅' : '타점'}을 삭제합니다. 되돌릴 수
+              {pendingDelete.author} 님의 {pendingDelete.kind === 'chat' ? '채팅' : pendingDelete.kind === 'poll' ? '투표' : '타점'}을 삭제합니다. 되돌릴 수
               없습니다.
             </p>
             <div className="confirm-actions">
@@ -658,6 +687,16 @@ export function FeedScreen({
           <button type="button" className="share-btn" onClick={onShareSignal} aria-label="타점 공유">
             <img className="share-icon" src={targetIcon} alt="" aria-hidden="true" width={18} height={18} draggable={false} />
             타점
+          </button>
+          <button
+            type="button"
+            className="poll-btn"
+            onClick={() => {
+              if (onOpenPoll) onOpenPoll()
+            }}
+            aria-label="투표 만들기"
+          >
+            투표
           </button>
           <button
             type="button"

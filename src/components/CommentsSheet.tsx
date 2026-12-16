@@ -76,7 +76,7 @@ export function CommentsSheet({ item, name, authed, isAdmin, onClose, onRequireL
     } finally { setSending(false) }
   }
 
-  const title = item?.kind === 'signal' ? '타점 댓글' : item?.replyTo ? '종료 카드 댓글' : '댓글'
+  const title = item?.kind === 'signal' ? '타점 댓글' : item?.kind === 'chat' && item.replyTo ? '종료 카드 댓글' : '댓글'
 
   return (
     <Sheet open={item !== null} title={title} onClose={onClose} layer={60}>

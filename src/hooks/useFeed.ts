@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { ChatItem, FeedItem, QuoteRef, Side, SignalItem, Ticker } from '../lib/types'
+import type { ChatItem, FeedItem, PollItem, QuoteRef, Side, SignalItem, Ticker } from '../lib/types'
 import { ensureFeedNickname } from '../lib/auth'
 import { MAX_ITEMS, newId, readFeed, readName, writeFeed, writeName } from '../lib/store'
 import { buildSeed } from '../lib/seed'
@@ -18,6 +18,14 @@ export type SignalDraft = Omit<
 
 export type CloseReason = 'manual' | 'tp' | 'sl'
 
+/** 투표 시트가 넘기는 초안 — 선택지는 앞에서 2~4개로 잘라 온다. */
+export interface PollDraft {
+  question: string
+  options: string[]
+  /** ms epoch. 없으면 마감 없음. */
+  endsAt?: number
+}
+
 interface FeedState {
   items: FeedItem[]
   name: string
@@ -31,6 +39,8 @@ interface FeedState {
   shareSignal: (draft: SignalDraft) => Promise<boolean>
   /** 원클릭 따라타기 — 원글과 같은 타점을 내 것으로 올린다. 이미 따라탔으면 false. */
   copySignal: (source: SignalItem) => Promise<boolean>
+  /** 투표 올리기 — 게스트면 로그인 시트를 띄우고 false. */
+  createPoll: (draft: PollDraft) => Promise<boolean>
   rename: (name: string) => void
   /** Local mode: clears the stored feed and rebuilds the seed. Server mode: reloads the shared feed. */
   resetFeed: () => void
@@ -56,7 +66,7 @@ interface FeedState {
 
 interface FeedRow {
   id: string
-  kind: 'chat' | 'signal'
+  kind: 'chat' | 'signal' | 'poll'
   author: string
   text: string | null
   inst_id: string | null
@@ -69,6 +79,9 @@ interface FeedRow {
   image_url: string | null
   author_avatar: string | null
   author_is_admin?: boolean | null
+  poll_question?: string | null
+  poll_options?: unknown[] | null
+  poll_ends_at?: string | null
   reply_to?: string | null
   reply_to_id?: string | null
   reply_to_author?: string | null
@@ -88,6 +101,26 @@ function rowToQuote(row: FeedRow): QuoteRef | undefined {
 function rowToItem(row: FeedRow): FeedItem | null {
   const createdAt = new Date(row.created_at).getTime()
   if (!row.id || !row.author || Number.isNaN(createdAt)) return null
+  if (row.kind === 'poll') {
+    const options = Array.isArray(row.poll_options)
+      ? row.poll_options.filter((option): option is string => typeof option === 'string')
+      : []
+    const question = typeof row.poll_question === 'string' ? row.poll_question.trim() : ''
+    if (!question || options.length < 2 || options.length > 4) return null
+    const item: PollItem = {
+      id: row.id,
+      kind: 'poll',
+      author: row.author,
+      authorAvatar: row.author_avatar ?? undefined,
+      authorIsAdmin: row.author_is_admin === true,
+      question,
+      options,
+      endsAt: row.poll_ends_at ? new Date(row.poll_ends_at).getTime() : undefined,
+      createdAt,
+    }
+    if (item.endsAt !== undefined && Number.isNaN(item.endsAt)) item.endsAt = undefined
+    return item
+  }
   if (row.kind === 'chat') {
     const text = typeof row.text === 'string' ? row.text : ''
     const imageUrl = typeof row.image_url === 'string' && row.image_url ? row.image_url : undefined
@@ -509,6 +542,67 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
     [append, name, removeItem],
   )
 
+  /**
+   * 투표 올리기 — 채팅과 같은 게이트: 세션이 없으면 로그인 시트를 띄우고
+   * 실패하면 낙관적 카드를 거둔다. 서버는 feed_items_guard_poll 트리거가
+   * 선택지 개수·길이·마감 시점을 다시 검증한다.
+   */
+  const createPoll = useCallback(
+    async (draft: PollDraft): Promise<boolean> => {
+      const question = draft.question.trim().slice(0, 120)
+      const options = draft.options
+        .map((option) => option.trim().slice(0, 30))
+        .filter((option) => option.length > 0)
+        .slice(0, 4)
+      if (!question || options.length < 2) return false
+      const item: PollItem = {
+        id: newId(),
+        kind: 'poll',
+        author: name,
+        authorAvatar: authorAvatarRef.current ?? undefined,
+        authorIsAdmin: authorIsAdminRef.current || undefined,
+        question,
+        options,
+        endsAt: draft.endsAt,
+        createdAt: Date.now(),
+      }
+      if (!supabase) {
+        append(item)
+        return true
+      }
+      append(item)
+      try {
+        const { data: sessionData } = await supabase.auth.getSession()
+        if (!sessionData.session) {
+          removeItem(item.id)
+          notifyError('디스코드로 먼저 로그인해 주세요')
+          requestLogin()
+          return false
+        }
+        await ensureFeedNickname(item.author)
+        const { error } = await supabase.from('feed_items').insert({
+          id: item.id,
+          kind: 'poll',
+          author: item.author,
+          author_avatar: item.authorAvatar ?? null,
+          author_is_admin: item.authorIsAdmin === true,
+          poll_question: item.question,
+          poll_options: item.options,
+          poll_ends_at: item.endsAt ? new Date(item.endsAt).toISOString() : null,
+        })
+        if (error) throw error
+        return true
+      } catch (error) {
+        removeItem(item.id)
+        const failure = describeError(error)
+        if (failure.relogin || (failure.auth && !(await hasServerSession()))) requestLogin()
+        notifyError(`투표를 올리지 못했어요: ${failure.text}`)
+        return false
+      }
+    },
+    [append, name, removeItem],
+  )
+
   const rename = useCallback((next: string) => {
     const trimmed = next.trim().slice(0, 16)
     if (!trimmed) return
@@ -796,6 +890,7 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
       sendChat,
       shareSignal,
       copySignal,
+      createPoll,
       rename,
       resetFeed,
       deleteItem,
@@ -814,6 +909,7 @@ export function useFeed(prices: Record<string, Ticker>, authorAvatar: string | n
       sendChat,
       shareSignal,
       copySignal,
+      createPoll,
       rename,
       resetFeed,
       deleteItem,

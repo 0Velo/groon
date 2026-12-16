@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { iosNeedsInstall, notificationsSupported, showLocalNotification, subscribePush } from './lib/notify'
 import { clearAvatarRemote, fetchOwnAvatarUrl, syncAvatarUrl, uploadAvatar } from './lib/avatarRemote'
 import type { QuoteRef, SignalItem, TimeframeKey } from './lib/types'
+import type { PollDraft } from './hooks/useFeed'
 import type { PreparedImage } from './lib/image'
 import { takeOAuthError } from './lib/auth'
 import { DEFAULT_INST } from './lib/symbols'
@@ -33,6 +34,7 @@ import { Toast } from './components/Toast'
 import { bioOf, moveBio, saveBio, syncBio } from './lib/profile'
 import type { ToastTone } from './lib/toast'
 import { SignalSheet } from './components/SignalSheet'
+import { PollSheet } from './components/PollSheet'
 import { TabBar, type Tab } from './components/TabBar'
 
 export default function App() {
@@ -53,6 +55,7 @@ export default function App() {
   const [timeframe, setTimeframe] = useState<TimeframeKey>(() => settings.timeframe)
   const [activeSignal, setActiveSignal] = useState<SignalItem | null>(null)
   const [shareOpen, setShareOpen] = useState(false)
+  const [pollOpen, setPollOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [profileTarget, setProfileTarget] = useState<ProfileTarget | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -61,8 +64,8 @@ export default function App() {
   const [toast, setToast] = useState<{ message: string; tone: ToastTone } | null>(null)
   const [hitPrompt, setHitPrompt] = useState<{ signal: SignalItem; reason: 'tp' | 'sl'; price: number } | null>(null)
   const hitPromptedRef = useRef<Set<string>>(new Set())
-  /** A guest tapped 타점 공유 / 사진 첨부: replay it right after sign-in. */
-  const pendingActionRef = useRef<'share' | 'attach' | null>(null)
+  /** A guest tapped 타점 공유 / 투표 / 사진 첨부: replay it right after sign-in. */
+  const pendingActionRef = useRef<'share' | 'poll' | 'attach' | null>(null)
   const [attachRequest, setAttachRequest] = useState(0)
   const hitPromptId = useId()
 
@@ -176,6 +179,11 @@ export default function App() {
           `${item.author} 님이 타점을 공유했어요`,
           `signal-${item.id}`,
         )
+        continue
+      }
+      if (item.kind === 'poll') {
+        if (!settings.chatNotify) continue
+        void showLocalNotification(`${item.author} 님이 투표를 올렸어요`, item.question.slice(0, 80), `poll-${item.id}`)
         continue
       }
       const text = item.text ?? ''
@@ -335,6 +343,16 @@ export default function App() {
     [feed, requireLogin],
   )
 
+  const submitPoll = useCallback(
+    (draft: PollDraft) => {
+      if (requireLogin()) return
+      void feed.createPoll(draft).then((ok) => {
+        if (ok) notify('피드에 투표를 올렸습니다')
+      })
+    },
+    [feed, notify, requireLogin],
+  )
+
   // Chart header "타점 공유": the coin on screen opens SignalSheet pre-selected.
   const requestShare = useCallback(() => {
     if (requireLogin()) {
@@ -342,6 +360,15 @@ export default function App() {
       return
     }
     setShareOpen(true)
+  }, [requireLogin])
+
+  // 투표 만들기 — 게스트면 로그인 시트를 띄우고 로그인 후 다시 연다.
+  const requestPoll = useCallback(() => {
+    if (requireLogin()) {
+      pendingActionRef.current = 'poll'
+      return
+    }
+    setPollOpen(true)
   }, [requireLogin])
 
   // Follow is an account feature: a guest tapping it is sent to sign-in.
@@ -419,6 +446,7 @@ export default function App() {
       const pending = pendingActionRef.current
       pendingActionRef.current = null
       if (pending === 'share') setShareOpen(true)
+      else if (pending === 'poll') setPollOpen(true)
       else if (pending === 'attach') setAttachRequest((count) => count + 1)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -559,7 +587,7 @@ export default function App() {
       return
     }
     const push = await subscribePush()
-    await showLocalNotification('Pickt 테스트 알림', '알림이 정상 동작해요!', 'test-push')
+    await showLocalNotification('픽캔들 테스트 알림', '알림이 정상 동작해요!', 'test-push')
     if (push.ok) notify('테스트 알림을 보냈어요')
     else if (push.reason === 'no-session') notify('알림은 보냈어요 · 로그인하면 앱을 닫아도 받아요')
     else if (push.reason === 'no-vapid-key') notify('알림은 보냈어요 · 이 빌드엔 푸시 키가 없어요')
@@ -678,6 +706,7 @@ export default function App() {
             notify('삭제했습니다')
           }}
           onCopySignal={copySignal}
+          onOpenPoll={requestPoll}
           stale={feed.stale}
           onRetryLoad={feed.reload}
         />
@@ -703,6 +732,8 @@ export default function App() {
         onClose={() => setShareOpen(false)}
         onSubmit={submitSignal}
       />
+
+      <PollSheet open={pollOpen} onClose={() => setPollOpen(false)} onSubmit={submitPoll} />
 
       <ProfileDetailSheet
         target={profileTarget}

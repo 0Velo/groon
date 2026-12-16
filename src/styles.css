@@ -1,4 +1,4 @@
-/* Pickt — Apple HIG dark / OLED black design tokens (monochrome) */
+/* 픽캔들(Pickt) — Apple HIG dark / OLED black design tokens (monochrome) */
 :root {
   --bg: #000000;
   --surface: #1c1c1e;
@@ -6806,4 +6806,280 @@ body { overscroll-behavior: none; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ================================================================ v0.8.0
+   투표 (피드 카드 + 작성 시트) · 컴포저 투표 버튼 — 기존 무채색 톤 그대로. */
+
+/* 컴포저의 `투표` 버튼 — 타점(강조) 옆의 보조 필. */
+.poll-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.15s ease, transform 0.12s ease, color 0.15s ease;
+}
+.poll-btn:active {
+  background: var(--surface-2);
+  color: var(--text);
+  transform: scale(0.96);
+}
+
+.poll-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 10px;
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.poll-kind-badge {
+  flex: none;
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: 0.02em;
+}
+
+.poll-question {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.poll-options {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.poll-option {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+  overflow: hidden;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+.poll-option:active:not(:disabled) {
+  transform: scale(0.985);
+  border-color: var(--line);
+}
+.poll-option:disabled {
+  cursor: default;
+}
+
+.poll-option-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 18px;
+}
+
+.poll-option-text {
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* 결과 막대 — 항목 버튼의 배경 채움(트랙은 헤어라인, 채움은 흰 톤). */
+.poll-bar {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.05));
+}
+.poll-bar-fill {
+  display: block;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.16);
+  border-right: 1px solid rgba(255, 255, 255, 0.28);
+  transition: width 0.28s ease;
+}
+.poll-option.is-mine .poll-bar-fill {
+  background: rgba(255, 255, 255, 0.26);
+}
+.poll-option.is-mine {
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.poll-option-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+.poll-option.is-mine .poll-option-meta {
+  color: var(--text);
+}
+
+.poll-foot {
+  margin: -2px 0 0;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.poll-closed-label {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+/* 작성 시트: 선택지 입력 행 */
+.poll-option-input-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+.poll-option-input-row .field-input { flex: 1; min-width: 0; }
+
+.poll-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border: 1px dashed var(--line-soft);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.poll-add-btn:active {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* ================================================================ v0.8.0 모션 패스
+   iOS 네이티브 감각의 가벼운 모션 — transform·opacity 위주(스크롤·메모리 부담 없음),
+   줄이기 설정(prefers-reduced-motion)에서는 위의 전역 비활성화가 그대로 적용된다. */
+
+/* 1) 눌림(press) — 아직 스케일이 없던 남은 컨트롤들. 스프링 느낌의 감속 곡선. */
+.poll-btn:active,
+.poll-add-btn:active {
+  transform: scale(0.96);
+}
+.poll-option:active:not(:disabled) {
+  transform: scale(0.975);
+}
+.poll-btn,
+.poll-add-btn,
+.chip,
+.ghost-btn,
+.icon-btn,
+.rank-btn,
+.send-btn,
+.share-btn,
+.attach-btn,
+.login-pill,
+.confirm-btn,
+.poll-option,
+.tabbar .tab,
+.tabbar button {
+  transition-property: transform, opacity, background-color, color, border-color;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.primary-btn {
+  transition-property: transform, opacity, background-color, box-shadow;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.primary-btn:active:not(:disabled) {
+  transform: scale(0.965);
+}
+.ghost-btn:active {
+  transform: scale(0.96);
+}
+
+/* 2) 시트·모달 — 기존 sheetUp/sheetIn/authPop 위에 스케일 인을 살짝 얹는다.
+   (열림은 컴포넌트 마운트 순간이라 부담 없음) */
+.sheet {
+  animation: sheetUp 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sheet-backdrop,
+.confirm-backdrop,
+.image-viewer {
+  animation: fadeIn 0.2s ease-out;
+}
+.confirm-card {
+  animation: authPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 3) 피드 아이템 등장 — 채팅(rowIn)·타점/카드(cardIn)는 이미 있고,
+   투표 카드도 같은 리듬으로. 새로 붙은 아이템만 애니메이션(마운트 1회). */
+.poll-card {
+  animation: cardIn 0.22s var(--ease-out) both;
+}
+
+/* 4) 게이지 바 — 득표율·예측 풀 비율은 width를 한 번에, 부드러운 감속으로. */
+.poll-bar-fill {
+  transition: width 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pred-bar-yes,
+.pred-bar-no {
+  transition: width 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 5) 탭 전환 — 가벼운 페이드(기존 0.24s 슬라이드 대신 더 짧고 잔잔하게). */
+.pane:not(.is-hidden) {
+  animation: paneFade 0.16s ease-out;
+}
+@keyframes paneFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 6) 토스트 팝인 — 살짝 스케일까지. */
+.toast {
+  transform: translate(-50%, 8px) scale(0.96);
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.toast.is-visible {
+  transform: translate(-50%, 0) scale(1);
+}
+
+/* 7) 온라인 점 — 초록 톤으로 은은하게 숨 쉰다(기존 pulse 유지). */
+.live--open .live-dot {
+  background: #30d158;
+  box-shadow: 0 0 0 3px rgba(48, 209, 88, 0.14);
+}
+.live--open .live-dot {
+  animation: pulse 2.4s ease-in-out infinite;
+}
+
+/* 8) 확인 대화상자 배경 위 헤어라인 카드 등장 */
+.new-below-btn {
+  animation: rowIn 0.22s var(--ease-out) both;
 }
