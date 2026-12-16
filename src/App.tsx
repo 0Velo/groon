@@ -15,6 +15,7 @@ import { useAvatar } from './hooks/useAvatar'
 import { useSettings } from './hooks/useSettings'
 import { useFeed, type SignalDraft } from './hooks/useFeed'
 import { useFollows } from './hooks/useFollows'
+import { usePresence } from './hooks/usePresence'
 import { isSupabaseConfigured } from './lib/supabase'
 import { isTopLayer, popLayer, pushLayer } from './lib/layers'
 import { useMediaQuery } from './hooks/useUi'
@@ -43,6 +44,9 @@ export default function App() {
   const avatar = useAvatar(auth.session?.email ?? null)
   const feed = useFeed(prices, avatar.photo?.startsWith('http') ? avatar.photo : null, auth.isAdmin)
   const follows = useFollows(feed.name, !!auth.session)
+  // 접속 상태(Presence) 구독은 여기서 한 번만 한다 — 피드 헤더 배지와 상세 프로필이
+  // 같은 실시간 온라인 명단을 나눠 쓴다(중복 채널 구독 방지).
+  const presence = usePresence({ nickname: auth.session ? feed.name : '', avatarUrl: avatar.photo ?? null })
   // 내 계정의 가입회원(디스코드 VIP) 여부 — 설정 카드·내 프로필의 인증 배지.
   const isMember = useOwnMembership(auth.session?.email ?? null)
   const { settings, update } = useSettings()
@@ -670,6 +674,7 @@ export default function App() {
           onRequireLogin={requireLogin}
           isAdmin={auth.isAdmin}
           onOpenProfile={setProfileTarget}
+          presence={presence}
           onUpdateSignalLevels={async (id, tp, sl) => {
             const ok = await feed.updateSignalLevels(id, tp, sl)
             if (ok) notify('익절/손절을 수정했습니다')
@@ -740,6 +745,7 @@ export default function App() {
         items={feed.items}
         me={feed.name}
         follows={follows}
+        presence={presence}
         onToggleFollow={grantFollow}
         onOpenProfile={setProfileTarget}
         onClose={() => setProfileTarget(null)}

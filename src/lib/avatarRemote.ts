@@ -38,6 +38,8 @@ export async function uploadAvatar(dataUrl: string): Promise<string | null> {
 }
 
 export interface PublicProfile {
+  /** 계정 id — 접속자 명단(presence users)과 맞추는 데 쓴다. */
+  userId: string | null
   nickname: string
   avatarUrl: string | null
   isAdmin: boolean
@@ -80,9 +82,9 @@ interface PublicProfileRow {
  * 반영되지 않은 DB 에서도 앱이 사진·운영자 뱃지를 그대로 보여 줄 수 있게.
  */
 const PROFILE_FIELD_SETS = [
-  'nickname, avatar_url, is_admin, is_member, created_at',
-  'nickname, avatar_url, is_admin, created_at',
-  'nickname, avatar_url',
+  'id, nickname, avatar_url, is_admin, is_member, created_at',
+  'id, nickname, avatar_url, is_admin, created_at',
+  'id, nickname, avatar_url',
 ] as const
 
 type ProfileQuery = { data: unknown; error: unknown }
@@ -104,6 +106,7 @@ async function selectProfileRows(
 function toPublicProfile(row: PublicProfileRow): PublicProfile {
   const joined = row.created_at ? new Date(row.created_at).getTime() : NaN
   return {
+    userId: row.id ?? null,
     nickname: row.nickname,
     avatarUrl: row.avatar_url ?? null,
     isAdmin: row.is_admin === true,

@@ -11,12 +11,15 @@ import { useMarket } from '../hooks/useMarket'
 import { useAnimatedNumber } from '../hooks/useAnimatedNumber'
 import { useNow } from '../hooks/useUi'
 import type { FollowsState } from '../hooks/useFollows'
+import type { PresenceState } from '../hooks/usePresence'
 import { ProfileBadge } from './ProfileBadge'
 import { Avatar } from './Avatar'
 import { Sheet } from './Sheet'
 
 export interface ProfileTarget {
   author: string
+  /** 계정 id — 접속자 명단과 맞춰 온라인 여부를 정확히 가린다. 모르면 undefined. */
+  userId?: string | null
   avatarUrl?: string | null
   isAdmin?: boolean
   /** 가입회원(디스코드 VIP) — 공개 프로필 뷰의 is_member. 모르면 undefined. */
@@ -32,6 +35,8 @@ interface ProfileDetailSheetProps {
   /** My nickname: never offer a follow button for myself. */
   me: string
   follows: FollowsState
+  /** App 이 구독한 실시간 접속 상태 — 헤더의 온라인/오프라인 표시. */
+  presence: PresenceState
   onToggleFollow: (author: string) => void
   onClose: () => void
   onOpenSignal: (signal: SignalItem) => void
@@ -102,6 +107,7 @@ export function ProfileDetailSheet({
   items,
   me,
   follows,
+  presence,
   onToggleFollow,
   onClose,
   onOpenSignal,
@@ -139,6 +145,7 @@ export function ProfileDetailSheet({
         prev
           ? {
               ...prev,
+              userId: prev.userId ?? pub.userId,
               avatarUrl: prev.avatarUrl ?? pub.avatarUrl,
               isAdmin: prev.isAdmin || pub.isAdmin,
               isMember: prev.isMember ?? pub.isMember,
@@ -215,6 +222,20 @@ export function ProfileDetailSheet({
   const joined = fmtJoined(shown.joinedAt ?? null)
   const tone = (value: number | null) => (value === null || Math.abs(value) < 0.05 ? '' : value > 0 ? ' up' : ' down')
   const isMe = shown.mine || shown.author.trim() === me.trim()
+  // 접속 상태는 채널이 열려(open) 있을 때만 확정한다 — 연결 중·끊김은 숨겨
+  // 오프라인으로 잘못 읽히지 않게 한다.
+  const presenceReady = presence.status === 'open'
+  const online = presenceReady && (() => {
+    const targetId = shown.userId ?? null
+    // 본인이면서 로그인 상태(계정 id 가 있음)면 접속 중이다.
+    if (isMe && presence.selfId) return true
+    if (targetId && presence.selfId === targetId) return true
+    if (targetId && presence.users.some((member) => member.userId === targetId)) return true
+    // 피드에서는 닉네임으로만 아는 경우가 많다 — 계정 닉네임은 유일하므로 닉네임으로도 맞춘다.
+    const nicknameKey = shown.author.trim().toLowerCase()
+    if (!nicknameKey) return false
+    return presence.users.some((member) => member.nickname.trim().toLowerCase() === nicknameKey)
+  })()
   const following = follows.isFollowing(shown.author)
   const bio = bioOf(shown.author)
   const followerCount = follows.followerCount(shown.author)
@@ -229,6 +250,12 @@ export function ProfileDetailSheet({
           <span className="profile-detail-name">{isMe ? `${shown.author} (나)` : shown.author}</span>
           <ProfileBadge isAdmin={shown.isAdmin} isMember={shown.isMember} labeled />
         </div>
+        {presenceReady ? (
+          <div className={cn('profile-presence', online ? 'is-online' : 'is-offline')} role="status">
+            <span className="profile-presence-dot" aria-hidden="true" />
+            <span>{online ? '온라인' : '오프라인'}</span>
+          </div>
+        ) : null}
         {joined ? <p className="profile-detail-joined">{joined} 가입</p> : null}
         {bio ? <p className="profile-detail-bio">{bio}</p> : null}
 

@@ -34,6 +34,7 @@ export function OnlineUsersSheet({ open, presence, me, onClose, onOpenProfile }:
     onClose()
     onOpenProfile?.({
       author: nickname,
+      userId: member.userId,
       avatarUrl: member.avatarUrl,
       isAdmin: member.isAdmin,
       isMember: member.isMember ?? undefined,

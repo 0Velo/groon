@@ -11,7 +11,7 @@ import { pushToast } from '../lib/toast'
 import type { FollowsState } from '../hooks/useFollows'
 import { useMarket } from '../hooks/useMarket'
 import { useNow, useOnline } from '../hooks/useUi'
-import { usePresence } from '../hooks/usePresence'
+import type { PresenceState } from '../hooks/usePresence'
 import { Avatar } from './Avatar'
 import { ChatRow } from './ChatRow'
 import { LiveBadge } from './LiveBadge'
@@ -50,6 +50,8 @@ interface FeedScreenProps {
   photo: string | null
   desktop: boolean
   status: SocketStatus
+  /** App 에서 한 번 구독한 접속 상태 — 헤더 배지·접속자 목록이 쓴다. */
+  presence: PresenceState
   hidden: boolean
   /** Real follow graph (server table or local fallback). */
   follows: FollowsState
@@ -94,6 +96,7 @@ export function FeedScreen({
   photo,
   desktop,
   status,
+  presence,
   hidden,
   follows,
   onToggleFollow,
@@ -122,8 +125,6 @@ export function FeedScreen({
   const { prices } = useMarket()
   const now = useNow()
   const online = useOnline()
-  // 헤더가 이미 아는 내 닉네임·사진을 넘겨, 공개 프로필 조회 전에도 명단에 내 이름이 선다.
-  const presence = usePresence({ nickname: authed ? name : '', avatarUrl: photo ?? null })
   const [filter, setFilter] = useState<Filter>('all')
   const [text, setText] = useState('')
   /** Message being answered: the composer shows a quote bar until sent/cleared. */

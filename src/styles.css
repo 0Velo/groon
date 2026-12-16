@@ -7218,3 +7218,46 @@ button.live--action:focus-visible {
 .online-guests-icon {
   color: var(--text-3);
 }
+
+/* ================================================================ v0.8.2
+   상세 프로필 헤더의 접속 상태 — 온라인은 초록 점(.live-dot 계열),
+   오프라인은 차분한 회색 점. 라벨·점 모두 토큰이라 테마가 바뀌어도 대비가 유지된다. */
+.profile-presence {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: -1px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  color: var(--text-2);
+}
+
+.profile-presence-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--text-2);
+}
+
+.profile-presence.is-online .profile-presence-dot {
+  background: var(--green);
+  box-shadow: 0 0 0 3px rgba(48, 209, 88, 0.14);
+  animation: pulse 2.4s ease-in-out infinite;
+}
+
+.profile-presence.is-offline {
+  color: var(--text-3);
+}
+
+.profile-presence.is-offline .profile-presence-dot {
+  background: var(--text-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-presence.is-online .profile-presence-dot {
+    animation: none;
+  }
+}
