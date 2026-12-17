@@ -1066,14 +1066,15 @@
 
 /* 탭바 4개 · 데스크탑 예측 버튼 */
 .tab .tab-icon {
-  width: 23px;
-  height: 23px;
+  width: 26px;
+  height: 26px;
 }
 
 .rank-btn-icon {
+  display: block;
   width: 16px;
   height: 16px;
-  opacity: 0.85;
+  object-fit: contain;
 }
 
 @media (min-width: 1024px) {
@@ -1162,8 +1163,12 @@
   background: rgba(0, 0, 0, 0.09);
 }
 
-.wallet-mine svg {
-  opacity: 0.55;
+.wallet-mine img.wallet-mine-icon {
+  display: block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
 }
 
 .wallet-mine-count {

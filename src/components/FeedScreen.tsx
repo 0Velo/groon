@@ -1,5 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, CornerUpLeft, ImagePlus, Settings2, Target, Trophy, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, CornerUpLeft, X } from 'lucide-react'
+import targetIcon from '../assets/icons/target.png'
+import predictIcon from '../assets/icons/predict.png'
+import trophyIcon from '../assets/icons/trophy.png'
+import settingsIcon from '../assets/icons/settings.png'
+import pollIcon from '../assets/icons/poll.png'
+import photoIcon from '../assets/icons/photo.png'
 import type { FeedItem, QuoteRef, SignalItem, SocketStatus } from '../lib/types'
 import { cn } from '../lib/format'
 import { copySourceOf, isCopyOf, isOpenSignal } from '../lib/signal'
@@ -386,17 +392,17 @@ export function FeedScreen({
         <div className="feed-actions">
           {desktop && onPredict ? (
             <button type="button" className="rank-btn" onClick={onPredict} aria-label="예측">
-              <Target className="rank-btn-icon" size={16} strokeWidth={1.9} aria-hidden="true" />
+              <img className="rank-btn-icon" src={predictIcon} alt="" aria-hidden="true" width={16} height={16} draggable={false} />
               <span>예측</span>
             </button>
           ) : null}
           <button type="button" className="rank-btn" onClick={() => setRankingOpen(true)} aria-label="랭킹">
-            <Trophy size={15} strokeWidth={2.1} aria-hidden="true" />
+            <img className="rank-btn-icon" src={trophyIcon} alt="" aria-hidden="true" width={16} height={16} draggable={false} />
             <span>랭킹</span>
           </button>
           {desktop ? (
             <button type="button" className="icon-btn" onClick={onSettings} aria-label="설정">
-              <Settings2 size={18} strokeWidth={1.9} />
+              <img className="icon-btn-icon" src={settingsIcon} alt="" aria-hidden="true" width={20} height={20} draggable={false} />
             </button>
           ) : null}
           {authed ? (
@@ -702,7 +708,7 @@ export function FeedScreen({
         ) : null}
         <div className="composer-row">
           <button type="button" className="share-btn" onClick={onShareSignal} aria-label="타점 공유">
-            <Target className="share-icon" size={18} strokeWidth={1.9} aria-hidden="true" />
+            <img className="share-icon" src={targetIcon} alt="" aria-hidden="true" width={18} height={18} draggable={false} />
             타점
           </button>
           <button
@@ -713,6 +719,7 @@ export function FeedScreen({
             }}
             aria-label="투표 만들기"
           >
+            <img className="poll-icon" src={pollIcon} alt="" aria-hidden="true" width={16} height={16} draggable={false} />
             투표
           </button>
           <button
@@ -728,7 +735,7 @@ export function FeedScreen({
               fileRef.current?.click()
             }}
           >
-            <ImagePlus size={19} strokeWidth={1.9} aria-hidden="true" />
+            <img className="attach-icon" src={photoIcon} alt="" aria-hidden="true" width={19} height={19} draggable={false} />
           </button>
           <input
             ref={fileRef}

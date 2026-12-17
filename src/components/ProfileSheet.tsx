@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ImagePlus, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
+import photoIcon from '../assets/icons/photo.png'
 import { AdminBadge } from './AdminBadge'
 import { Avatar } from './Avatar'
 import { Sheet } from './Sheet'
@@ -81,7 +82,7 @@ export function ProfileSheet({
       {authed ? (
         <div className="profile-photo-actions">
           <button type="button" className="ghost-btn" onClick={() => fileRef.current?.click()}>
-            <ImagePlus size={15} strokeWidth={2} aria-hidden="true" />
+            <img className="ghost-btn-icon" src={photoIcon} alt="" aria-hidden="true" width={16} height={16} draggable={false} />
             {photo ? '사진 바꾸기' : '사진 선택'}
           </button>
           {photo ? (

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Trophy } from 'lucide-react'
+import trophyIcon from '../assets/icons/trophy.png'
 import type { FeedItem, SignalItem } from '../lib/types'
 import { cn, fmtPnl } from '../lib/format'
 import { pnlPct } from '../lib/signal'
@@ -195,7 +195,7 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
       {loading && rows.length === 0 ? (
         <p className="comments-empty">불러오는 중…</p>
       ) : rows.length === 0 ? (
-        <p className="comments-empty"><Trophy size={18} aria-hidden="true" /> 아직 랭킹에 오를 타점이 없어요.</p>
+        <p className="comments-empty"><img className="comments-empty-icon" src={trophyIcon} alt="" aria-hidden="true" width={18} height={18} draggable={false} /> 아직 랭킹에 오를 타점이 없어요.</p>
       ) : (
         <>
           {podiumSlots.length > 0 ? (

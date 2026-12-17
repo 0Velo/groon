@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ListChecks, Plus, Wallet } from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
+import plusIcon from '../assets/icons/plus.png'
+import walletIcon from '../assets/icons/wallet.png'
+import historyIcon from '../assets/icons/history.png'
 import { cn } from '../lib/format'
 import { pushToast } from '../lib/toast'
 import { usePredictions, type CategoryFilter } from '../hooks/usePredictions'
@@ -169,7 +172,7 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
         </div>
         {isAdmin ? (
           <button type="button" className="ghost-btn predict-add" onClick={() => setCreateOpen(true)}>
-            <Plus size={14} strokeWidth={2.4} aria-hidden="true" />
+            <img className="predict-add-icon" src={plusIcon} alt="" aria-hidden="true" width={14} height={14} draggable={false} />
             예측 추가
           </button>
         ) : null}
@@ -294,7 +297,7 @@ function WalletCard({
     <div className={cn('wallet-card', !showBalance && 'is-guest')}>
       <div className="wallet-top">
         <span className="wallet-label">
-          <Wallet size={13} strokeWidth={2.2} aria-hidden="true" />내 포인트
+          <img className="wallet-icon" src={walletIcon} alt="" aria-hidden="true" width={15} height={15} draggable={false} />내 포인트
         </span>
         <span className="wallet-tags">
           {wallet?.isMember ? <span className="wallet-tag">가입회원</span> : null}
@@ -319,7 +322,7 @@ function WalletCard({
         <span className="wallet-rate">50,000P = {wonOf(50_000).toLocaleString('ko-KR')}원</span>
         <div className="wallet-actions">
           <button type="button" className="wallet-mine" onClick={onHistory} aria-label={`내 베팅 내역${pendingBets > 0 ? ` · 진행 중 ${pendingBets}건` : ''}`}>
-            <ListChecks size={13} strokeWidth={2.2} aria-hidden="true" />
+            <img className="wallet-mine-icon" src={historyIcon} alt="" aria-hidden="true" width={14} height={14} draggable={false} />
             내 내역
             {pendingBets > 0 ? <b className="wallet-mine-count num">{pendingBets}</b> : null}
           </button>

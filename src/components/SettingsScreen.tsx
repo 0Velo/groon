@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react'
-import { ChevronRight, ExternalLink, User } from 'lucide-react'
+import { ChevronRight, ExternalLink } from 'lucide-react'
+import userIcon from '../assets/icons/user.png'
 import pkg from '../../package.json'
 import type { Session } from '../lib/auth'
 import { haptic, tone } from '../lib/feedback'
@@ -162,7 +163,7 @@ export function SettingsScreen({
             </button>
           ) : (
             <span className="account-avatar" aria-hidden="true">
-              <User size={24} strokeWidth={1.8} />
+              <img className="account-avatar-icon" src={userIcon} alt="" width={30} height={30} draggable={false} />
             </span>
           )}
           <div className="account-text">

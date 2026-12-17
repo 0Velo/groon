@@ -28,19 +28,26 @@
   transform: scale(0.95);
 }
 
+/* v0.8.8 — 무광 3D 클레이 PNG. 색을 단색으로 죽이지 않고(grayscale/brightness(0) 금지)
+   비활성은 살짝 가라앉히고, 활성은 선명 + 살짝 확대 + 옅은 그림자로 떠오르게. */
 .tab-icon {
   display: block;
   flex: none;
-  width: 23px;
-  height: 23px;
-  color: inherit;
-  opacity: 0.62;
-  transition: opacity 0.18s ease, transform 0.24s var(--ease-spring);
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  opacity: 0.78;
+  filter: saturate(0.82) brightness(0.95);
+  transform: scale(0.95);
+  transition: opacity 0.18s ease, filter 0.18s ease, transform 0.24s var(--ease-spring);
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 .tab.is-active .tab-icon {
   opacity: 1;
-  transform: translateY(-1px);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.18));
+  transform: translateY(-1px) scale(1.08);
 }
 
 .tab.is-active {
