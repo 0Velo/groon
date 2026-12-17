@@ -913,6 +913,15 @@ body { overscroll-behavior: none; }
   --ios-radius: 14px;
 }
 
+.feed-head,
+.feed-filter {
+  background: var(--bg);
+}
+
+.chart-head {
+  background: var(--surface);
+}
+
 /* ---------------------------------------------------------------- header clarity
    The feed/chart headers must read as crisp black bars: no blur, no filter,
    no mask, full opacity. Only the tab bar, composer, toast and floating
