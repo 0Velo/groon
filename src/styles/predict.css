@@ -303,8 +303,8 @@
 }
 
 .pred-clock.is-urgent {
-  color: var(--text);
-  background: rgba(255, 69, 58, 0.22);
+  color: var(--accent-ink);
+  background: var(--accent);
 }
 
 .pred-clock.is-closed {

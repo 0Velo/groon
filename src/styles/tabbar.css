@@ -31,18 +31,16 @@
 .tab-icon {
   display: block;
   flex: none;
-  width: 26px;
-  height: 26px;
-  object-fit: contain;
-  opacity: 0.5;
-  filter: grayscale(1);
-  transform: scale(0.94);
+  width: 23px;
+  height: 23px;
+  color: inherit;
+  opacity: 0.62;
   transition: opacity 0.18s ease, transform 0.24s var(--ease-spring);
 }
 
 .tab.is-active .tab-icon {
   opacity: 1;
-  transform: scale(1.06) translateY(-1px);
+  transform: translateY(-1px);
 }
 
 .tab.is-active {

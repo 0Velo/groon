@@ -1,7 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, CornerUpLeft, ImagePlus, Settings2, Trophy, X } from 'lucide-react'
-import targetIcon from '../assets/icons/target.png'
-import predictIcon from '../assets/icons/predict.png'
+import { ArrowDown, ArrowUp, CornerUpLeft, ImagePlus, Settings2, Target, Trophy, X } from 'lucide-react'
 import type { FeedItem, QuoteRef, SignalItem, SocketStatus } from '../lib/types'
 import { cn } from '../lib/format'
 import { copySourceOf, isCopyOf, isOpenSignal } from '../lib/signal'
@@ -388,7 +386,7 @@ export function FeedScreen({
         <div className="feed-actions">
           {desktop && onPredict ? (
             <button type="button" className="rank-btn" onClick={onPredict} aria-label="예측">
-              <img className="rank-btn-icon" src={predictIcon} alt="" aria-hidden="true" draggable={false} />
+              <Target className="rank-btn-icon" size={16} strokeWidth={1.9} aria-hidden="true" />
               <span>예측</span>
             </button>
           ) : null}
@@ -704,7 +702,7 @@ export function FeedScreen({
         ) : null}
         <div className="composer-row">
           <button type="button" className="share-btn" onClick={onShareSignal} aria-label="타점 공유">
-            <img className="share-icon" src={targetIcon} alt="" aria-hidden="true" width={18} height={18} draggable={false} />
+            <Target className="share-icon" size={18} strokeWidth={1.9} aria-hidden="true" />
             타점
           </button>
           <button

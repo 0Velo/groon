@@ -153,8 +153,9 @@
   transition: background 0.22s ease;
 }
 
+/* v0.8.7 — 스위치 온 상태는 잉크블랙(초록 제거). */
 .switch.is-on {
-  background: var(--mint);
+  background: var(--accent);
 }
 
 .switch-knob {

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { RotateCw, X } from 'lucide-react'
-import targetIcon from '../assets/icons/target.png'
+import { RotateCw, Target, X } from 'lucide-react'
 import type { SignalItem, TimeframeKey } from '../lib/types'
 import { SYMBOLS, TIMEFRAMES, baseOf, fallbackPrice } from '../lib/symbols'
 import { analyze } from '../lib/indicators'
@@ -151,7 +150,7 @@ export function ChartScreen({
               onClick={onShareSignal}
               aria-label={`${baseOf(instId)} 타점 공유`}
             >
-              <img className="share-icon" src={targetIcon} alt="" aria-hidden="true" width={15} height={15} draggable={false} />
+              <Target className="share-icon" size={15} strokeWidth={1.9} aria-hidden="true" />
               타점 공유
             </button>
           ) : null}
