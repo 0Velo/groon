@@ -7,7 +7,7 @@ const config: CapacitorConfig = {
   appName: 'Groon',
   webDir: 'docs',
   ios: {
-    backgroundColor: '#000000',
+    backgroundColor: '#f2f2f7',
   },
 }
 

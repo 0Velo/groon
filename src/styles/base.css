@@ -1,27 +1,35 @@
-/* Groon — Apple HIG dark / OLED black design tokens (monochrome) */
+/* Groon — Apple HIG light design tokens (iOS native 화이트)
+   배경은 iOS 그룹 배경(#F2F2F7), 카드는 순백, 글자는 잉크 블랙.
+   색은 가격 방향(상승 민트·하락 레드)에만 남긴다. */
 :root {
-  --bg: #000000;
-  --surface: #1c1c1e;
-  --surface-2: #2c2c2e;
-  --surface-3: #3a3a3c;
-  --line: rgba(255, 255, 255, 0.1);
-  --line-soft: rgba(255, 255, 255, 0.06);
-  --text: #ffffff;
-  --text-2: #8e8e93;
-  --text-3: #636366;
-  /* Accent is white; green/red are the only hues left, for price direction. */
-  --accent: #ffffff;
-  --accent-ink: #000000;
-  --accent-press: #e5e5ea;
-  --ring: rgba(255, 255, 255, 0.35);
-  --hairline: rgba(255, 255, 255, 0.14);
-  --green: #30d158;
-  --red: #ff453a;
+  --bg: #f2f2f7;
+  --surface: #ffffff;
+  --surface-2: #f4f4f7;
+  --surface-3: #e8e8ed;
+  --line: rgba(0, 0, 0, 0.09);
+  --line-soft: rgba(0, 0, 0, 0.055);
+  --text: #111111;
+  --text-2: #3f4552;
+  --text-3: #5c636f;
+  /* Accent is ink black; green/red are the only hues, for price direction. */
+  --accent: #111111;
+  --accent-ink: #ffffff;
+  --accent-press: #2a2a2e;
+  --ring: rgba(17, 17, 17, 0.4);
+  --hairline: rgba(0, 0, 0, 0.1);
+  --green: #0a7040;
+  --red: #b32725;
+  /* 민트 포인트 — 채워지는 영역·도트용(글자에는 --green 사용) */
+  --mint: #34c759;
+  --mint-soft: rgba(52, 199, 89, 0.14);
+  --red-soft: rgba(201, 49, 47, 0.1);
+  --shadow-card: 0 1px 2px rgba(16, 18, 22, 0.04), 0 8px 24px rgba(16, 18, 22, 0.06);
   --font: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Apple SD Gothic Neo',
     system-ui, sans-serif;
   --tabbar-height: 64px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  color-scheme: light;
 }
 
 * {
@@ -75,7 +83,7 @@ input {
 }
 
 ::selection {
-  background: rgba(255, 255, 255, 0.28);
+  background: rgba(17, 17, 17, 0.14);
 }
 
 .num {
@@ -126,4 +134,3 @@ input {
 .pane:not(.is-hidden) {
   animation: paneIn 0.24s var(--ease-out);
 }
-

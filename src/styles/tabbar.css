@@ -5,7 +5,7 @@
   flex: none;
   padding: 4px 0 calc(4px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
-  background: rgba(8, 8, 8, 0.86);
+  background: rgba(255, 255, 255, 0.86);
   backdrop-filter: blur(20px) saturate(160%);
 }
 
@@ -34,7 +34,7 @@
   width: 26px;
   height: 26px;
   object-fit: contain;
-  opacity: 0.42;
+  opacity: 0.5;
   filter: grayscale(1);
   transform: scale(0.94);
   transition: opacity 0.18s ease, transform 0.24s var(--ease-spring);
@@ -46,6 +46,6 @@
 }
 
 .tab.is-active {
-  color: #ffffff;
+  color: var(--text);
 }
 

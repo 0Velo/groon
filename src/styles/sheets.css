@@ -12,7 +12,7 @@
 .sheet-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.62);
+  background: rgba(17, 17, 17, 0.3);
   backdrop-filter: blur(3px);
   animation: fadeIn 0.24s ease-out;
 }
@@ -35,7 +35,7 @@
   height: 4px;
   margin: 2px auto 0;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.1);
 }
 
 .sheet-head {
@@ -66,7 +66,7 @@
 }
 
 .sheet-body::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.09);
   border-radius: 4px;
 }
 
@@ -158,7 +158,7 @@
 .field-input {
   width: 100%;
   min-width: 0;
-  height: 44px;
+  height: 48px;
   padding: 0 12px;
   border: 1px solid transparent;
   border-radius: 10px;
@@ -200,8 +200,8 @@
   border-radius: 2px;
   background: linear-gradient(
     to right,
-    rgba(255, 255, 255, 0.42) 0,
-    rgba(255, 255, 255, 0.42) var(--fill, 10%),
+    rgba(0, 0, 0, 0.26) 0,
+    rgba(0, 0, 0, 0.26) var(--fill, 10%),
     var(--surface-3) var(--fill, 10%),
     var(--surface-3) 100%
   );
@@ -212,7 +212,7 @@
   height: 22px;
   margin-top: -9px;
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--surface);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
   -webkit-appearance: none;
   appearance: none;
@@ -223,8 +223,8 @@
   border-radius: 2px;
   background: linear-gradient(
     to right,
-    rgba(255, 255, 255, 0.42) 0,
-    rgba(255, 255, 255, 0.42) var(--fill, 10%),
+    rgba(0, 0, 0, 0.26) 0,
+    rgba(0, 0, 0, 0.26) var(--fill, 10%),
     var(--surface-3) var(--fill, 10%),
     var(--surface-3) 100%
   );
@@ -235,7 +235,7 @@
   height: 22px;
   border: 0;
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--surface);
 }
 
 .presets {
@@ -288,8 +288,8 @@
 }
 
 .primary-btn:disabled {
-  background: var(--surface-2);
-  color: var(--text-3);
+  background: var(--surface-3);
+  color: var(--text-2);
   cursor: default;
 }
 
@@ -308,7 +308,7 @@
   z-index: 60;
   padding: 9px 16px;
   border-radius: 999px;
-  background: #2c2c2e;
+  background: rgba(17, 17, 17, 0.92);
   color: #ffffff;
   font-size: 13px;
   font-weight: 500;

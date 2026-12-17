@@ -17,7 +17,7 @@
   gap: 6px;
   height: 28px;
   padding: 0 11px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 999px;
   background: transparent;
   color: var(--text-2);
@@ -37,14 +37,14 @@
 }
 
 .predict-live-toggle.is-active {
-  border-color: rgba(255, 255, 255, 0.42);
-  background: rgba(255, 255, 255, 0.05);
-  color: #ffffff;
+  border-color: rgba(0, 0, 0, 0.26);
+  background: rgba(0, 0, 0, 0.04);
+  color: var(--text);
 }
 
 .predict-live-toggle.is-active .predict-live-dot {
   opacity: 1;
-  background: #ffffff;
+  background: var(--text);
 }
 
 .predict-live-toggle:active {
@@ -60,7 +60,7 @@
   flex: none;
   min-height: 30px;
   padding: 0 16px;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(0, 0, 0, 0.04);
   border-bottom: 1px solid var(--line-soft);
   color: var(--text-2);
   font-size: 11.5px;
@@ -78,7 +78,7 @@
 
 .load-banner-retry {
   padding: 0;
-  color: rgba(255, 255, 255, 0.86);
+  color: var(--text);
   font-size: 11.5px;
   font-weight: 650;
   text-decoration: underline;
@@ -92,11 +92,11 @@
 
 /* 예측 — 고액(10,000P) 한 번 더 눌러 확정 */
 .pred-side.is-armed {
-  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.55) inset;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.34) inset;
 }
 
 .pred-side--no.is-armed {
-  background: #2c2c2e;
+  background: var(--surface-2);
 }
 
 .pred-side.is-armed .pred-side-label {
@@ -109,24 +109,24 @@
 }
 
 .pred-hint.is-armed {
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--text);
 }
 
 /* 따라타기 출처 — 메모 안의 @원작자 */
 .sig-note-src {
   display: inline;
   padding: 0;
-  color: #ffffff;
+  color: var(--text);
   font: inherit;
   font-weight: 650;
   text-decoration: underline;
-  text-decoration-color: rgba(255, 255, 255, 0.28);
+  text-decoration-color: var(--text-3);
   text-underline-offset: 2px;
 }
 
 .sig-note-src:hover,
 .sig-note-src:focus-visible {
-  text-decoration-color: rgba(255, 255, 255, 0.9);
+  text-decoration-color: var(--text);
 }
 
 /* 차트 — 이 코인의 진행 중 예측으로 바로 가는 pill */
@@ -142,9 +142,9 @@
   gap: 5px;
   height: 24px;
   padding: 0 10px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(0, 0, 0, 0.04);
   color: var(--text-2);
   font-size: 11.5px;
   font-weight: 600;
@@ -154,8 +154,8 @@
 
 .chart-predict-pill:hover,
 .chart-predict-pill:focus-visible {
-  background: rgba(255, 255, 255, 0.09);
-  color: #ffffff;
+  background: rgba(0, 0, 0, 0.07);
+  color: var(--text);
 }
 
 .chart-predict-pill:active {
@@ -261,11 +261,11 @@
    채팅 사진 뷰어는 body 로 포털되어 뷰포트 전체를 순수 블랙으로 덮는다. */
 
 .sig-track-wrap.is-long .sig-track-zone.is-guard {
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.16));
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0.1));
 }
 
 .sig-track-wrap.is-short .sig-track-zone.is-guard {
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04));
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.04));
 }
 
 /* 진입가가 축 끝(0% / 100%)에 걸리면 헤어라인을 레일 안쪽으로 붙인다. */
@@ -280,7 +280,7 @@
 /* 저장 직후 1.6초 — 버튼이 '저장됨 ✓'으로 바뀐다(전체화면 뷰어가 토스트를 덮으므로). */
 .image-viewer-save.is-saved {
   background: rgba(74, 74, 78, 0.92);
-  color: #ffffff;
+  color: var(--text);
 }
 
 /* ================================================================ v0.7.0
@@ -428,33 +428,33 @@
 
 .draw-line {
   fill: none;
-  stroke: rgba(255, 255, 255, 0.62);
+  stroke: rgba(0, 0, 0, 0.42);
   stroke-width: 1.25;
   stroke-linecap: round;
   shape-rendering: geometricPrecision;
 }
 
 .draw-shape.is-hover .draw-line {
-  stroke: #ffffff;
+  stroke: var(--surface);
   stroke-width: 2;
 }
 
 .draw-dot {
-  fill: rgba(255, 255, 255, 0.7);
+  fill: rgba(0, 0, 0, 0.48);
 }
 
 .draw-shape.is-hover .draw-dot {
-  fill: #ffffff;
+  fill: var(--surface);
 }
 
 .draw-tag rect {
-  fill: #1c1c1e;
-  stroke: rgba(255, 255, 255, 0.24);
+  fill: var(--surface);
+  stroke: rgba(0, 0, 0, 0.14);
   stroke-width: 0.75;
 }
 
 .draw-tag text {
-  fill: #ffffff;
+  fill: var(--surface);
   font-family: var(--font);
   font-size: 9.5px;
   font-weight: 700;
@@ -462,36 +462,36 @@
 }
 
 .draw-tag.is-soft rect {
-  fill: rgba(28, 28, 30, 0.9);
-  stroke: rgba(255, 255, 255, 0.13);
+  fill: rgba(255, 255, 255, 0.92);
+  stroke: rgba(0, 0, 0, 0.09);
 }
 
 .draw-tag.is-soft text {
-  fill: rgba(255, 255, 255, 0.76);
+  fill: rgba(0, 0, 0, 0.75);
   font-weight: 600;
 }
 
 .draw-fib-fill {
-  fill: rgba(255, 255, 255, 0.045);
+  fill: rgba(0, 0, 0, 0.04);
 }
 
 .draw-fib-line {
-  stroke: rgba(255, 255, 255, 0.36);
+  stroke: rgba(0, 0, 0, 0.34);
   stroke-width: 1;
   stroke-dasharray: 3 4;
 }
 
 .draw-fib-anchor {
-  stroke: rgba(255, 255, 255, 0.2);
+  stroke: rgba(0, 0, 0, 0.12);
   stroke-dasharray: 4 4;
 }
 
 .draw-shape.is-hover .draw-fib-line {
-  stroke: rgba(255, 255, 255, 0.72);
+  stroke: rgba(0, 0, 0, 0.5);
 }
 
 .draw-fib-ratio {
-  fill: rgba(255, 255, 255, 0.42);
+  fill: rgba(0, 0, 0, 0.26);
   font-family: var(--font);
   font-size: 9px;
   font-weight: 700;
@@ -499,7 +499,7 @@
 }
 
 .draw-preview {
-  stroke: rgba(255, 255, 255, 0.44);
+  stroke: rgba(0, 0, 0, 0.45);
   stroke-width: 1;
   stroke-dasharray: 4 4;
   fill: none;
@@ -507,31 +507,31 @@
 }
 
 .draw-preview--strong {
-  stroke: rgba(255, 255, 255, 0.78);
+  stroke: rgba(0, 0, 0, 0.55);
   stroke-dasharray: 5 4;
 }
 
 .draw-preview-dot {
-  fill: #ffffff;
+  fill: var(--surface);
   pointer-events: none;
 }
 
 /* v0.7.2 — 박스 · 세로선 · 메모 · 롱/숏 손익비 */
 
 .draw-rect-fill {
-  fill: rgba(255, 255, 255, 0.055);
-  stroke: rgba(255, 255, 255, 0.42);
+  fill: rgba(0, 0, 0, 0.04);
+  stroke: rgba(0, 0, 0, 0.26);
   stroke-width: 1;
   shape-rendering: geometricPrecision;
 }
 
 .draw-shape.is-hover .draw-rect-fill {
-  stroke: #ffffff;
-  fill: rgba(255, 255, 255, 0.1);
+  stroke: var(--surface);
+  fill: rgba(0, 0, 0, 0.08);
 }
 
 .draw-vline-label {
-  fill: rgba(255, 255, 255, 0.6);
+  fill: rgba(0, 0, 0, 0.4);
   font-family: var(--font);
   font-size: 9.5px;
   font-weight: 700;
@@ -542,11 +542,11 @@
 }
 
 .draw-shape.is-hover .draw-vline-label {
-  fill: #ffffff;
+  fill: var(--surface);
 }
 
 .draw-note-text {
-  fill: #ffffff;
+  fill: var(--surface);
   font-family: var(--font);
   font-size: 10.5px;
   font-weight: 700;
@@ -565,7 +565,7 @@
 }
 
 .draw-rr-entry {
-  stroke: rgba(255, 255, 255, 0.92);
+  stroke: rgba(0, 0, 0, 0.7);
   stroke-width: 1.2;
 }
 
@@ -600,7 +600,7 @@
 }
 
 .draw-rr-price {
-  fill: rgba(255, 255, 255, 0.8);
+  fill: rgba(0, 0, 0, 0.58);
   font-family: var(--font);
   font-size: 9px;
   font-weight: 600;
@@ -612,12 +612,12 @@
 
 .draw-rr-badge rect {
   fill: rgba(12, 12, 14, 0.88);
-  stroke: rgba(255, 255, 255, 0.26);
+  stroke: rgba(0, 0, 0, 0.16);
   stroke-width: 0.75;
 }
 
 .draw-rr-badge text {
-  fill: #ffffff;
+  fill: var(--surface);
   font-family: var(--font);
   font-size: 9.5px;
   font-weight: 700;
@@ -626,7 +626,7 @@
 
 .draw-handle {
   fill: #0d0d0f;
-  stroke: rgba(255, 255, 255, 0.9);
+  stroke: rgba(0, 0, 0, 0.68);
   stroke-width: 1.2;
   cursor: ns-resize;
   touch-action: none;
@@ -646,7 +646,7 @@
 }
 
 .draw-layer.is-move .draw-handle:active {
-  fill: #ffffff;
+  fill: var(--surface);
 }
 
 .draw-rr.is-hover .draw-rr-entry,
@@ -656,8 +656,8 @@
 }
 
 .draw-preview-fill {
-  fill: rgba(255, 255, 255, 0.05);
-  stroke: rgba(255, 255, 255, 0.34);
+  fill: rgba(0, 0, 0, 0.04);
+  stroke: rgba(0, 0, 0, 0.2);
   stroke-width: 1;
   stroke-dasharray: 3 3;
   pointer-events: none;
@@ -669,7 +669,7 @@
   width: 122px;
   padding: 4px 7px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.32);
+  border: 1px solid rgba(0, 0, 0, 0.2);
   background: rgba(12, 12, 14, 0.94);
   color: var(--text);
   font-family: var(--font);
@@ -733,9 +733,9 @@
   height: 17px;
   padding: 0 5px;
   border-radius: 5px;
-  border: 0.5px solid rgba(255, 255, 255, 0.34);
-  background: rgba(255, 255, 255, 0.1);
-  color: #f2f2f7;
+  border: 0.5px solid rgba(0, 0, 0, 0.2);
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--text);
   font-size: 10px;
   font-weight: 650;
   letter-spacing: 0.01em;
@@ -754,9 +754,9 @@
   height: 15px;
   padding: 0 4px;
   border-radius: 4px;
-  border: 0.5px solid rgba(255, 255, 255, 0.18);
+  border: 0.5px solid rgba(0, 0, 0, 0.12);
   background: none;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--text);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -893,20 +893,20 @@
   position: absolute;
   inset: 0;
   z-index: 0;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.05));
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.055), rgba(0, 0, 0, 0.04));
 }
 .poll-bar-fill {
   display: block;
   height: 100%;
-  background: rgba(255, 255, 255, 0.16);
-  border-right: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(0, 0, 0, 0.1);
+  border-right: 1px solid rgba(0, 0, 0, 0.18);
   transition: width 0.28s ease;
 }
 .poll-option.is-mine .poll-bar-fill {
-  background: rgba(255, 255, 255, 0.26);
+  background: rgba(0, 0, 0, 0.16);
 }
 .poll-option.is-mine {
-  border-color: rgba(255, 255, 255, 0.34);
+  border-color: rgba(0, 0, 0, 0.2);
 }
 
 .poll-option-meta {
@@ -1137,7 +1137,7 @@ button.live--action:focus-visible {
 }
 
 .online-row.is-mine {
-  background: rgba(255, 255, 255, 0.055);
+  background: rgba(0, 0, 0, 0.04);
 }
 
 .online-row:focus-visible {
@@ -1187,7 +1187,7 @@ button.live--action:focus-visible {
   padding: 10px 12px;
   border: 0.5px solid var(--line-soft);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(0, 0, 0, 0.03);
   color: var(--text-2);
   font-size: 12.5px;
 }

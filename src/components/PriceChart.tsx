@@ -111,8 +111,8 @@ export function PriceChart({
     const chart = createChart(mainHost, {
       autoSize: true,
       layout: {
-        background: { type: ColorType.Solid, color: '#000000' },
-        textColor: '#8E8E93',
+        background: { type: ColorType.Solid, color: '#FFFFFF' },
+        textColor: '#666D79',
         fontSize: 11,
         fontFamily: FONT_STACK,
         attributionLogo: false,
@@ -138,13 +138,13 @@ export function PriceChart({
           color: CHART_COLORS.crosshair,
           width: 1,
           style: LineStyle.Dashed,
-          labelBackgroundColor: '#2C2C2E',
+          labelBackgroundColor: '#111111',
         },
         horzLine: {
           color: CHART_COLORS.crosshair,
           width: 1,
           style: LineStyle.Dashed,
-          labelBackgroundColor: '#2C2C2E',
+          labelBackgroundColor: '#111111',
         },
       },
       localization: { locale: 'ko-KR' },
@@ -157,8 +157,8 @@ export function PriceChart({
     const rsiChart = createChart(rsiHost, {
       autoSize: true,
       layout: {
-        background: { type: ColorType.Solid, color: '#000000' },
-        textColor: '#8E8E93',
+        background: { type: ColorType.Solid, color: '#FFFFFF' },
+        textColor: '#666D79',
         fontSize: 10,
         fontFamily: FONT_STACK,
         attributionLogo: false,
@@ -191,7 +191,7 @@ export function PriceChart({
           color: CHART_COLORS.crosshair,
           width: 1,
           style: LineStyle.Dashed,
-          labelBackgroundColor: '#2C2C2E',
+          labelBackgroundColor: '#111111',
         },
       },
       localization: { locale: 'ko-KR' },
@@ -238,7 +238,7 @@ export function PriceChart({
     for (const level of [70, 30]) {
       rsi.createPriceLine({
         price: level,
-        color: 'rgba(255, 255, 255, 0.18)',
+        color: 'rgba(17, 17, 17, 0.2)',
         lineWidth: 1,
         lineStyle: LineStyle.Dotted,
         axisLabelVisible: false,
@@ -397,12 +397,12 @@ export function PriceChart({
     signalLinesRef.current = [
       series.createPriceLine({
         price: signal.entry,
-        color: '#FFFFFF',
+        color: '#111111',
         lineWidth: 1,
         lineStyle: LineStyle.Solid,
         axisLabelVisible: true,
-        axisLabelColor: '#FFFFFF',
-        axisLabelTextColor: '#000000',
+        axisLabelColor: '#111111',
+        axisLabelTextColor: '#FFFFFF',
         title: '진입',
       }),
       series.createPriceLine({
@@ -412,7 +412,7 @@ export function PriceChart({
         lineStyle: LineStyle.Dashed,
         axisLabelVisible: true,
         axisLabelColor: CHART_COLORS.up,
-        axisLabelTextColor: '#000000',
+        axisLabelTextColor: '#FFFFFF',
         title: '목표',
       }),
       series.createPriceLine({

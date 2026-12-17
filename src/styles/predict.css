@@ -47,8 +47,8 @@
 .predict-add {
   flex: none;
   height: 32px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(0, 0, 0, 0.1);
 }
 
 .predict-scroll {
@@ -66,10 +66,10 @@
   flex-direction: column;
   gap: 10px;
   padding: 15px 16px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(0, 0, 0, 0.07);
   border-radius: 20px;
-  background: linear-gradient(155deg, #232326 0%, #171719 55%, #101012 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: linear-gradient(155deg, var(--surface-2) 0%, var(--surface-2) 55%, var(--surface-2) 100%);
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.05);
 }
 
 .wallet-top {
@@ -98,8 +98,8 @@
   height: 20px;
   padding: 0 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.82);
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--text);
   font-size: 10.5px;
   font-weight: 650;
   line-height: 20px;
@@ -107,8 +107,8 @@
 }
 
 .wallet-tag--bitback {
-  background: rgba(255, 255, 255, 0.18);
-  color: #ffffff;
+  background: rgba(0, 0, 0, 0.12);
+  color: var(--text);
 }
 
 .wallet-balance {
@@ -157,12 +157,12 @@
 }
 
 .wallet-sol {
-  height: 32px;
-  padding: 0 14px;
+  height: 42px;
+  padding: 0 18px;
   border-radius: 999px;
-  background: #ffffff;
-  color: #000000;
-  font-size: 12.5px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: -0.01em;
   transition: transform 0.12s ease, background 0.16s ease;
@@ -185,13 +185,14 @@
 
 .predict-filter {
   flex: none;
-  height: 32px;
-  padding: 0 13px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  height: 38px;
+  padding: 0 15px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(0, 0, 0, 0.04);
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: 13.5px;
+  font-weight: 650;
   font-weight: 600;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -203,9 +204,9 @@
 }
 
 .predict-filter.is-active {
-  background: #ffffff;
-  border-color: #ffffff;
-  color: #000000;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .predict-list {
@@ -272,7 +273,7 @@
   letter-spacing: -0.01em;
   padding: 2px 7px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(0, 0, 0, 0.12);
 }
 
 .pred-auto::before {
@@ -280,7 +281,7 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--text-2);
 }
 
 .pred-admin--auto {
@@ -298,17 +299,17 @@
   font-variant-numeric: tabular-nums;
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(0, 0, 0, 0.05);
 }
 
 .pred-clock.is-urgent {
-  color: #ffffff;
+  color: var(--text);
   background: rgba(255, 69, 58, 0.22);
 }
 
 .pred-clock.is-closed {
   color: var(--text-3);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(0, 0, 0, 0.04);
 }
 
 .pred-question {
@@ -334,17 +335,17 @@
   margin-top: 2px;
   border-radius: 999px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(0, 0, 0, 0.05);
 }
 
 .pred-bar-yes {
-  background: #ffffff;
+  background: var(--mint);
   border-radius: 999px;
   transition: width 0.4s var(--ease-out);
 }
 
 .pred-bar-no {
-  background: rgba(255, 255, 255, 0.26);
+  background: rgba(0, 0, 0, 0.18);
   border-radius: 999px;
   transition: width 0.4s var(--ease-out);
 }
@@ -368,7 +369,7 @@
 
 .pred-legend-side b {
   font-weight: 650;
-  color: rgba(255, 255, 255, 0.88);
+  color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -397,14 +398,14 @@
   gap: 5px;
   padding: 7px 10px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(0, 0, 0, 0.05);
   font-size: 11.5px;
   color: var(--text-2);
   letter-spacing: -0.01em;
 }
 
 .pred-mine b {
-  color: #ffffff;
+  color: var(--text);
   font-weight: 700;
 }
 
@@ -428,7 +429,7 @@
 }
 
 .pred-result b {
-  color: #ffffff;
+  color: var(--text);
   font-weight: 700;
 }
 
@@ -449,11 +450,11 @@
 .pred-chip {
   flex: 1;
   min-width: 0;
-  height: 30px;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.06);
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.05);
   color: var(--text-2);
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 650;
   font-weight: 650;
   letter-spacing: -0.01em;
@@ -466,28 +467,31 @@
 }
 
 .pred-chip.is-active {
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: none;
 }
 
 .pred-chip:disabled {
-  opacity: 0.35;
+  opacity: 1;
+  background: var(--surface-2);
+  color: var(--text-3);
 }
 
 /* 직접 입력 — 점선 칩 하나로 '내가 정하는 금액'을 암시하고, 누르면
    같은 카드 안에 숫자 입력창 + 보유 전액(최대)이 열린다. */
 .pred-chip--custom {
-  border: 1px dashed rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed rgba(0, 0, 0, 0.1);
+  background: rgba(0, 0, 0, 0.03);
   font-weight: 600;
   color: var(--text-2);
 }
 
 .pred-chip--custom.is-active {
   border-style: solid;
-  border-color: rgba(255, 255, 255, 0.24);
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .pred-custom {
@@ -516,16 +520,16 @@
   min-width: 0;
   height: 36px;
   padding: 0 4px 0 12px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(0, 0, 0, 0.09);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(0, 0, 0, 0.05);
   transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
 }
 
 .pred-custom-field:focus-within {
-  border-color: rgba(255, 255, 255, 0.32);
-  background: rgba(255, 255, 255, 0.09);
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.05);
+  border-color: rgba(0, 0, 0, 0.2);
+  background: rgba(0, 0, 0, 0.07);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.04);
 }
 
 .pred-custom-input {
@@ -536,7 +540,7 @@
   border: 0;
   outline: none;
   background: none;
-  color: #ffffff;
+  color: var(--text);
   font-size: 14.5px;
   font-weight: 650;
   letter-spacing: -0.01em;
@@ -563,7 +567,7 @@
 .pred-custom-divide {
   width: 1px;
   height: 16px;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.09);
 }
 
 .pred-custom-max {
@@ -571,7 +575,7 @@
   height: 28px;
   padding: 0 10px;
   border-radius: 7px;
-  color: #ffffff;
+  color: var(--text);
   font-size: 12px;
   font-weight: 650;
   letter-spacing: -0.01em;
@@ -579,7 +583,7 @@
 }
 
 .pred-custom-max:active:not(:disabled) {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.08);
   transform: scale(0.97);
 }
 
@@ -599,7 +603,7 @@
   align-items: center;
   justify-content: center;
   gap: 1px;
-  height: 46px;
+  height: 52px;
   border-radius: 12px;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -611,21 +615,34 @@
 }
 
 .pred-side:disabled {
-  opacity: 0.4;
+  opacity: 1;
+  background: var(--surface-2);
+  color: var(--text-3);
+}
+
+.pred-side--yes:disabled {
+  background: rgba(10, 112, 64, 0.1);
+  color: var(--green);
+}
+
+.pred-side--no:disabled {
+  background: rgba(179, 39, 37, 0.08);
+  color: var(--red);
 }
 
 .pred-side--yes {
-  background: #ffffff;
-  color: #000000;
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .pred-side--no {
   background: var(--surface-3);
-  color: #ffffff;
+  color: var(--text);
 }
 
 .pred-side-label {
-  font-size: 13.5px;
+  font-size: 15px;
+  font-weight: 700;
   overflow: hidden;
   max-width: 100%;
   text-overflow: ellipsis;
@@ -671,10 +688,10 @@
 .pred-admin-btn {
   height: 28px;
   padding: 0 11px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(0, 0, 0, 0.1);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.9);
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--text);
   font-size: 11.5px;
   font-weight: 650;
   letter-spacing: -0.01em;
@@ -691,9 +708,9 @@
 }
 
 .pred-admin-btn.is-danger {
-  background: #ffffff;
-  border-color: #ffffff;
-  color: #000000;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* 환전 시트 */
@@ -742,10 +759,10 @@
   width: 100%;
   height: 44px;
   padding: 0 13px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(0, 0, 0, 0.09);
   border-radius: 11px;
   background: var(--surface-2);
-  color: #ffffff;
+  color: var(--text);
   font-size: 14.5px;
   letter-spacing: -0.01em;
   outline: none;
@@ -757,7 +774,7 @@
 }
 
 .payout-input:focus {
-  border-color: rgba(255, 255, 255, 0.34);
+  border-color: rgba(0, 0, 0, 0.2);
 }
 
 .payout-input.is-invalid {
@@ -795,14 +812,14 @@
 }
 
 .payout-convert b {
-  color: #ffffff;
+  color: var(--text);
   font-weight: 700;
 }
 
 .payout-note {
   padding: 10px 12px;
   border-radius: 11px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(0, 0, 0, 0.04);
   color: var(--text-2);
   font-size: 11.5px;
   line-height: 1.45;
@@ -904,8 +921,8 @@
 }
 
 .payout-status.is-pending {
-  background: rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.8);
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--text);
 }
 
 .payout-status.is-paid {
@@ -976,8 +993,8 @@
 }
 
 .social-btn--discord {
-  background: #ffffff;
-  color: #000000;
+  background: var(--accent);
+  color: var(--accent-ink);
   height: 52px;
   font-size: 15.5px;
   font-weight: 700;
@@ -1005,7 +1022,7 @@
   gap: 7px;
   padding: 10px 12px;
   border-radius: 11px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(0, 0, 0, 0.04);
   color: var(--text-2);
   font-size: 12px;
   line-height: 1.45;
@@ -1044,7 +1061,7 @@
 }
 
 .auth-guest:active {
-  color: #ffffff;
+  color: var(--text);
 }
 
 /* 탭바 4개 · 데스크탑 예측 버튼 */
@@ -1127,12 +1144,12 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  height: 42px;
+  padding: 0 15px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.86);
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--text);
   font-size: 12.5px;
   font-weight: 650;
   letter-spacing: -0.01em;
@@ -1142,7 +1159,7 @@
 
 .wallet-mine:active {
   transform: scale(0.97);
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.09);
 }
 
 .wallet-mine svg {
@@ -1150,12 +1167,12 @@
 }
 
 .wallet-mine-count {
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  color: #000000;
+  background: var(--accent);
+  color: var(--accent-ink);
   font-size: 10px;
   font-weight: 750;
   line-height: 16px;
@@ -1186,9 +1203,9 @@
   gap: 3px;
   min-width: 0;
   padding: 11px 12px 12px;
-  border: 0.5px solid rgba(255, 255, 255, 0.07);
+  border: 0.5px solid rgba(0, 0, 0, 0.055);
   border-radius: 14px;
-  background: #101012;
+  background: var(--surface-2);
 }
 
 .bet-summary-label {
@@ -1200,7 +1217,7 @@
 
 .bet-summary-value {
   overflow: hidden;
-  color: #ffffff;
+  color: var(--text);
   font-size: 15px;
   font-weight: 720;
   letter-spacing: -0.02em;
@@ -1228,7 +1245,7 @@
 
 .bet-history-filter {
   padding-bottom: 10px;
-  border-bottom: 0.5px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 0.5px solid rgba(0, 0, 0, 0.05);
 }
 
 .bet-list {
@@ -1245,7 +1262,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 13px 0;
-  border-bottom: 0.5px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 0.5px solid rgba(0, 0, 0, 0.05);
 }
 
 .bet-row:last-child {
@@ -1262,7 +1279,7 @@
 .bet-row-title {
   display: -webkit-box;
   overflow: hidden;
-  color: #f2f2f7;
+  color: var(--text);
   font-size: 13.5px;
   font-weight: 600;
   line-height: 1.35;
@@ -1303,8 +1320,8 @@
   padding: 0 7px;
   overflow: hidden;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.86);
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--text);
   font-size: 11px;
   font-weight: 650;
   line-height: 19px;
@@ -1332,8 +1349,8 @@
   height: 20px;
   padding: 0 8px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.82);
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--text);
   font-size: 10.5px;
   font-weight: 650;
   line-height: 20px;
@@ -1421,13 +1438,15 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 4px;
-  height: 28px;
-  padding: 0 12px;
+  gap: 5px;
+  height: 38px;
+  padding: 0 16px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.92);
-  font-size: 12px;
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 700;
   font-weight: 650;
   letter-spacing: -0.01em;
   transition: background 0.14s ease, transform 0.12s ease, color 0.14s ease;
@@ -1439,7 +1458,7 @@
 
 .sig-copy-btn:hover,
 .sig-copy-btn:focus-visible {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.1);
 }
 
 .sig-copy-btn:active {
@@ -1463,7 +1482,7 @@
    한쪽에 70% 이상 몰려 반대쪽이 2.50x 이상일 때(v0.6.5).
    네온 금지 — 테두리 한 겹과 작은 배지로만 알린다. */
 .pred-side.is-reverse {
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.16);
 }
 
 .pred-side--yes.is-reverse {
@@ -1474,8 +1493,8 @@
   height: 17px;
   padding: 0 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+  background: rgba(0, 0, 0, 0.09);
+  color: var(--text);
   font-size: 10px;
   font-weight: 750;
   line-height: 17px;
@@ -1485,7 +1504,7 @@
 
 .pred-side--yes .pred-side-mult.is-reverse {
   background: rgba(0, 0, 0, 0.08);
-  color: #000000;
+  color: var(--accent-ink);
 }
 
 /* ------------------------------------------------------- 자동 마켓 실시간 표시
@@ -1512,7 +1531,7 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: #f2f2f7;
+  color: var(--text);
 }
 
 .pred-live-label {
@@ -1523,7 +1542,7 @@
 
 .pred-live-quote b {
   font-weight: 720;
-  color: #f2f2f7;
+  color: var(--text);
 }
 
 .pred-live-quote b.up {
@@ -1558,7 +1577,7 @@
   position: relative;
   height: 62px;
   margin-top: 1px;
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--text);
 }
 
 .pred-chart.is-up {
@@ -1586,7 +1605,7 @@
 
 /* 기준가·목표가 가로 점선 — 흰색 1px, 3/3 대시. */
 .pred-chart-rule {
-  stroke: rgba(255, 255, 255, 0.28);
+  stroke: rgba(0, 0, 0, 0.18);
   stroke-width: 1;
   stroke-dasharray: 3 3;
 }
@@ -1617,8 +1636,8 @@
   height: 46px;
   margin-top: 4px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.05);
-  color: rgba(255, 255, 255, 0.86);
+  background: rgba(0, 0, 0, 0.04);
+  color: var(--text);
   font-size: 13px;
   font-weight: 650;
   letter-spacing: -0.01em;
@@ -1627,7 +1646,7 @@
 
 .predict-more:hover,
 .predict-more:focus-visible {
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(0, 0, 0, 0.07);
 }
 
 .predict-more:active {
@@ -1637,7 +1656,7 @@
 .predict-more-count {
   padding: 1px 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(0, 0, 0, 0.07);
   color: var(--text-2);
   font-size: 11px;
   font-weight: 700;

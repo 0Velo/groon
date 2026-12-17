@@ -1,7 +1,7 @@
 /* ---------------------------------------------------------------- chart */
 
 .chart-pane {
-  background: var(--bg);
+  background: var(--surface);
 }
 
 .chart-head {
@@ -231,7 +231,7 @@
 }
 
 .legend-dot.ema20 {
-  background: #ffffff;
+  background: var(--text);
 }
 
 .legend-dot.ema200 {
@@ -239,13 +239,13 @@
 }
 
 .legend-dot.rsi {
-  background: #e5e5ea;
+  background: var(--text-3);
 }
 
 .legend-dash {
   width: 12px;
   height: 0;
-  border-top: 1px dashed rgba(255, 255, 255, 0.4);
+  border-top: 1px dashed rgba(0, 0, 0, 0.4);
 }
 
 .chart-area {
@@ -282,11 +282,11 @@
   z-index: 2;
   padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(28, 28, 30, 0.86);
+  background: rgba(255, 255, 255, 0.9);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.01em;
-  color: #a1a1aa;
+  color: var(--text-2);
   pointer-events: none;
 }
 
