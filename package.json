@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test:chart": "esbuild tests/chart.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/chart.test.mjs --log-level=warning && node node_modules/.cache/chart.test.mjs"
+    "test": "npm run test:chart && npm run test:predictions",
+    "test:chart": "esbuild tests/chart.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/chart.test.mjs --log-level=warning && node node_modules/.cache/chart.test.mjs",
+    "test:predictions": "esbuild tests/predictions.test.ts --bundle --platform=node --format=esm --define:import.meta.env={} --outfile=node_modules/.cache/predictions.test.mjs --log-level=warning && node node_modules/.cache/predictions.test.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.7.1",

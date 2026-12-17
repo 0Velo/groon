@@ -1,0 +1,626 @@
+/* ---------------------------------------------------------------- feed */
+
+.feed-pane {
+  background: var(--bg);
+}
+
+.feed-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px 4px;
+}
+
+.feed-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 8px 0 7px;
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+.live--open .live-dot {
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.14);
+  animation: pulse 2.6s ease-in-out infinite;
+}
+
+.live--offline .live-dot {
+  background: var(--red);
+  box-shadow: 0 0 0 3px rgba(255, 69, 58, 0.12);
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: #d1d1d6;
+  font-weight: 600;
+  letter-spacing: 0;
+  user-select: none;
+}
+
+.avatar--mine {
+  border: 1px solid var(--hairline);
+  background: var(--surface-2);
+  color: #ffffff;
+}
+
+.avatar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin: -5px -5px -5px 0;
+  border-radius: 50%;
+  transition: transform 0.12s ease;
+}
+
+.avatar-btn:active {
+  transform: scale(0.94);
+}
+
+.feed-filter {
+  flex: none;
+  padding: 2px 16px 8px;
+}
+
+.segmented {
+  position: relative;
+  display: flex;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.segmented-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  border-radius: 8px;
+  background: var(--surface-3);
+  transition: transform 0.28s var(--ease-spring);
+}
+
+.segmented-item {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  transition: color 0.18s ease, transform 0.12s ease;
+  white-space: nowrap;
+}
+
+.segmented-item:active {
+  transform: scale(0.97);
+}
+
+.segmented-item.is-active {
+  color: var(--text);
+}
+
+.segmented--sm .segmented-item {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.feed-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 0 16px;
+  scroll-padding-bottom: 16px;
+}
+
+.feed-list::-webkit-scrollbar {
+  width: 8px;
+}
+
+.feed-list::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+}
+
+.feed-empty {
+  padding: 48px 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-3);
+}
+
+.chat-row {
+  display: flex;
+  gap: 11px;
+  padding: 10px 16px 4px;
+  animation: rowIn 0.26s var(--ease-out) both;
+}
+
+.chat-row.is-grouped {
+  padding-top: 2px;
+  animation-duration: 0.2s;
+}
+
+.chat-avatar-spacer {
+  flex: none;
+  width: 34px;
+}
+
+.chat-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 18px;
+}
+
+.chat-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.chat-time {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.chat-text {
+  margin-top: 1px;
+  font-size: 15px;
+  line-height: 1.46;
+  color: #ebebf0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- signal card */
+
+.signal-card {
+  display: block;
+  width: calc(100% - 24px);
+  margin: 10px 12px 6px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  text-align: left;
+  transition: transform 0.14s ease, background 0.16s ease, opacity 0.2s ease;
+  animation: cardIn 0.3s var(--ease-out) both;
+}
+
+.signal-card:active {
+  transform: scale(0.99);
+  background: #232327;
+}
+
+.signal-card.is-stopped {
+  opacity: 0.62;
+}
+
+.sig-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.sig-author {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sig-time {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.sig-pnl {
+  margin-left: auto;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  transition: color 0.25s ease;
+  animation: pnlIn 0.25s var(--ease-out);
+}
+
+.sig-main {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 9px;
+}
+
+.sig-symbol {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.side-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.side-pill.long {
+  color: var(--green);
+  background: rgba(48, 209, 88, 0.14);
+}
+
+.side-pill.short {
+  color: var(--red);
+  background: rgba(255, 69, 58, 0.14);
+}
+
+.sig-lev {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.sig-price {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-2);
+  transition: color 0.25s ease;
+}
+
+/* 손절 · 진입 · 목표 — 진행 바의 가격 축과 같은 순서로 놓인 세 숫자.
+   양끝은 위험/보상, 가운데(진입)는 기준점. tabular-nums 로 자리수를 맞춘다. */
+.sig-axis {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.sig-axis-level {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.sig-axis-level:first-child {
+  align-items: flex-start;
+}
+
+.sig-axis-level:nth-child(2) {
+  align-items: center;
+  text-align: center;
+}
+
+.sig-axis-level:last-child {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.sig-axis-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--text-3);
+}
+
+.sig-axis-value {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #ffffff;
+}
+
+.sig-axis-level.is-loss .sig-axis-value {
+  color: rgba(255, 124, 114, 0.94);
+}
+
+.sig-axis-level.is-profit .sig-axis-value {
+  color: rgba(112, 226, 150, 0.94);
+}
+
+.sig-axis-dist {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+
+.sig-axis-level.is-loss .sig-axis-dist {
+  color: rgba(255, 105, 97, 0.62);
+}
+
+.sig-axis-level.is-profit .sig-axis-dist {
+  color: rgba(94, 222, 128, 0.62);
+}
+
+.sig-axis-level.is-entry .sig-axis-dist {
+  font-weight: 500;
+  color: var(--text-3);
+  opacity: 0.75;
+}
+
+.sig-axis.is-closed {
+  opacity: 0.62;
+}
+
+/* 가격 트랙: 손절 존 / 진입 / 목표 존. 4~5px 의 매끈한 레일 위에
+   진입 1px 헤어라인, 현재가 위치에 링 도트. 숏은 좌우가 뒤집힌다. */
+.sig-track-wrap {
+  position: relative;
+  display: block;
+  margin-top: 9px;
+}
+
+.sig-track {
+  position: relative;
+  display: block;
+  height: 13px;
+}
+
+.sig-track-rail {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 5px;
+  overflow: hidden;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+}
+
+.sig-track-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+/* 존의 빛은 진입 쪽이 진하고 끝으로 갈수록 옅어진다 — 눈금이 빛의 중심. */
+.sig-track-wrap.is-long .sig-track-zone.is-loss {
+  background: linear-gradient(90deg, rgba(255, 69, 58, 0.03), rgba(255, 69, 58, 0.22));
+}
+
+.sig-track-wrap.is-long .sig-track-zone.is-profit {
+  background: linear-gradient(90deg, rgba(48, 209, 88, 0.18), rgba(48, 209, 88, 0.03));
+}
+
+.sig-track-wrap.is-short .sig-track-zone.is-loss {
+  background: linear-gradient(90deg, rgba(255, 69, 58, 0.22), rgba(255, 69, 58, 0.03));
+}
+
+.sig-track-wrap.is-short .sig-track-zone.is-profit {
+  background: linear-gradient(90deg, rgba(48, 209, 88, 0.03), rgba(48, 209, 88, 0.18));
+}
+
+/* 진입 → 현재가로 차오르는 게이지 (수익 방향은 에메랄드, 손실 방향은 레드). */
+.sig-track-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  transition: left 0.5s var(--ease-out), width 0.5s var(--ease-out), background 0.3s ease;
+}
+
+.sig-track-fill.flat {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.34));
+}
+
+.sig-track-wrap.is-long .sig-track-fill.up {
+  background: linear-gradient(90deg, rgba(48, 209, 88, 0.18), rgba(126, 247, 170, 0.82));
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.22);
+}
+
+.sig-track-wrap.is-short .sig-track-fill.up {
+  background: linear-gradient(270deg, rgba(48, 209, 88, 0.18), rgba(126, 247, 170, 0.82));
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.22);
+}
+
+.sig-track-wrap.is-long .sig-track-fill.down {
+  background: linear-gradient(90deg, rgba(255, 69, 58, 0.18), rgba(255, 138, 128, 0.82));
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
+}
+
+.sig-track-wrap.is-short .sig-track-fill.down {
+  background: linear-gradient(270deg, rgba(255, 69, 58, 0.18), rgba(255, 138, 128, 0.82));
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* 진입 기준점 — 1px 헤어라인 하나. */
+.sig-track-entry {
+  position: absolute;
+  top: 50%;
+  width: 1px;
+  height: 13px;
+  transform: translate(-50%, -50%);
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.55);
+}
+
+/* 현재가 도트 — 검은 링으로 바에서 떼어 놓고, 방향 색의 옅은 발광 링. */
+.sig-track-px {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #e5e5ea;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.72), 0 0 0 3.5px rgba(255, 255, 255, 0.1),
+    0 0 10px rgba(255, 255, 255, 0.26);
+  transition: left 0.5s var(--ease-out), background 0.3s ease, box-shadow 0.3s ease;
+}
+
+.sig-track-px.up {
+  background: #5ee88a;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.72), 0 0 0 3.5px rgba(48, 209, 88, 0.16),
+    0 0 12px rgba(48, 209, 88, 0.55);
+}
+
+.sig-track-px.down {
+  background: #ff7a72;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.72), 0 0 0 3.5px rgba(255, 69, 58, 0.16),
+    0 0 12px rgba(255, 69, 58, 0.5);
+}
+
+/* Closed: marker frozen at the close price, everything muted, no glow. */
+.sig-track-wrap.is-closed .sig-track-rail {
+  opacity: 0.55;
+}
+
+.sig-track-wrap.is-closed .sig-track-px {
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.72);
+  opacity: 0.75;
+}
+
+/* ---------------------------------------------------------------- composer */
+
+.composer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.9);
+  backdrop-filter: blur(18px);
+}
+
+.share-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.share-icon {
+  display: block;
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  flex: none;
+}
+
+.share-btn:active {
+  background: var(--accent-press);
+  transform: scale(0.96);
+}
+
+.composer-input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 15px;
+  border: 1px solid transparent;
+  border-radius: 21px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+  outline: none;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.composer-input::placeholder {
+  color: var(--text-3);
+}
+
+.composer-input:focus {
+  border-color: var(--ring);
+  background: #1f1f22;
+}
+
+.send-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  transition: opacity 0.16s ease, transform 0.12s ease, background 0.16s ease;
+}
+
+.send-btn:not(:disabled) {
+  animation: sendPop 0.2s var(--ease-spring);
+}
+
+.send-btn:disabled {
+  background: var(--surface-2);
+  color: var(--text-3);
+  cursor: default;
+}
+
+.send-btn:active:not(:disabled) {
+  background: var(--accent-press);
+  transform: scale(0.94);
+}
+

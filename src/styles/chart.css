@@ -1,0 +1,331 @@
+/* ---------------------------------------------------------------- chart */
+
+.chart-pane {
+  background: var(--bg);
+}
+
+.chart-head {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 16px 6px;
+}
+
+.chips {
+  display: flex;
+  gap: 6px;
+  margin: 0 -16px;
+  padding: 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+.chip:active {
+  transform: scale(0.95);
+}
+
+.chip.is-active {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.chip--sm {
+  height: 28px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+.chips--sheet {
+  margin: 0;
+  padding: 0;
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.chips--sheet .chip {
+  background: var(--surface-2);
+}
+
+/* The sheet tweak sits later in the file, so the chosen coin needs its own rule. */
+.chips--sheet .chip.is-active {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.quote-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.quote {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.quote-price {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.quote-change {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.quote-row .segmented {
+  flex: none;
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.summary-main {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.trend-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+.trend-dot.up {
+  background: var(--green);
+}
+
+.trend-dot.down {
+  background: var(--red);
+}
+
+.summary-sub {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.signal-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.signal-banner-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.signal-banner-title {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.signal-banner-pnl {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.signal-banner-sub {
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.icon-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-2);
+  transition: color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.icon-btn:active {
+  transform: scale(0.92);
+}
+
+.icon-btn:hover {
+  color: var(--text);
+}
+
+.icon-btn--sm {
+  width: 28px;
+  height: 28px;
+  margin: -4px 0;
+}
+
+.chart-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 6px 0 4px;
+}
+
+.legend {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  padding: 2px 10px 4px;
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.legend-dot.ema20 {
+  background: #ffffff;
+}
+
+.legend-dot.ema200 {
+  background: var(--text-3);
+}
+
+.legend-dot.rsi {
+  background: #e5e5ea;
+}
+
+.legend-dash {
+  width: 12px;
+  height: 0;
+  border-top: 1px dashed rgba(255, 255, 255, 0.4);
+}
+
+.chart-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.chart-stack {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.chart-main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.rsi-host {
+  position: relative;
+  flex: none;
+  height: 104px;
+  margin-top: 4px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.rsi-tag {
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  z-index: 2;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(28, 28, 30, 0.86);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #a1a1aa;
+  pointer-events: none;
+}
+
+.chart-notice {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--bg);
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.chart-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px 8px;
+}
+
+.chart-source {
+  font-size: 11px;
+  color: var(--text-3);
+}
+

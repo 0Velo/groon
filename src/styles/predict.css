@@ -1,0 +1,1645 @@
+/* ---------------------------------------------------------------- 예측 시장 (v0.6.0)
+   폴리마켓식 카드 · Apple HIG OLED 블랙 · 무채색. YES는 흰색, NO는 회색면. */
+.predict-pane {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg);
+}
+
+.predict-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: calc(env(safe-area-inset-top) + 14px) 18px 10px;
+}
+
+.predict-head-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.predict-back {
+  margin-left: -8px;
+}
+
+.predict-head-text {
+  min-width: 0;
+}
+
+.predict-title {
+  font-size: 26px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.predict-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+}
+
+.predict-add {
+  flex: none;
+  height: 32px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.predict-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 16px calc(24px + env(safe-area-inset-bottom));
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 지갑 */
+.wallet-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 15px 16px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 20px;
+  background: linear-gradient(155deg, #232326 0%, #171719 55%, #101012 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.wallet-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wallet-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+}
+
+.wallet-tags {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.wallet-tag {
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+}
+
+.wallet-tag--bitback {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.wallet-balance {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-height: 38px;
+}
+
+.wallet-balance b {
+  font-size: 32px;
+  font-weight: 760;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.wallet-balance span {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+
+.wallet-card.is-guest .wallet-balance {
+  min-height: 0;
+}
+
+.wallet-login {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+  text-align: left;
+}
+
+.wallet-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wallet-rate {
+  font-size: 11.5px;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+}
+
+.wallet-sol {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #000000;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  transition: transform 0.12s ease, background 0.16s ease;
+}
+
+.wallet-sol:active {
+  transform: scale(0.97);
+  background: var(--accent-press);
+}
+
+/* 카테고리 필 */
+.predict-filters {
+  display: flex;
+  gap: 7px;
+  margin: 14px -16px 12px;
+  padding: 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.predict-filter {
+  flex: none;
+  height: 32px;
+  padding: 0 13px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.predict-filter:active {
+  transform: scale(0.97);
+}
+
+.predict-filter.is-active {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #000000;
+}
+
+.predict-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.predict-empty {
+  padding: 40px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.predict-demo {
+  margin-top: 14px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+}
+
+/* 카드 */
+.pred-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 15px 15px;
+  border: 1px solid var(--line-soft);
+  border-radius: 18px;
+  background: var(--surface);
+  animation: rowIn 0.24s var(--ease-out);
+}
+
+.pred-card.is-resolved,
+.pred-card.is-canceled {
+  opacity: 0.92;
+}
+
+.pred-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pred-cat {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+}
+
+/* 자동 정산 마켓 표식 — 카드에서 한눈에 자동/수동을 가른다. */
+.pred-auto {
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 650;
+  color: var(--text-1);
+  letter-spacing: -0.01em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.pred-auto::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.pred-admin--auto {
+  justify-content: space-between;
+}
+
+.pred-admin--auto .pred-admin-ask {
+  flex: 1 1 auto;
+}
+
+.pred-clock {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.pred-clock.is-urgent {
+  color: #ffffff;
+  background: rgba(255, 69, 58, 0.22);
+}
+
+.pred-clock.is-closed {
+  color: var(--text-3);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.pred-question {
+  font-size: 15.5px;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.pred-desc {
+  font-size: 11.5px;
+  color: var(--text-3);
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+.pred-bar {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  margin-top: 2px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.pred-bar-yes {
+  background: #ffffff;
+  border-radius: 999px;
+  transition: width 0.4s var(--ease-out);
+}
+
+.pred-bar-no {
+  background: rgba(255, 255, 255, 0.26);
+  border-radius: 999px;
+  transition: width 0.4s var(--ease-out);
+}
+
+.pred-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+}
+
+.pred-legend-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.pred-legend-side b {
+  font-weight: 650;
+  color: rgba(255, 255, 255, 0.88);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pred-legend-side em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.pred-legend-side--no {
+  justify-content: flex-end;
+}
+
+.pred-pool {
+  font-size: 11px;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+}
+
+.pred-mine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 11.5px;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+}
+
+.pred-mine b {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.pred-mine-result {
+  margin-left: auto;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.pred-mine-result.is-win {
+  color: var(--green);
+}
+
+.pred-mine-result.is-lose {
+  color: var(--text-3);
+}
+
+.pred-result {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.pred-result b {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.pred-bet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.pred-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.pred-chip {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 650;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+
+.pred-chip:active {
+  transform: scale(0.97);
+}
+
+.pred-chip.is-active {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.pred-chip:disabled {
+  opacity: 0.35;
+}
+
+/* 직접 입력 — 점선 칩 하나로 '내가 정하는 금액'을 암시하고, 누르면
+   같은 카드 안에 숫자 입력창 + 보유 전액(최대)이 열린다. */
+.pred-chip--custom {
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.03);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.pred-chip--custom.is-active {
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.pred-custom {
+  display: flex;
+  align-items: center;
+  animation: rowIn 0.18s var(--ease-out);
+}
+
+/* 아주 좁은 화면(≤344px)에서도 다섯 칩이 한 줄에 서도록 글자만 살짝 줄인다. */
+@media (max-width: 344px) {
+  .pred-chips {
+    gap: 4px;
+  }
+
+  .pred-chip {
+    font-size: 10.5px;
+  }
+}
+
+/* 금액 한 칸 + 그 안의 '최대' — 입력창과 보조 버튼을 한 덩이로 묶어
+   칩·베팅 버튼과 시각적으로 겹치지 않게 한다. */
+.pred-custom-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  height: 36px;
+  padding: 0 4px 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.pred-custom-field:focus-within {
+  border-color: rgba(255, 255, 255, 0.32);
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.05);
+}
+
+.pred-custom-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  text-align: right;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.pred-custom-input::placeholder {
+  color: var(--text-3);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.pred-custom-unit {
+  margin-left: 2px;
+  padding-right: 8px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+
+.pred-custom-divide {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.pred-custom-max {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+
+.pred-custom-max:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  transform: scale(0.97);
+}
+
+.pred-custom-max:disabled {
+  color: var(--text-3);
+}
+
+.pred-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.pred-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  height: 46px;
+  border-radius: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  transition: transform 0.12s ease, background 0.16s ease, opacity 0.16s ease;
+}
+
+.pred-side:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.pred-side:disabled {
+  opacity: 0.4;
+}
+
+.pred-side--yes {
+  background: #ffffff;
+  color: #000000;
+}
+
+.pred-side--no {
+  background: var(--surface-3);
+  color: #ffffff;
+}
+
+.pred-side-label {
+  font-size: 13.5px;
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 6px;
+}
+
+.pred-side-mult {
+  font-size: 10.5px;
+  font-weight: 650;
+  opacity: 0.62;
+}
+
+.pred-hint.is-short {
+  color: var(--red);
+}
+
+.pred-hint {
+  font-size: 11px;
+  color: var(--text-3);
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+}
+
+/* 운영자 정산 */
+.pred-admin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.pred-admin-ask {
+  flex: 1 1 100%;
+  font-size: 11.5px;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+}
+
+.pred-admin-btn {
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  transition: background 0.14s ease, transform 0.12s ease;
+}
+
+.pred-admin-btn:active {
+  transform: scale(0.97);
+}
+
+.pred-admin-btn--ghost {
+  background: transparent;
+  color: var(--text-3);
+}
+
+.pred-admin-btn.is-danger {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #000000;
+}
+
+/* 환전 시트 */
+.payout-balance {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.payout-balance-label {
+  font-size: 11.5px;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+}
+
+.payout-balance-value {
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+
+.payout-balance-rate {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.payout-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.payout-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+}
+
+.payout-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 13px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 11px;
+  background: var(--surface-2);
+  color: #ffffff;
+  font-size: 14.5px;
+  letter-spacing: -0.01em;
+  outline: none;
+  color-scheme: dark;
+}
+
+.payout-input::placeholder {
+  color: var(--text-3);
+}
+
+.payout-input:focus {
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.payout-input.is-invalid {
+  border-color: rgba(255, 69, 58, 0.6);
+}
+
+.payout-input-wrap {
+  position: relative;
+  display: block;
+}
+
+.payout-input-wrap .payout-input {
+  padding-right: 34px;
+  font-variant-numeric: tabular-nums;
+}
+
+.payout-unit {
+  position: absolute;
+  top: 50%;
+  right: 13px;
+  transform: translateY(-50%);
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.payout-chips {
+  display: flex;
+  gap: 6px;
+}
+
+.payout-convert {
+  font-size: 12px;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+}
+
+.payout-convert b {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.payout-note {
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-2);
+  font-size: 11.5px;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+
+.payout-error,
+.payout-done {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  letter-spacing: -0.01em;
+}
+
+.payout-error {
+  color: var(--red);
+}
+
+.payout-done {
+  color: var(--green);
+}
+
+.payout-history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.payout-history-title {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+}
+
+.payout-history-empty {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.payout-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.payout-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.payout-row:last-child {
+  border-bottom: 0;
+}
+
+.payout-row-main {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.payout-row-main b {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.payout-row-won {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.payout-row-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.payout-status {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+}
+
+.payout-status.is-pending {
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.payout-status.is-paid {
+  background: rgba(48, 209, 88, 0.18);
+  color: var(--green);
+}
+
+.payout-status.is-failed {
+  background: rgba(255, 69, 58, 0.18);
+  color: var(--red);
+}
+
+.payout-row-date {
+  font-size: 11px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.predict-form {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.predict-labels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* 자동 정산(코인 목표가) — 예측 추가 시 선택 사항 */
+.predict-auto-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.predict-auto-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.predict-auto-price {
+  flex: 1;
+  min-width: 0;
+}
+
+.predict-auto-hint {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+
+/* 디스코드 로그인 시트 */
+.auth-card--discord {
+  padding-bottom: calc(22px + env(safe-area-inset-bottom));
+}
+
+.auth-discord {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.social-btn--discord {
+  background: #ffffff;
+  color: #000000;
+  height: 52px;
+  font-size: 15.5px;
+  font-weight: 700;
+}
+
+.social-btn--discord:disabled {
+  background: var(--surface-2);
+  color: var(--text-3);
+  cursor: default;
+}
+
+.auth-spinner {
+  animation: authSpin 0.9s linear infinite;
+}
+
+@keyframes authSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.auth-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+
+.auth-note svg {
+  flex: none;
+  margin-top: 1px;
+  opacity: 0.7;
+}
+
+.auth-discord-hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+
+.auth-discord-hint b {
+  color: var(--text-2);
+  font-weight: 650;
+}
+
+.auth-guest {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin-top: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+}
+
+.auth-guest:active {
+  color: #ffffff;
+}
+
+/* 탭바 4개 · 데스크탑 예측 버튼 */
+.tab .tab-icon {
+  width: 23px;
+  height: 23px;
+}
+
+.rank-btn-icon {
+  width: 16px;
+  height: 16px;
+  opacity: 0.85;
+}
+
+@media (min-width: 1024px) {
+  /* 예측 화면이 열리면 차트 옆의 피드 자리를 대신한다. */
+  .split:has(.predict-pane:not(.is-hidden)) .feed-pane {
+    display: none;
+  }
+
+  .predict-pane {
+    flex: 1 1 55%;
+  }
+
+  .predict-head {
+    padding: 20px 24px 12px;
+  }
+
+  .predict-title {
+    font-size: 24px;
+  }
+
+  .predict-scroll {
+    padding: 4px 24px 28px;
+  }
+
+  .predict-list,
+  .wallet-card,
+  .predict-filters,
+  .predict-demo {
+    max-width: 720px;
+    width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .predict-filters {
+    justify-content: flex-start;
+  }
+
+  .pred-card {
+    padding: 16px 18px 17px;
+  }
+}
+
+/* ---------------------------------------------------------------- 내 베팅 내역
+   지갑 카드의 보조 pill(`내 내역`)과 BetHistorySheet (v0.6.4).
+   OLED 블랙 무채색 — 초록/빨강은 손익(당첨·미적중)에만 쓴다.
+   지갑 카드 하단은 [환율 · 내 내역 · SOL 환전] 세 덩이가 390px에서
+   한 줄에 서도록 환율만 말줄임으로 줄인다. */
+.wallet-foot {
+  gap: 8px;
+}
+
+.wallet-rate {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wallet-actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.wallet-mine {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: transform 0.12s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.wallet-mine:active {
+  transform: scale(0.97);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.wallet-mine svg {
+  opacity: 0.55;
+}
+
+.wallet-mine-count {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #000000;
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 시트 본문 — 내역은 길어지므로 스크롤바 없이 (iOS 느낌). */
+.bet-history-body {
+  scrollbar-width: none;
+}
+
+.bet-history-body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+}
+
+.bet-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 14px 0 12px;
+}
+
+.bet-summary-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 11px 12px 12px;
+  border: 0.5px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  background: #101012;
+}
+
+.bet-summary-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+}
+
+.bet-summary-value {
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.bet-summary-value.is-win {
+  color: var(--green);
+}
+
+.bet-summary-value.is-lose {
+  color: var(--red);
+}
+
+.bet-summary-hint {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 10.5px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bet-history-filter {
+  padding-bottom: 10px;
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.06);
+}
+
+.bet-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bet-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.06);
+}
+
+.bet-row:last-child {
+  border-bottom: 0;
+}
+
+.bet-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.bet-row-title {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #f2f2f7;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.bet-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-3);
+  letter-spacing: -0.01em;
+}
+
+.bet-row-sep {
+  opacity: 0.5;
+}
+
+.bet-row-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.bet-row-pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.bet-row-side {
+  max-width: 120px;
+  height: 19px;
+  padding: 0 7px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 19px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bet-row-amount {
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 650;
+}
+
+.bet-row-result {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  padding-top: 1px;
+}
+
+.bet-badge {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.bet-badge.is-win {
+  background: rgba(48, 209, 88, 0.16);
+  color: var(--green);
+}
+
+.bet-badge.is-lose {
+  background: rgba(255, 69, 58, 0.16);
+  color: var(--red);
+}
+
+.bet-result-value {
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.bet-result-value.is-win {
+  color: var(--green);
+}
+
+.bet-result-value.is-lose {
+  color: var(--red);
+}
+
+.bet-result-sub {
+  color: var(--text-3);
+  font-size: 10.5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.bet-result-sub.is-win {
+  color: rgba(48, 209, 88, 0.66);
+}
+
+.bet-history-empty {
+  padding: 26px 0 34px;
+  color: var(--text-3);
+  font-size: 12.5px;
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+
+/* 아주 좁은 화면(갤럭시 폴드 커버 등)에서는 환율을 접어 두 버튼을 지킨다. */
+@media (max-width: 365px) {
+  .wallet-rate {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- 따라타기
+   다른 사람의 진행 중 타점 카드 하단 한 줄(v0.6.5).
+   무채색 pill 하나뿐 — 카드 본문을 가리지 않게 배경 rgba 8% + 28px 높이. */
+.sig-copy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.sig-copy-count {
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.sig-copy-count b {
+  color: var(--text-2);
+  font-weight: 700;
+}
+
+.sig-copy-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  transition: background 0.14s ease, transform 0.12s ease, color 0.14s ease;
+}
+
+.sig-copy-btn svg {
+  flex: none;
+}
+
+.sig-copy-btn:hover,
+.sig-copy-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.sig-copy-btn:active {
+  transform: scale(0.96);
+}
+
+/* 이미 따라탐 — 누를 수 없는 표시(테두리만 남긴다). */
+.sig-copy-btn.is-copied,
+.sig-copy-btn:disabled {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  color: var(--text-3);
+  cursor: default;
+}
+
+.sig-copy-btn.is-copied:active {
+  transform: none;
+}
+
+/* ------------------------------------------------------------ 역배 배수 강조
+   한쪽에 70% 이상 몰려 반대쪽이 2.50x 이상일 때(v0.6.5).
+   네온 금지 — 테두리 한 겹과 작은 배지로만 알린다. */
+.pred-side.is-reverse {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26);
+}
+
+.pred-side--yes.is-reverse {
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+}
+
+.pred-side-mult.is-reverse {
+  height: 17px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 17px;
+  letter-spacing: -0.01em;
+  opacity: 1;
+}
+
+.pred-side--yes .pred-side-mult.is-reverse {
+  background: rgba(0, 0, 0, 0.08);
+  color: #000000;
+}
+
+/* ------------------------------------------------------- 자동 마켓 실시간 표시
+   예측 카드 안의 '기준 → 현재' 한 줄 + OKX 미니 차트(v0.6.5).
+   카드가 길어지지 않게 차트는 62px, 선은 1.5px 무채색(방향에만 초록/빨강). */
+.pred-market {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.pred-live-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  letter-spacing: -0.01em;
+}
+
+.pred-live-quote {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #f2f2f7;
+}
+
+.pred-live-label {
+  margin-right: 3px;
+  color: var(--text-3);
+  font-weight: 600;
+}
+
+.pred-live-quote b {
+  font-weight: 720;
+  color: #f2f2f7;
+}
+
+.pred-live-quote b.up {
+  color: var(--green);
+}
+
+.pred-live-quote b.down {
+  color: var(--red);
+}
+
+.pred-live-arrow {
+  margin: 0 5px;
+  color: var(--text-3);
+}
+
+.pred-live-pct {
+  flex: none;
+  color: var(--text-2);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pred-live-pct.up {
+  color: var(--green);
+}
+
+.pred-live-pct.down {
+  color: var(--red);
+}
+
+.pred-chart {
+  position: relative;
+  height: 62px;
+  margin-top: 1px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.pred-chart.is-up {
+  color: var(--green);
+}
+
+.pred-chart.is-down {
+  color: var(--red);
+}
+
+.pred-chart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.pred-chart-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 기준가·목표가 가로 점선 — 흰색 1px, 3/3 대시. */
+.pred-chart-rule {
+  stroke: rgba(255, 255, 255, 0.28);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+/* 현재가 끝점 — 검은 헤일로를 둘러 선 위에서도 또렷하다. */
+.pred-chart-dot {
+  position: absolute;
+  right: 4%;
+  width: 6px;
+  height: 6px;
+  margin-right: -3px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* --------------------------------------------------- 지난 예측 더 보기
+   끝난 마켓(resolved·canceled)은 최근 12장만 DOM 에 올리고 나머지는
+   버튼 뒤로 접는다(v0.6.6 — iOS Safari 탭 크래시 대응). */
+.predict-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 46px;
+  margin-top: 4px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  transition: background 0.14s ease;
+}
+
+.predict-more:hover,
+.predict-more:focus-visible {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.predict-more:active {
+  transform: scale(0.995);
+}
+
+.predict-more-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 700;
+}
+
