@@ -149,6 +149,9 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* 사진이 늦게 로드돼 높이가 바뀔 때 브라우저가 앵커를 잡아 끌어올리면
+     맨 아래 고정이 풀린다. 핀은 FeedScreen 이 직접 맞춘다. */
+  overflow-anchor: none;
   -webkit-overflow-scrolling: touch;
   padding: 2px 0 16px;
   scroll-padding-bottom: 16px;

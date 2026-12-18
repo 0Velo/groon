@@ -1,16 +1,17 @@
 {
   "name": "tcapp",
   "private": true,
-  "version": "0.8.8",
+  "version": "0.8.9",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "npm run test:chart && npm run test:predictions",
+    "test": "npm run test:chart && npm run test:predictions && npm run test:feed",
     "test:chart": "esbuild tests/chart.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/chart.test.mjs --log-level=warning && node node_modules/.cache/chart.test.mjs",
-    "test:predictions": "esbuild tests/predictions.test.ts --bundle --platform=node --format=esm --define:import.meta.env={} --outfile=node_modules/.cache/predictions.test.mjs --log-level=warning && node node_modules/.cache/predictions.test.mjs"
+    "test:predictions": "esbuild tests/predictions.test.ts --bundle --platform=node --format=esm --define:import.meta.env={} --outfile=node_modules/.cache/predictions.test.mjs --log-level=warning && node node_modules/.cache/predictions.test.mjs",
+    "test:feed": "esbuild tests/feed-scroll.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/feed-scroll.test.mjs --log-level=warning && node node_modules/.cache/feed-scroll.test.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.7.1",

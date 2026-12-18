@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, CornerUpLeft, X } from 'lucide-react'
 import targetIcon from '../assets/icons/target.png'
 import predictIcon from '../assets/icons/predict.png'
@@ -12,6 +12,13 @@ import { copySourceOf, isCopyOf, isOpenSignal } from '../lib/signal'
 import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
 import { baseOf } from '../lib/symbols'
 import { pushToast } from '../lib/toast'
+import {
+  isNearBottom,
+  restoreAfterFailedSend,
+  scrollActionFor,
+  shouldIgnoreEnterForIme,
+  splitFresh,
+} from '../lib/feedScroll'
 import type { FollowsState } from '../hooks/useFollows'
 import { useMarket } from '../hooks/useMarket'
 import { useNow, useOnline } from '../hooks/useUi'
@@ -138,7 +145,6 @@ export function FeedScreen({
   const [manageSignal, setManageSignal] = useState<SignalItem | null>(null)
   const [pendingImage, setPendingImage] = useState<PreparedImage | null>(null)
   const [preparingImage, setPreparingImage] = useState(false)
-  const [sending, setSending] = useState(false)
   const [commentItem, setCommentItem] = useState<FeedItem | null>(null)
   const [rankingOpen, setRankingOpen] = useState(false)
   const [onlineOpen, setOnlineOpen] = useState(false)
@@ -151,11 +157,18 @@ export function FeedScreen({
     return true
   }
   const fileRef = useRef<HTMLInputElement | null>(null)
+  const inputRef = useRef<HTMLInputElement | null>(null)
   const listRef = useRef<HTMLDivElement | null>(null)
   const stickRef = useRef(true)
   const prevCountRef = useRef(0)
   const prevFilterRef = useRef<Filter>('all')
   const prevIdsRef = useRef<Set<string>>(new Set())
+  /** 한글 IME 조합 중인가 — 조합 중 Enter 를 전송으로 오인하지 않는다. */
+  const composingRef = useRef(false)
+  /** 전송으로 비운 직후 IME 가 마지막 글자를 되살렸을 때, 조합이 끝나면 한 번 더 지운다. */
+  const imeClearedRef = useRef(false)
+  const pinRafsRef = useRef<number[]>([])
+  const pinTimersRef = useRef<number[]>([])
 
   // Delete confirmation joins the dialog stack so Escape closes only the
   // top-most layer instead of the sheet or viewer behind it.
@@ -227,52 +240,70 @@ export function FeedScreen({
   // 모두 public_profiles 뷰 하나에서 온다.
   const profileMap = useProfiles(items.map((i) => i.author))
 
-  const pinToBottom = (smooth = false, force = false) => {
-    const list = listRef.current
-    if (!list || (!force && !stickRef.current)) return
-    // Smooth scrolling is motion too: honour the OS "reduce motion" setting.
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (smooth && !reduce) list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' })
-    else list.scrollTop = list.scrollHeight
+  const clearPendingPins = () => {
+    for (const id of pinRafsRef.current) cancelAnimationFrame(id)
+    for (const id of pinTimersRef.current) window.clearTimeout(id)
+    pinRafsRef.current = []
+    pinTimersRef.current = []
   }
 
-  // Cards animate in and social bars mount after first paint, so a single
-  // scroll can land short of the real bottom. Re-pin after layout settles.
-  const pinAfterLayout = (smooth = false) => {
+  /** 맨 아래로 즉시 안착. CSS scroll-behavior:smooth 가 남아 있으면 scrollTop 대입도
+   *  애니메이션이 되어 도중에 끊겼으므로, 항상 즉시 이동만 쓴다. */
+  const pinToBottom = (force = false) => {
+    const list = listRef.current
+    if (!list || (!force && !stickRef.current)) return
+    list.scrollTop = list.scrollHeight
+  }
+
+  // 낙관적 메시지·카드가 실제로 그려진 다음 프레임에 맞추고, 이미지·아바타·폰트가
+  // 뒤늦게 자리를 잡으며 높이가 변해도 맨 아래를 유지한다. 사용자가 위로 올리면
+  // (stickRef=false) 예약된 핀은 스스로 멈춘다.
+  const pinAfterLayout = () => {
     stickRef.current = true
     setNewBelow(false)
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => pinToBottom(smooth, true))
+    clearPendingPins()
+    const pin = () => {
+      if (stickRef.current) pinToBottom()
+    }
+    // 레이아웃 이펙트처럼 DOM 이 이미 갱신된 시점이면 여기서 바로 닿는다.
+    pinToBottom()
+    const raf1 = requestAnimationFrame(() => {
+      pin()
+      const raf2 = requestAnimationFrame(pin)
+      pinRafsRef.current.push(raf2)
     })
-    window.setTimeout(() => pinToBottom(false, true), 380)
+    pinRafsRef.current.push(raf1)
+    for (const ms of [80, 200, 450, 900]) {
+      pinTimersRef.current.push(window.setTimeout(pin, ms))
+    }
   }
 
   // Latest item is at the BOTTOM (chronological feed). A new signal must
   // never land unseen: own posts force-scroll (and leave the chat filter),
   // other people's posts scroll only if already near the bottom, otherwise
-  // a "새 글" button appears.
-  useEffect(() => {
+  // a "새 글" button appears. Layout effect so the pin happens before paint.
+  useLayoutEffect(() => {
     const prevIds = prevIdsRef.current
-    const fresh = prevIds.size ? items.filter((item) => !prevIds.has(item.id)) : []
-    const isFirstLoad = prevIds.size === 0 && items.length > 0
+    const { fresh, isFirstLoad, ownFresh } = splitFresh(prevIds, items, name)
     prevIdsRef.current = new Set(items.map((item) => item.id))
-    if (isFirstLoad) {
-      pinAfterLayout(false)
+    const action = scrollActionFor({
+      isFirstLoad,
+      freshCount: fresh.length,
+      ownFresh,
+      stuckToBottom: stickRef.current,
+    })
+    if (action === 'none') return
+    if (action === 'notify') {
+      setNewBelow(true)
       return
     }
-    if (!fresh.length) return
-    const ownFresh = fresh.some((item) => item.author === name)
     if (ownFresh) {
       // Sharing a signal while on the 채팅 filter hid the new card entirely.
       const hiddenByFilter =
         filter === 'chat' || filter === 'signal' ? fresh.some((item) => item.kind !== filter) : false
       if (hiddenByFilter) setFilter('all')
-      pinAfterLayout(true)
-    } else if (stickRef.current) {
-      pinAfterLayout(true)
-    } else {
-      setNewBelow(true)
     }
+    pinAfterLayout()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items])
 
@@ -280,23 +311,58 @@ export function FeedScreen({
     // Filter switches jump to the latest item instantly.
     if (prevFilterRef.current !== filter) {
       prevFilterRef.current = filter
-      pinAfterLayout(false)
+      pinAfterLayout()
     }
     prevCountRef.current = shown.length
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown.length, filter])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     // Returning to the chat tab: pane was display:none, scrollHeight was 0,
-    // so any earlier pin was lost. Re-pin to the latest item.
-    if (!hidden) pinAfterLayout(false)
+    // so any earlier pin was lost. Re-pin to the latest item before paint.
+    if (!hidden) pinAfterLayout()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hidden])
 
   useEffect(() => {
+    // Content height changes with no scroll event (lazy photos finishing, avatars,
+    // cards expanding, keyboard resizing the list). While we're supposed to be
+    // stuck to the bottom, re-pin after any such change; never while the user
+    // is reading older messages.
+    const list = listRef.current
+    if (!list) return
+    let raf = 0
+    const keepBottom = () => {
+      if (!stickRef.current) return
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        if (stickRef.current) pinToBottom()
+      })
+    }
+    const ro = new ResizeObserver(keepBottom)
+    const observeChildren = () => {
+      for (const child of Array.from(list.children)) ro.observe(child)
+    }
+    observeChildren()
+    ro.observe(list)
+    const mo = new MutationObserver(() => {
+      observeChildren()
+      keepBottom()
+    })
+    mo.observe(list, { childList: true, subtree: true, characterData: true })
+    return () => {
+      cancelAnimationFrame(raf)
+      ro.disconnect()
+      mo.disconnect()
+      clearPendingPins()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
     let alive = true
     document.fonts?.ready.then(() => {
-      if (alive) pinToBottom()
+      if (alive && stickRef.current) pinToBottom()
     })
     return () => {
       alive = false
@@ -307,7 +373,7 @@ export function FeedScreen({
   const handleScroll = () => {
     const list = listRef.current
     if (!list) return
-    stickRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 96
+    stickRef.current = isNearBottom(list)
     if (stickRef.current) setNewBelow(false)
   }
 
@@ -331,24 +397,44 @@ export function FeedScreen({
     }
   }
 
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault()
+  /** 전송 버튼·Enter 공용. 입력창은 네트워크 응답을 기다리지 않고 즉시 비운다. */
+  const submit = async (event?: React.FormEvent) => {
+    event?.preventDefault()
+    // 한글 조합 중의 Enter 는 아직 조합 확정 전이다 — 그대로 두고 다음 Enter 를 기다린다.
+    if (composingRef.current) return
     const trimmed = text.trim()
-    if ((!trimmed && !pendingImage) || sending) return
-    setSending(true)
-    try {
-      const quote = replyTo ? quoteOf(replyTo) : undefined
-      const sent = await onSendChat(trimmed, pendingImage ?? undefined, quote)
-      if (sent) {
-        setText('')
-        setPendingImage(null)
-        setReplyTo(null)
-        stickRef.current = true
-        if (quote) pushToast(`${quote.author} 님에게 답장을 보냈습니다`, 'success')
-      }
-    } finally {
-      setSending(false)
+    const image = pendingImage ?? undefined
+    if ((!trimmed && !image) || preparingImage) return
+    const reply = replyTo
+    const quote = reply ? quoteOf(reply) : undefined
+
+    // 낙관적 전송: sendChat 이 피드에 메시지를 바로 덧붙이므로, 여기서도 기다리지
+    // 않고 입력 state 와 DOM 값·첨부·답장 표시를 그 자리에서 비운다.
+    setText('')
+    setPendingImage(null)
+    setReplyTo(null)
+    imeClearedRef.current = composingRef.current
+    if (composingRef.current) {
+      // 조합이 끝나는 순간(compositionend)이 지나면 더 이상 잔여 글자를 막지 않는다.
+      window.setTimeout(() => {
+        imeClearedRef.current = false
+      }, 400)
     }
+    if (inputRef.current) inputRef.current.value = ''
+    stickRef.current = true
+    setNewBelow(false)
+    pinAfterLayout()
+
+    const sent = await onSendChat(trimmed, image, quote)
+    if (sent) {
+      if (quote) pushToast(`${quote.author} 님에게 답장을 보냈습니다`, 'success')
+      return
+    }
+    // 실패: 서버에 못 들어간 메시지는 피드에서 거둬졌으니, 그 사이 새로 입력하지
+    // 않았다면 보내려던 내용을 입력창에 돌려준다.
+    setText((current) => restoreAfterFailedSend(current, trimmed))
+    setPendingImage((current) => current ?? image ?? null)
+    setReplyTo((current) => current ?? reply)
   }
 
   // Quote row tap: jump back to the original message (signal opens its chart).
@@ -374,7 +460,9 @@ export function FeedScreen({
   const startReply = (item: FeedItem) => {
     setReplyTo(item)
     stickRef.current = true
-    window.setTimeout(() => pinToBottom(true), 120)
+    window.setTimeout(() => {
+      if (stickRef.current) pinToBottom()
+    }, 120)
   }
 
   return (
@@ -667,14 +755,19 @@ export function FeedScreen({
         <button
           type="button"
           className={cn('new-below-btn', pendingImage && 'has-preview')}
-          onClick={() => pinAfterLayout(true)}
+          onClick={() => pinAfterLayout()}
         >
           <ArrowDown size={14} strokeWidth={2.4} aria-hidden="true" />
           새 글 보기
         </button>
       ) : null}
 
-      <form className="composer" onSubmit={submit}>
+      <form
+        className="composer"
+        onSubmit={(event) => {
+          void submit(event)
+        }}
+      >
         {replyTo ? (
           <div className="reply-bar" role="status">
             <CornerUpLeft size={13} strokeWidth={2.2} aria-hidden="true" />
@@ -700,7 +793,6 @@ export function FeedScreen({
               className="icon-btn icon-btn--sm"
               onClick={() => setPendingImage(null)}
               aria-label="첨부 사진 제거"
-              disabled={sending}
             >
               <X size={15} strokeWidth={2} />
             </button>
@@ -726,7 +818,7 @@ export function FeedScreen({
             type="button"
             className="attach-btn"
             aria-label="사진 첨부"
-            disabled={preparingImage || sending}
+            disabled={preparingImage}
             onClick={() => {
               if (onRequireLogin?.()) {
                 onGuestAttach?.()
@@ -750,12 +842,54 @@ export function FeedScreen({
             }}
           />
           <input
+            ref={inputRef}
             className="composer-input"
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => {
+              // 전송 직후 IME 조합이 남긴 글자는 받지 않고 빈 입력창을 지킨다.
+              if (imeClearedRef.current) {
+                event.currentTarget.value = ''
+                setText('')
+                return
+              }
+              setText(event.target.value)
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return
+              if (
+                shouldIgnoreEnterForIme({
+                  key: event.key,
+                  isComposing: event.nativeEvent.isComposing,
+                  keyCode: event.nativeEvent.keyCode,
+                }) || composingRef.current
+              ) {
+                // 한글 IME 조합 확정용 Enter — 전송하지 않고 다음 Enter 를 기다린다.
+                return
+              }
+              // 폼 기본 제출 대신 여기서 한 번만 처리해 중복 전송을 막는다.
+              event.preventDefault()
+              void submit()
+            }}
+            onCompositionStart={() => {
+              composingRef.current = true
+            }}
+            onCompositionEnd={(event) => {
+              composingRef.current = false
+              // 조합 중이던 글자를 비우고 보낸 직후: IME 가 마지막 글자를 DOM 에
+              // 되살리면 그 글자까지 지워 빈 입력창을 지킨다.
+              if (imeClearedRef.current) {
+                imeClearedRef.current = false
+                if (event.currentTarget.value) {
+                  event.currentTarget.value = ''
+                  setText('')
+                }
+              }
+            }}
             onFocus={() => {
               stickRef.current = true
-              window.setTimeout(() => pinToBottom(true), 250)
+              window.setTimeout(() => {
+                if (stickRef.current) pinToBottom()
+              }, 250)
             }}
             placeholder="메시지"
             aria-label="메시지"
@@ -766,7 +900,7 @@ export function FeedScreen({
           <button
             type="submit"
             className="send-btn"
-            disabled={(!text.trim() && !pendingImage) || sending || preparingImage}
+            disabled={(!text.trim() && !pendingImage) || preparingImage}
             aria-label="보내기"
             // Keep the input focused: letting mousedown move focus closes the
             // :has(.composer-input:focus) layout (tab bar returns), which shifts

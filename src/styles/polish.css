@@ -195,7 +195,9 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .feed-filter { padding-bottom: 10px; }
 .segmented { border: 1px solid var(--line-soft); border-radius: 11px; }
 .segmented-item { height: 34px; font-size: 13.5px; }
-.feed-list { padding-top: 4px; scroll-behavior: smooth; }
+/* 바로 아래로는 항상 즉시 이동한다 — CSS smooth 가 scrollTop 대입에도 적용돼
+   초기 진입·전송·탭 복귀 핀이 중간에서 끊기고 예전 채팅에 멈추던 원인이었다. */
+.feed-list { padding-top: 4px; scroll-behavior: auto; overflow-anchor: none; }
 .chat-row { padding-top: 12px; border-radius: 0; transition: background .15s ease; }
 .chat-row.is-grouped { padding-top: 3px; }
 .chat-name { font-size: 13.5px; letter-spacing: -.01em; }
