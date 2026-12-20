@@ -33,7 +33,7 @@ const TABS: { key: Tab; label: string; icon: keyof typeof ICON }[] = [
   { key: 'chat', label: '피드', icon: 'chat' },
   { key: 'predict', label: '예측', icon: 'predict' },
   { key: 'chart', label: '차트', icon: 'chart' },
-  { key: 'settings', label: '설정', icon: 'settings' },
+  { key: 'settings', label: '지갑', icon: 'settings' },
 ]
 
 interface TabBarProps {

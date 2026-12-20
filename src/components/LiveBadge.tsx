@@ -1,3 +1,4 @@
+import { User } from 'lucide-react'
 import type { SocketStatus } from '../lib/types'
 import { cn } from '../lib/format'
 
@@ -16,20 +17,38 @@ interface LiveBadgeProps {
   count?: number | null
   /** 상단 온라인 스택에 겹쳐 보여 줄 접속자 프로필 사진(최대 3장). */
   avatars?: (string | null)[]
+  /** 접속자 명단 — 사진이 없는 접속자도 이니셜 원으로 겹쳐 보여 준다. */
+  members?: { nickname: string; avatarUrl: string | null }[]
   /** 넘기면 접속자 목록을 여는 버튼이 된다. 없으면 지금처럼 표시 전용. */
   onClick?: () => void
 }
 
-export function LiveBadge({ status, count = null, avatars = [], onClick }: LiveBadgeProps) {
+export function LiveBadge({ status, count = null, avatars = [], members, onClick }: LiveBadgeProps) {
   const online = status === 'open' && typeof count === 'number'
   const label = online ? `${count}명 접속` : LABEL[status]
-  const stack = online ? avatars.filter((url): url is string => !!url).slice(0, 3) : []
+  const source = members && members.length
+    ? members.slice(0, 3)
+    : avatars.map((url) => ({ nickname: '', avatarUrl: url })).slice(0, 3)
+  // 게스트처럼 프로필이 없는 접속자만 있으면 인원수만큼(최대 3개) 기본 원을 그린다.
+  const placeholders = source.length === 0 && online ? Math.min(Math.max(count ?? 0, 0), 3) : 0
+  const stack = online ? source : []
   const body = (
     <>
-      {stack.length > 0 ? (
+      {stack.length > 0 || placeholders > 0 ? (
         <span className="online-stack" aria-hidden="true">
-          {stack.map((url, index) => (
-            <img key={`${url.slice(0, 24)}-${index}`} src={url} alt="" draggable={false} />
+          {stack.map((member, index) =>
+            member.avatarUrl ? (
+              <img key={`${member.avatarUrl.slice(0, 24)}-${index}`} src={member.avatarUrl} alt="" draggable={false} />
+            ) : (
+              <span key={`fallback-${index}`} className="online-stack-fallback">
+                {member.nickname ? member.nickname.slice(0, 1) : <User size={12} strokeWidth={2.1} />}
+              </span>
+            ),
+          )}
+          {Array.from({ length: placeholders }).map((_, index) => (
+            <span key={`guest-${index}`} className="online-stack-fallback">
+              <User size={12} strokeWidth={2.1} />
+            </span>
           ))}
         </span>
       ) : null}

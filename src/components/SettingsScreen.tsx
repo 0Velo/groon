@@ -9,9 +9,14 @@ import type { NotifyKey, PushPermission, Settings } from '../lib/settings'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { MAX_VISIBLE_TIMEFRAMES, MIN_VISIBLE_TIMEFRAMES, TIMEFRAMES } from '../lib/symbols'
 import type { TimeframeKey } from '../lib/types'
+import { useMarket } from '../hooks/useMarket'
+import { fmtPoints, loadPredictionFeed, requestPayout, summarizeBets, type MyBet, type PayoutError, type PayoutRequest, type PointWallet } from '../lib/predictions'
+import { pushToast } from '../lib/toast'
+import { cn } from '../lib/format'
 import { ProfileBadge } from './ProfileBadge'
 import { Avatar } from './Avatar'
 import { Toggle } from './Toggle'
+import { BetHistorySheet, PayoutSheet } from './PredictSheets'
 
 const DISCORD_URL = 'https://discord.gg/bitback'
 const ALPHAX_URL = 'https://www.alphax.com/partner/A97KvA'
@@ -68,6 +73,45 @@ export function SettingsScreen({
 }: SettingsScreenProps) {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [testing, setTesting] = useState(false)
+  const [wallet, setWallet] = useState<PointWallet | null>(null)
+  const [bets, setBets] = useState<MyBet[]>([])
+  const [payouts, setPayouts] = useState<PayoutRequest[]>([])
+  const [payoutOpen, setPayoutOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const { prices } = useMarket()
+  const discordId = session?.discordId ?? null
+
+  const reloadWallet = () => {
+    if (variant !== 'pane' || hidden) return
+    void loadPredictionFeed(discordId).then((feed) => {
+      setWallet(feed.mode === 'server' ? feed.wallet : null)
+      setBets(feed.mode === 'server' ? feed.bets : [])
+      setPayouts(feed.mode === 'server' ? feed.payouts : [])
+    })
+  }
+
+  useEffect(() => {
+    if (variant !== 'pane' || hidden) return
+    let alive = true
+    void loadPredictionFeed(discordId).then((feed) => {
+      if (!alive) return
+      setWallet(feed.mode === 'server' ? feed.wallet : null)
+      setBets(feed.mode === 'server' ? feed.bets : [])
+      setPayouts(feed.mode === 'server' ? feed.payouts : [])
+    })
+    return () => {
+      alive = false
+    }
+  }, [variant, hidden, discordId])
+
+  const submitPayout = async (input: { solAddress: string; points: number }): Promise<PayoutError | null> => {
+    const result = await requestPayout({ mode: 'server', discordId, ...input })
+    if (!result.error) {
+      pushToast('환전 신청을 접수했어요', 'success')
+      reloadWallet()
+    }
+    return result.error
+  }
   const confirmId = useId()
 
   /** 테스트 알림 — 권한 요청·구독은 App 이 처리하고, 여기서는 중복 눌림만 막는다. */
@@ -171,9 +215,93 @@ export function SettingsScreen({
               {session ? session.nickname : '로그인하지 않았습니다'}
               {session ? <ProfileBadge isAdmin={isAdmin} isMember={isMember} labeled /> : null}
             </p>
-            <p className="account-mail">{session ? session.email || (session.discordUsername ? `@${session.discordUsername}` : '디스코드 로그인') : '디스코드로 로그인하면 닉네임과 설정이 이 기기에 남습니다'}</p>
+            <p className="account-mail">
+              {session
+                ? `Groon 가입 ${Math.max(1, Math.floor((Date.now() - session.createdAt) / 86_400_000) + 1)}일째 · 디스코드 연동`
+                : '디스코드로 로그인하면 닉네임과 설정이 이 기기에 남습니다'}
+            </p>
           </div>
           {session && !isAdmin ? <span className="account-badge">로그인됨</span> : null}
+        </div>
+
+        <div className="wallet-overview">
+          <div className="sec-lbl">내 포인트</div>
+          <div className="ps-num num">
+            {wallet ? (
+              <>
+                <span>{wallet.points.toLocaleString('ko-KR')}</span>
+                <small>P</small>
+              </>
+            ) : (
+              <button type="button" className="wallet-login" onClick={onOpenAuth}>
+                {session ? '포인트 불러오는 중' : '디스코드로 로그인'}
+              </button>
+            )}
+          </div>
+          <div className="ps-sub">
+            {wallet ? (
+              (() => {
+                const sol = prices['SOL-USDT-SWAP']?.last
+                const solAmt = sol && sol > 0 ? wallet.points / 1000 / sol : null
+                return `≈ ${solAmt !== null ? solAmt.toFixed(3) : '—'} SOL · 1 SOL = ${sol ? Math.round(sol * 1000).toLocaleString('ko-KR') : '—'}P`
+              })()
+            ) : session ? (
+              '계정 포인트를 확인하고 있어요'
+            ) : (
+              '로그인하면 예측 포인트가 보여요'
+            )}
+          </div>
+          {wallet ? (
+            (() => {
+              const summary = summarizeBets(bets)
+              return (
+                <>
+                  <div className="w-stats">
+                    <div className="w-stat">
+                      <span>예측 손익</span>
+                      <b className={cn('num', summary.net > 0 ? 'up' : summary.net < 0 ? 'down' : '')}>
+                        {summary.net > 0 ? '+' : ''}{fmtPoints(summary.net)}
+                      </b>
+                    </div>
+                    <div className="w-stat">
+                      <span>예측 적중률</span>
+                      <b className="num">{summary.hitRate === null ? '—' : `${Math.round(summary.hitRate)}%`}</b>
+                    </div>
+                  </div>
+                  <div className="w-actions">
+                    <button type="button" className="w-exchange" onClick={() => setPayoutOpen(true)}>
+                      SOL 환전
+                    </button>
+                    <div className="w-pts-right">
+                      <span>내 베팅</span>
+                      <b className="num">{bets.filter((bet) => !bet.settled).length}건 진행 중</b>
+                    </div>
+                  </div>
+                  {bets.length > 0 ? (
+                    <div className="w-recent">
+                      <div className="w-recent-head">
+                        <b>최근 내역</b>
+                        <button type="button" onClick={() => setHistoryOpen(true)}>전체보기</button>
+                      </div>
+                      {bets.slice(0, 3).map((bet) => (
+                        <div className="w-row" key={bet.id}>
+                          <div>
+                            <b>{bet.predictionTitle || '예측 베팅'}</b>
+                            <span>
+                              {bet.side === 'yes' ? bet.yesLabel || '위' : bet.noLabel || '아래'} · {bet.amount.toLocaleString('ko-KR')}P
+                            </span>
+                          </div>
+                          <b className={cn('num', bet.settled ? (bet.payout && bet.payout > bet.amount ? 'up' : 'down') : '')}>
+                            {bet.settled ? `${bet.payout && bet.payout > 0 ? '+' : ''}${(bet.payout ?? 0).toLocaleString('ko-KR')}P` : '진행 중'}
+                          </b>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </>
+              )
+            })()
+          ) : null}
         </div>
 
         <div className="settings-group settings-group--account">
@@ -359,6 +487,20 @@ export function SettingsScreen({
           Groon · OKX 무기한 시세 · {isSupabaseConfigured ? '실시간 동기화' : '이 기기에만 저장됨'}
         </p>
       </div>
+
+      <PayoutSheet
+        open={payoutOpen}
+        wallet={wallet}
+        payouts={payouts}
+        onClose={() => setPayoutOpen(false)}
+        onSubmit={submitPayout}
+      />
+      <BetHistorySheet
+        open={historyOpen}
+        bets={bets}
+        onClose={() => setHistoryOpen(false)}
+        now={Date.now()}
+      />
 
       {confirmOpen ? (
         <div className="confirm-root">

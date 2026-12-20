@@ -301,11 +301,11 @@ export function PredictCard({
               aria-expanded={customOpen}
               aria-controls={`pred-amount-${prediction.id}`}
               onClick={() => {
-                setCustomText((prev) => (prev === null ? String(chipAmount) : null))
+                setCustomText((prev) => (prev === null ? String(maxAmount ?? chipAmount) : null))
                 setArmed(null)
               }}
             >
-              직접 입력
+              전액
             </button>
           </div>
           {customOpen ? (

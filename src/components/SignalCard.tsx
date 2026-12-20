@@ -1,4 +1,4 @@
-import { Check, MoreHorizontal, Repeat2, Trash2 } from 'lucide-react'
+import { Check, MoreHorizontal, Trash2 } from 'lucide-react'
 import type { SignalItem, Ticker } from '../lib/types'
 import { cn, clamp, fmtPnl, fmtPrice, precisionFor, timeAgo } from '../lib/format'
 import { baseOf } from '../lib/symbols'
@@ -56,7 +56,9 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
   // Border beam (Magic UI / beam.jakubantalik, kept subtle): admin cards get
   // a slow silver beam, strongly profitable open cards a green one.
   const beam = !closed && (authorIsAdmin ? 'is-beam-admin' : pnl !== null && pnl >= 5 ? 'is-beam-profit' : null)
-  const precision = precisionFor(current ?? signal.entry)
+  const baseSym = baseOf(signal.instId)
+  const priceRef = current ?? signal.entry
+  const precision = priceRef >= 1000 ? (baseSym === 'BTC' ? 0 : 2) : precisionFor(priceRef)
   const stopped = !closed && live !== undefined && (signal.side === 'long' ? live <= signal.sl : live >= signal.sl)
   // 본절·수익 보호 타점 — 손절가가 진입가 위(롱) / 아래(숏)로 올라간 상태.
   const guarded = signal.side === 'long' ? signal.sl >= signal.entry : signal.sl <= signal.entry
@@ -109,6 +111,18 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
       }}
       aria-label={`${baseOf(signal.instId)} ${signal.side === 'long' ? '롱' : '숏'} 타점을 차트로 열기`}
     >
+      <button
+        type="button"
+        className="author-avatar-btn signal-avatar"
+        aria-label={`${signal.author} 프로필 보기`}
+        onClick={(event) => {
+          event.stopPropagation()
+          onOpenProfile?.()
+        }}
+      >
+        <Avatar name={signal.author} size={40} mine={mine} photo={photo} />
+      </button>
+      <div className="signal-main">
       <div className="sig-head">
         <button
           type="button"
@@ -119,7 +133,6 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
             onOpenProfile?.()
           }}
         >
-          <Avatar name={signal.author} size={36} mine={mine} photo={photo} />
           <span className="sig-author">{signal.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
           <ProfileBadge isAdmin={authorIsAdmin} isMember={authorIsMember} />
         </button>
@@ -239,45 +252,50 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
         </div>
       </div>
 
-      {onCopy || copyCount > 0 ? (
-        <div className="sig-copy-row">
-          {copyCount > 0 ? (
-            <span className="sig-copy-count">
-              따라탄 사람 <b className="num">{copyCount}</b>명
-            </span>
-          ) : (
-            <span />
-          )}
-          {onCopy ? (
-            <button
-              type="button"
-              className={cn('sig-copy-btn', copied && 'is-copied')}
-              aria-label={copied ? `${signal.author} 님 타점을 이미 따라탔어요` : `${signal.author} 님 타점 따라타기`}
-              aria-pressed={copied}
-              disabled={copied}
-              onClick={(event) => {
-                event.stopPropagation()
-                if (!copied) onCopy()
-              }}
-            >
-              {copied ? (
-                <>
-                  따라탐
-                  <Check size={12} strokeWidth={3} aria-hidden="true" />
-                </>
-              ) : (
-                <>
-                  <Repeat2 size={12} strokeWidth={2.2} aria-hidden="true" />
-                  따라타기
-                </>
-              )}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-      {onLike && onComments ? (
-        <SocialBar likeCount={likeCount} liked={liked} commentCount={commentCount} onLike={onLike} onComments={onComments} onReply={onReply} className="social-bar--card" />
-      ) : null}
+      <div className="pacts signal-pacts">
+        {onLike && onComments ? (
+          <SocialBar
+            likeCount={likeCount}
+            liked={liked}
+            commentCount={commentCount}
+            onLike={onLike}
+            onComments={onComments}
+            onReply={onReply}
+            className="social-bar--card"
+          />
+        ) : null}
+        {onCopy ? (
+          <button
+            type="button"
+            className={cn('sig-copy-btn follow-btn', copied && 'is-copied on')}
+            aria-label={
+              copied
+                ? `${signal.author} 님 타점을 이미 따라탔어요`
+                : `${signal.author} 님 타점 따라타기${copyCount > 0 ? ` · ${copyCount}명 따라탐` : ''}`
+            }
+            aria-pressed={copied}
+            disabled={copied}
+            onClick={(event) => {
+              event.stopPropagation()
+              if (!copied) onCopy()
+            }}
+          >
+            {copied ? (
+              <>
+                따라타는 중
+                <Check size={12} strokeWidth={3} aria-hidden="true" />
+              </>
+            ) : (
+              '따라타기'
+            )}
+          </button>
+        ) : copyCount > 0 ? (
+          <span className="sig-copy-count">
+            따라탄 사람 <b className="num">{copyCount}</b>명
+          </span>
+        ) : null}
+      </div>
+      </div>
     </article>
   )
 }

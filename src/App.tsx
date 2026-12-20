@@ -37,6 +37,7 @@ import type { ToastTone } from './lib/toast'
 import { SignalSheet } from './components/SignalSheet'
 import { PollSheet } from './components/PollSheet'
 import { TabBar, type Tab } from './components/TabBar'
+import { TopBar } from './components/TopBar'
 
 export default function App() {
   const { prices, status, ensureTicker } = useMarket()
@@ -55,6 +56,7 @@ export default function App() {
   const [permission, setPermission] = useState<PushPermission>(() => readPushPermission())
 
   const [tab, setTab] = useState<Tab>('chat')
+  const [rankingOpen, setRankingOpen] = useState(false)
   const [instId, setInstId] = useState(DEFAULT_INST)
   const [timeframe, setTimeframe] = useState<TimeframeKey>(() => settings.timeframe)
   const [activeSignal, setActiveSignal] = useState<SignalItem | null>(null)
@@ -635,6 +637,35 @@ export default function App() {
 
   return (
     <div className="app">
+      {!desktop && tab !== 'chat' ? (
+        <header className="mobile-topbar">
+          <TopBar
+            presence={presence}
+            status={status}
+            authed={!!auth.session}
+            photo={avatar.photo}
+            name={feed.name}
+            isAdmin={auth.isAdmin}
+            desktop={false}
+            onOpenRanking={() => setRankingOpen(true)}
+            onLogin={openAuth}
+            onOpenProfile={() => {
+              if (!auth.session) {
+                openAuth()
+                return
+              }
+              setProfileTarget({
+                author: auth.session.nickname,
+                avatarUrl: avatar.photo,
+                isAdmin: auth.isAdmin,
+                isMember: isMember ?? undefined,
+                joinedAt: auth.session.createdAt,
+                mine: true,
+              })
+            }}
+          />
+        </header>
+      ) : null}
       <div className="split">
         <ChartScreen
           instId={instId}
@@ -715,6 +746,9 @@ export default function App() {
           onOpenPoll={requestPoll}
           stale={feed.stale}
           onRetryLoad={feed.reload}
+          rankingOpen={rankingOpen}
+          onOpenRanking={() => setRankingOpen(true)}
+          onCloseRanking={() => setRankingOpen(false)}
         />
         {!desktop ? settingsScreen('pane', tab !== 'settings') : null}
         <PredictScreen

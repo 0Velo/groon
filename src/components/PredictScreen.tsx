@@ -161,7 +161,7 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
 
   return (
     <section className={cn('pane predict-pane', hidden && 'is-hidden')} aria-hidden={hidden || undefined}>
-      <header className="predict-head">
+      <header className={cn('predict-head', !desktop && !isAdmin && 'is-mobile-hidden')}>
         <div className="predict-head-main">
           {desktop ? (
             <button type="button" className="icon-btn predict-back" onClick={onBack} aria-label="채팅으로">
@@ -348,6 +348,12 @@ function WalletCard({
             onClick={onToggleRounds}
           >
             <span className="streak-label">{streak}연승</span>
+            <span className="streak-dots" aria-hidden="true">
+              {Array.from({ length: 5 }, (_, index) => {
+                const state = rounds[index]?.state
+                return <i key={index} className={cn('sdot', state === 'win' ? 'win' : state === 'lose' ? 'loss' : 'empty')} />
+              })}
+            </span>
             <span className="ps-sub">
               최근 5회 <ChevronDown className="streak-caret" size={12} strokeWidth={2.2} aria-hidden="true" />
             </span>

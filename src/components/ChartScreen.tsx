@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { RotateCw, X } from 'lucide-react'
+import { Pencil, RotateCw, X } from 'lucide-react'
 import targetIcon from '../assets/icons/target.png'
 import type { SignalItem, TimeframeKey } from '../lib/types'
 import { SYMBOLS, TIMEFRAMES, baseOf, fallbackPrice } from '../lib/symbols'
@@ -60,6 +60,7 @@ export function ChartScreen({
   const { prices, status, ensureTicker } = useMarket()
   const [pickerOpen, setPickerOpen] = useState(false)
   const [tfOpen, setTfOpen] = useState(false)
+  const [toolsOpen, setToolsOpen] = useState(false)
   const prediction = usePredictionShortcut(instId)
   // 차트 아래 호가 압력(매수·매도 잔량) + 펀딩비 — OKX REST 6초 갱신.
   const depth = useMarketDepth(instId, !hidden)
@@ -153,6 +154,12 @@ export function ChartScreen({
             <div className="quote-line">
               <span className="quote-price num">{price === undefined ? '—' : fmtPrice(price, precision)}</span>
               <span className={cn('quote-change num', changeTone)}>{ticker ? fmtPct(ticker.changePct) : '—'}</span>
+              {ticker ? (
+                <span className="quote-abs num">
+                  {ticker.last - ticker.open24h < 0 ? '-' : ticker.last - ticker.open24h > 0 ? '+' : ''}$
+                  {fmtPrice(Math.abs(ticker.last - ticker.open24h), precision)} (24h)
+                </span>
+              ) : null}
             </div>
           </div>
           {onShareSignal ? (
@@ -249,7 +256,7 @@ export function ChartScreen({
       </header>
 
       <div className="chart-body">
-        {state !== 'error' ? (
+        {state !== 'error' && toolsOpen ? (
           <DrawingToolbar
             tool={draw.tool}
             canUndo={draw.canUndo}
@@ -328,6 +335,15 @@ export function ChartScreen({
 
         <div className="chart-foot">
           <span className="chart-source">OKX 무기한 · {tfLabel}</span>
+          <button
+            type="button"
+            className={cn('chart-tools-toggle', toolsOpen && 'is-open')}
+            onClick={() => setToolsOpen((open) => !open)}
+            aria-expanded={toolsOpen}
+            aria-label="차트 도구 열기"
+          >
+            <Pencil size={14} strokeWidth={2} aria-hidden="true" />
+          </button>
           <LiveBadge status={status} />
         </div>
       </div>

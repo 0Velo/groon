@@ -2,8 +2,8 @@ export const FONT_STACK =
   "'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Apple SD Gothic Neo', system-ui, sans-serif"
 
 export const CHART_COLORS = {
-  up: '#0B7F49',
-  down: '#C9312F',
+  up: '#D92D3A',
+  down: '#1B6BD6',
   ema20: '#111111',
   ema200: '#9CA3AF',
   rsi: '#6B7280',

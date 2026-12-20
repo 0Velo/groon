@@ -1,4 +1,4 @@
-import { BarChart3, Target } from 'lucide-react'
+import { BarChart3, ImagePlus, Target } from 'lucide-react'
 import { Sheet } from './Sheet'
 
 interface ComposeSheetProps {
@@ -8,10 +8,12 @@ interface ComposeSheetProps {
   onSignal: () => void
   /** 투표 만들기 — 투표 작성 시트로. */
   onPoll: () => void
+  /** 사진 첨부 — 파일 선택기를 연다. */
+  onAttach?: () => void
 }
 
 /** 피드 `＋` 버튼이 여는 올리기 시트 — 타점 올리기 / 투표 만들기 (v0.9.0). */
-export function ComposeSheet({ open, onClose, onSignal, onPoll }: ComposeSheetProps) {
+export function ComposeSheet({ open, onClose, onSignal, onPoll, onAttach }: ComposeSheetProps) {
   const pick = (next: () => void) => {
     onClose()
     next()
@@ -37,6 +39,17 @@ export function ComposeSheet({ open, onClose, onSignal, onPoll }: ComposeSheetPr
             <span>질문과 선택지를 올려 회원들에게 물어봐요</span>
           </span>
         </button>
+        {onAttach ? (
+          <button type="button" className="compose-choice" onClick={() => pick(onAttach)} aria-label="사진 올리기">
+            <span className="compose-choice-icon" aria-hidden="true">
+              <ImagePlus size={20} strokeWidth={1.9} />
+            </span>
+            <span className="compose-choice-text">
+              <b>사진 올리기</b>
+              <span>차트 캡처나 사진을 피드에 올려요</span>
+            </span>
+          </button>
+        ) : null}
       </div>
     </Sheet>
   )

@@ -90,6 +90,7 @@ export function PriceChart({
   const candleRef = useRef<ISeriesApi<'Candlestick'> | null>(null)
   const ema20Ref = useRef<ISeriesApi<'Line'> | null>(null)
   const ema200Ref = useRef<ISeriesApi<'Line'> | null>(null)
+  const volumeRef = useRef<ISeriesApi<'Histogram'> | null>(null)
   const rsiRef = useRef<ISeriesApi<'Line'> | null>(null)
   const levelLinesRef = useRef<IPriceLine[]>([])
   const signalLinesRef = useRef<IPriceLine[]>([])
@@ -124,7 +125,7 @@ export function PriceChart({
       rightPriceScale: {
         borderColor: CHART_COLORS.border,
         minimumWidth: PRICE_SCALE_WIDTH,
-        scaleMargins: { top: 0.1, bottom: 0.08 },
+        scaleMargins: { top: 0.1, bottom: 0.2 },
       },
       timeScale: {
         visible: false,
@@ -225,6 +226,14 @@ export function PriceChart({
       crosshairMarkerVisible: false,
     })
 
+    const volume = chart.addHistogramSeries({
+      priceScaleId: '',
+      priceFormat: { type: 'volume' },
+      priceLineVisible: false,
+      lastValueVisible: false,
+    })
+    volume.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } })
+
     const rsi = rsiChart.addLineSeries({
       color: CHART_COLORS.rsi,
       lineWidth: 1,
@@ -257,6 +266,7 @@ export function PriceChart({
     candleRef.current = candlesSeries
     ema20Ref.current = ema20
     ema200Ref.current = ema200
+    volumeRef.current = volume
     rsiRef.current = rsi
 
     return () => {
@@ -269,6 +279,7 @@ export function PriceChart({
       candleRef.current = null
       ema20Ref.current = null
       ema200Ref.current = null
+      volumeRef.current = null
       rsiRef.current = null
       levelLinesRef.current = []
       signalLinesRef.current = []
@@ -293,6 +304,13 @@ export function PriceChart({
     mirrorCandle(mainHostRef.current, formingRef.current)
     ema20Ref.current?.setData(analysis.ema20.map((point) => ({ time: point.time as UTCTimestamp, value: point.value })))
     ema200Ref.current?.setData(analysis.ema200.map((point) => ({ time: point.time as UTCTimestamp, value: point.value })))
+    volumeRef.current?.setData(
+      candles.map((candle) => ({
+        time: candle.time as UTCTimestamp,
+        value: candle.volume,
+        color: candle.close >= candle.open ? 'rgba(217, 45, 58, 0.42)' : 'rgba(27, 107, 214, 0.42)',
+      })),
+    )
     // Pad the first 14 bars so the RSI pane shares the candle index space.
     const rsiByTime = new Map(analysis.rsi.map((point) => [point.time, point.value]))
     rsiRef.current?.setData(

@@ -1,7 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, ChevronRight, CornerUpLeft, Plus, X } from 'lucide-react'
-import settingsIcon from '../assets/icons/settings.png'
-import photoIcon from '../assets/icons/photo.png'
+import { ArrowDown, ChevronRight, CornerUpLeft, Plus, X } from 'lucide-react'
 import type { FeedItem, QuoteRef, SignalItem, SocketStatus } from '../lib/types'
 import { cn } from '../lib/format'
 import { copySourceOf, isCopyOf, isOpenSignal } from '../lib/signal'
@@ -21,7 +19,6 @@ import { useNow, useOnline } from '../hooks/useUi'
 import type { PresenceState } from '../hooks/usePresence'
 import { Avatar } from './Avatar'
 import { ChatRow } from './ChatRow'
-import { LiveBadge } from './LiveBadge'
 import { LoadBanner } from './LoadBanner'
 import { PollCard } from './PollCard'
 import { SignalCard } from './SignalCard'
@@ -37,6 +34,7 @@ import { RankingSheet } from './RankingSheet'
 import { TickerStrip } from './TickerStrip'
 import { EventSheet } from './EventSheet'
 import { ComposeSheet } from './ComposeSheet'
+import { TopBar } from './TopBar'
 
 type Filter = 'all' | 'following' | 'signal' | 'chat' | 'poll'
 
@@ -106,6 +104,10 @@ interface FeedScreenProps {
   onRetryLoad?: () => void
   /** 피드 조회가 폴백(로컬)으로 떨어졌는가 — 배너를 띄우는 기준. */
   stale?: boolean
+  /** 상단 랭킹 시트 — App 의 공용 헤더와 같은 상태를 쓴다. */
+  rankingOpen?: boolean
+  onOpenRanking?: () => void
+  onCloseRanking?: () => void
 }
 
 export function FeedScreen({
@@ -141,6 +143,9 @@ export function FeedScreen({
   onOpenPoll,
   onRetryLoad,
   stale = false,
+  rankingOpen: rankingOpenProp,
+  onOpenRanking: onOpenRankingProp,
+  onCloseRanking: onCloseRankingProp,
 }: FeedScreenProps) {
   const { prices } = useMarket()
   const now = useNow()
@@ -155,7 +160,10 @@ export function FeedScreen({
   const [pendingImage, setPendingImage] = useState<PreparedImage | null>(null)
   const [preparingImage, setPreparingImage] = useState(false)
   const [commentItem, setCommentItem] = useState<FeedItem | null>(null)
-  const [rankingOpen, setRankingOpen] = useState(false)
+  const [rankingLocalOpen, setRankingLocalOpen] = useState(false)
+  const rankingOpen = rankingOpenProp ?? rankingLocalOpen
+  const openRanking = onOpenRankingProp ?? (() => setRankingLocalOpen(true))
+  const closeRanking = onCloseRankingProp ?? (() => setRankingLocalOpen(false))
   const [onlineOpen, setOnlineOpen] = useState(false)
   const [eventOpen, setEventOpen] = useState(false)
   const [composeOpen, setComposeOpen] = useState(false)
@@ -483,49 +491,25 @@ export function FeedScreen({
   return (
     <section className={cn('pane feed-pane', hidden && 'is-hidden')} aria-hidden={hidden || undefined}>
       <header className="feed-head">
-        <div className="toprow">
-          <h1 className="brand">Groon</h1>
-          <div className="top-right">
-            {desktop && onPredict ? (
-              <button type="button" className="top-pill" onClick={onPredict} aria-label="예측">
-                예측
-              </button>
-            ) : null}
-            <button type="button" className="top-pill" onClick={() => setRankingOpen(true)} aria-label="오늘의 랭킹 보기">
-              랭킹
-            </button>
-            <LiveBadge
-              status={presence.status ?? status}
-              count={presence.count}
-              avatars={presence.users.map((member) => member.avatarUrl)}
-              // 명단이 실제로 있을 때만 버튼 — 연결 중·오프라인엔 표시 전용.
-              onClick={presence.status === 'open' && presence.count !== null ? () => setOnlineOpen(true) : undefined}
-            />
-            {desktop ? (
-              <button type="button" className="icon-btn" onClick={onSettings} aria-label="설정">
-                <img className="icon-btn-icon" src={settingsIcon} alt="" aria-hidden="true" width={20} height={20} draggable={false} />
-              </button>
-            ) : null}
-            {authed ? (
-              <button
-                type="button"
-                className="avatar-btn"
-                onClick={() =>
-                  onOpenProfile
-                    ? onOpenProfile({ author: name, avatarUrl: photo, isAdmin, mine: true })
-                    : onSettings()
-                }
-                aria-label="내 프로필"
-              >
-                <Avatar name={name} size={30} mine photo={photo} />
-              </button>
-            ) : (
-              <button type="button" className="login-pill" onClick={onLogin}>
-                로그인
-              </button>
-            )}
-          </div>
-        </div>
+        <TopBar
+          presence={presence}
+          status={status}
+          authed={authed}
+          photo={photo}
+          name={name}
+          isAdmin={isAdmin}
+          desktop={desktop}
+          onOpenRanking={openRanking}
+          onOpenOnline={() => setOnlineOpen(true)}
+          onLogin={onLogin}
+          onOpenProfile={() =>
+            onOpenProfile
+              ? onOpenProfile({ author: name, avatarUrl: photo, isAdmin, mine: true })
+              : onSettings()
+          }
+          onSettings={desktop ? onSettings : undefined}
+          onPredict={desktop ? onPredict : undefined}
+        />
         <div className="filter-row" role="tablist" aria-label="피드 필터">
           {FILTER_TABS.map((tab) => (
             <button
@@ -759,8 +743,8 @@ export function FeedScreen({
         name={name}
         follows={follows}
         onToggleFollow={onToggleFollow}
-        onClose={() => setRankingOpen(false)}
-        onOpenProfile={(target) => { setRankingOpen(false); onOpenProfile?.(target) }}
+        onClose={closeRanking}
+        onOpenProfile={(target) => { closeRanking(); onOpenProfile?.(target) }}
       />
       <EventSheet open={eventOpen} onClose={() => setEventOpen(false)} />
       <ComposeSheet
@@ -768,6 +752,13 @@ export function FeedScreen({
         onClose={() => setComposeOpen(false)}
         onSignal={onShareSignal}
         onPoll={() => onOpenPoll?.()}
+        onAttach={() => {
+          if (onRequireLogin?.()) {
+            onGuestAttach?.()
+            return
+          }
+          fileRef.current?.click()
+        }}
       />
       <SignalManageSheet
         signal={manageSignal}
@@ -834,23 +825,20 @@ export function FeedScreen({
           </div>
         ) : null}
         <div className="composer-row">
-          <button type="button" className="plus-btn" onClick={() => setComposeOpen(true)} aria-label="타점·투표 작성">
-            <Plus size={22} strokeWidth={1.9} aria-hidden="true" />
-          </button>
           <button
             type="button"
-            className="attach-btn"
-            aria-label="사진 첨부"
-            disabled={preparingImage}
-            onClick={() => {
-              if (onRequireLogin?.()) {
-                onGuestAttach?.()
-                return
-              }
-              fileRef.current?.click()
-            }}
+            className="composer-avatar"
+            onClick={() =>
+              onOpenProfile
+                ? onOpenProfile({ author: name, avatarUrl: photo, isAdmin, mine: true })
+                : undefined
+            }
+            aria-label="내 프로필 보기"
           >
-            <img className="attach-icon" src={photoIcon} alt="" aria-hidden="true" width={19} height={19} draggable={false} />
+            <Avatar name={name} size={40} mine photo={photo} />
+          </button>
+          <button type="button" className="plus-btn" onClick={() => setComposeOpen(true)} aria-label="타점·투표·사진 올리기">
+            <Plus size={22} strokeWidth={1.9} aria-hidden="true" />
           </button>
           <input
             ref={fileRef}
@@ -914,8 +902,8 @@ export function FeedScreen({
                 if (stickRef.current) pinToBottom()
               }, 250)
             }}
-            placeholder="메시지"
-            aria-label="메시지"
+            placeholder="타점이나 생각 남기기"
+            aria-label="타점이나 생각 남기기"
             enterKeyHint="send"
             maxLength={280}
             autoComplete="off"
@@ -930,7 +918,7 @@ export function FeedScreen({
             // the button mid-tap on Android/Chromium and swallows the tap.
             onMouseDown={(event) => event.preventDefault()}
           >
-            <ArrowUp size={17} strokeWidth={2.4} aria-hidden="true" />
+            게시
           </button>
         </div>
       </form>

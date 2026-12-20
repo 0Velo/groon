@@ -49,7 +49,7 @@ export function SocialBar({ likeCount, liked, commentCount, onLike, onComments, 
             </span>
           ) : null}
         </span>
-        {likeCount > 0 ? <span className="num count-roll" key={likeCount}>{likeCount}</span> : null}
+        <span className="num count-roll" key={likeCount}>{likeCount}</span>
       </button>
       <button
         type="button"
@@ -58,7 +58,7 @@ export function SocialBar({ likeCount, liked, commentCount, onLike, onComments, 
         onClick={stop(onComments)}
       >
         <MessageCircle size={15} strokeWidth={2} aria-hidden="true" />
-        {commentCount > 0 ? <span className="num count-roll" key={commentCount}>{commentCount}</span> : null}
+        <span className="num count-roll" key={commentCount}>{commentCount}</span>
       </button>
     </div>
   )
