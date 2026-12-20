@@ -40,6 +40,24 @@ html,
 body,
 #root {
   height: 100%;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+/* v0.9.3 — iOS는 user-scalable=no를 무시하고 핀치 확대하며, 예측 스크롤 영역이 가로로
+   밀리면 화면 왼쪽이 잘려 보인다(IMG_0328). 셸은 세로 팬만 허용해 핀치 줌·가로 스와이프를 막는다.
+   차트 캔버스는 자체 touch-action:none이라 드래그·크로스헤어는 그대로 동작한다. */
+html,
+body,
+#root,
+.app-shell {
+  touch-action: pan-y;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
@@ -114,9 +132,13 @@ a {
 .app {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 100%;
   height: var(--vvh, 100dvh);
   background: var(--bg);
   overflow: hidden;
+  overflow-x: hidden;
+  touch-action: pan-y;
 }
 
 .split {

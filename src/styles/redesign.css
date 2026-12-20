@@ -1307,6 +1307,9 @@ body {
 }
 
 .predict-more {
+  /* v0.9.3 — width:100% + 좌우 16px 여백이 부모 폭을 16px 넘어가 .predict-scroll에
+     가로 스크롤을 만들고 예측 화면이 왼쪽으로 밀려 잘렸다(IMG_0328). 여백 안으로 가둔다. */
+  width: calc(100% - 32px);
   margin: 12px 16px 0;
   border-radius: 10px;
   background: var(--surface-2);

@@ -9,6 +9,21 @@ if (import.meta.env.PROD) {
   window.addEventListener('load', () => void registerServiceWorker())
 }
 
+// v0.9.3 — iOS Safari는 viewport의 user-scalable=no를 무시하고 핀치 확대한다.
+// 두 손가락 제스처만 막고, 차트 캔버스의 한 손가락 드래그·크로스헤어는 그대로 둔다.
+if (typeof document !== 'undefined') {
+  const blockGesture = (event: Event) => event.preventDefault()
+  document.addEventListener('gesturestart', blockGesture, { passive: false })
+  document.addEventListener('gesturechange', blockGesture, { passive: false })
+  document.addEventListener(
+    'touchmove',
+    (event) => {
+      if (event.touches.length > 1) event.preventDefault()
+    },
+    { passive: false },
+  )
+}
+
 const host = document.getElementById('root')
 if (!host) throw new Error('#root is missing')
 

@@ -556,7 +556,7 @@ body,
 .is-mobile-hidden { display: none; }
 
 .predict-pane { background: #ffffff; }
-.predict-scroll { padding: 0 0 calc(24px + env(safe-area-inset-bottom)); }
+.predict-scroll { padding: 0 0 calc(24px + env(safe-area-inset-bottom)); overflow-x: hidden; }
 
 .wallet-card {
   margin: 0;
@@ -1013,3 +1013,24 @@ body,
 .w-pts-right span { display: block; color: var(--text-3); font-size: 12.5px; }
 .w-pts-right b { display: block; margin-top: 2px; font-size: 14px; font-weight: 700; }
 .w-recent-head button { color: var(--text-3); font-size: 12.5px; font-weight: 600; padding: 6px 0; }
+
+/* ---------------------------------------------------------------- mobile touch & iOS zoom guard (v0.9.3)
+   iOS Safari는 포커스된 입력창의 글자가 16px 미만이면 화면을 강제로 확대하고,
+   user-scalable=no도 핀치 줌에는 무시한다. 모바일에서는 모든 텍스트 입력을 16px로 올려
+   자동 확대를 막고, 가로로 넘치던 부분(예측 더 보기)은 폭 안으로 가둔다. */
+@media (max-width: 1023px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  .manage-pct-input {
+    width: 84px;
+    padding: 0 20px 0 8px;
+  }
+
+  .pred-custom-input::placeholder {
+    font-size: 13px;
+  }
+}
