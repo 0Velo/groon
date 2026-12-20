@@ -1,11 +1,40 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { supabase } from '../lib/supabase'
 import { newId } from '../lib/store'
 import type { FeedComment, PollTally } from '../lib/types'
+import { LikeBook, likeStateOf, type LikeError, type LikeResult, type LikeRow, type LikeState, type LikeTransport } from './feed/likes'
 
-export interface LikeState { count: number; mine: boolean }
+export type { LikeState }
 
-interface LikeRow { item_id: string; user_id: string }
+const localLikeTransport: LikeTransport = {
+  async insert(itemId, nickname) {
+    const local = readLocal()
+    local.likes[itemId] = [...new Set([...(local.likes[itemId] ?? []), nickname])]
+    writeLocal(local)
+    return { error: null }
+  },
+  async remove(itemId, nickname) {
+    const local = readLocal()
+    const names = new Set(local.likes[itemId] ?? [])
+    names.delete(nickname)
+    local.likes[itemId] = [...names]
+    writeLocal(local)
+    return { error: null }
+  },
+}
+
+const remoteLikeTransport: LikeTransport = {
+  async insert(itemId, uid): Promise<LikeResult> {
+    if (!supabase) return { error: { message: '서버에 연결되어 있지 않아요' } }
+    const { error } = await supabase.from('feed_likes').insert({ item_id: itemId, user_id: uid })
+    return { error: (error as LikeError | null) ?? null }
+  },
+  async remove(itemId, uid): Promise<LikeResult> {
+    if (!supabase) return { error: { message: '서버에 연결되어 있지 않아요' } }
+    const { error } = await supabase.from('feed_likes').delete().eq('item_id', itemId).eq('user_id', uid)
+    return { error: (error as LikeError | null) ?? null }
+  },
+}
 interface CommentRow {
   id: string; item_id: string; author: string
   author_avatar: string | null; author_is_admin: boolean | null
@@ -56,7 +85,11 @@ function rowToComment(r: CommentRow): FeedComment {
 }
 
 export function useSocial(itemIds: string[], name: string, photo: string | null, isAdmin: boolean) {
-  const [likes, setLikes] = useState<Record<string, LikeState>>({})
+  // 좋아요는 LikeBook(Set 기반) 하나가 관리한다 — 연타 잠금·중복 제거·Realtime 멱등.
+  const bookRef = useRef<LikeBook | null>(null)
+  if (!bookRef.current) bookRef.current = new LikeBook()
+  const book = bookRef.current
+  const likerMap = useSyncExternalStore(book.subscribe, book.getSnapshot, book.getSnapshot)
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({})
   const [pollVotes, setPollVotes] = useState<Record<string, PollTally>>({})
   const [userId, setUserId] = useState<string | null>(null)
@@ -64,6 +97,13 @@ export function useSocial(itemIds: string[], name: string, photo: string | null,
   const userIdRef = useRef<string | null>(null)
   userIdRef.current = userId
   const nameRef = useRef(name); nameRef.current = name
+  // 카운트 = 좋아요 누른 사람 Set 크기, 내 하트 = 그 Set 에 내 key 가 있는지.
+  const viewerKey = supabase ? userId : name
+  const likes = useMemo(() => {
+    const out: Record<string, LikeState> = {}
+    for (const [id, keys] of Object.entries(likerMap)) out[id] = likeStateOf(keys, viewerKey)
+    return out
+  }, [likerMap, viewerKey])
 
   // Current user id (server mode).
   useEffect(() => {
@@ -76,14 +116,15 @@ export function useSocial(itemIds: string[], name: string, photo: string | null,
 
   const applyLocal = useCallback(() => {
     const local = readLocal()
-    const nextLikes: Record<string, LikeState> = {}
-    for (const [id, names] of Object.entries(local.likes)) {
-      nextLikes[id] = { count: names.length, mine: names.includes(nameRef.current) }
+    const rows: LikeRow[] = []
+    for (const [itemId, names] of Object.entries(local.likes)) {
+      for (const user_id of new Set(names ?? [])) rows.push({ item_id: itemId, user_id })
     }
+    book.replaceFromRows(rows, Object.keys(local.likes))
     const counts: Record<string, number> = {}
     for (const c of local.comments) counts[c.itemId] = (counts[c.itemId] ?? 0) + 1
-    setLikes(nextLikes); setCommentCounts(counts); setPollVotes(local.polls ?? {})
-  }, [])
+    setCommentCounts(counts); setPollVotes(local.polls ?? {})
+  }, [book])
 
   // Load counts for visible items.
   useEffect(() => {
@@ -99,14 +140,8 @@ export function useSocial(itemIds: string[], name: string, photo: string | null,
       ])
       if (!alive) return
       if (!likeRes.error && likeRes.data) {
-        const next: Record<string, LikeState> = {}
-        for (const row of likeRes.data as LikeRow[]) {
-          const cur = next[row.item_id] ?? { count: 0, mine: false }
-          cur.count += 1
-          if (row.user_id === userIdRef.current) cur.mine = true
-          next[row.item_id] = cur
-        }
-        setLikes((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, next[id] ?? { count: 0, mine: false }])) }))
+        // 행이 중복돼 와도 Set 이 한 번만 세고, 진행 중인 글은 낙관적 상태를 유지한다.
+        book.replaceFromRows(likeRes.data as LikeRow[], ids)
       }
       if (!commentRes.error && commentRes.data) {
         const counts: Record<string, number> = {}
@@ -124,7 +159,7 @@ export function useSocial(itemIds: string[], name: string, photo: string | null,
       }
     })()
     return () => { alive = false }
-  }, [idsKey, userId, applyLocal])
+  }, [idsKey, userId, applyLocal, book])
 
   // Realtime like/comment changes.
   useEffect(() => {
@@ -132,21 +167,14 @@ export function useSocial(itemIds: string[], name: string, photo: string | null,
     if (!client) return
     const channel = client
       .channel('feed-social-changes')
+      // 좋아요는 사용자 id 를 Set 에 넣고 빼는 멱등 연산 — 내 에코·중복 이벤트가 와도 카운트가 안 뛴다.
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'feed_likes' }, (p) => {
         const row = p.new as LikeRow
-        if (row.user_id === userIdRef.current) return // optimistic already applied
-        setLikes((prev) => {
-          const cur = prev[row.item_id] ?? { count: 0, mine: false }
-          return { ...prev, [row.item_id]: { count: cur.count + 1, mine: cur.mine } }
-        })
+        if (row?.item_id && row?.user_id) book.addRemoteLiker(row.item_id, row.user_id)
       })
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'feed_likes' }, (p) => {
         const row = p.old as Partial<LikeRow>
-        if (!row.item_id || row.user_id === userIdRef.current) return
-        setLikes((prev) => {
-          const cur = prev[row.item_id!] ?? { count: 0, mine: false }
-          return { ...prev, [row.item_id!]: { count: Math.max(0, cur.count - 1), mine: cur.mine } }
-        })
+        if (row?.item_id && row?.user_id) book.removeRemoteLiker(row.item_id, row.user_id)
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'feed_comments' }, (p) => {
         const row = p.new as CommentRow
@@ -197,31 +225,21 @@ export function useSocial(itemIds: string[], name: string, photo: string | null,
       })
       .subscribe()
     return () => { void client.removeChannel(channel) }
-  }, [])
+  }, [book])
 
   const toggleLike = useCallback(async (itemId: string): Promise<boolean> => {
-    const cur = likes[itemId] ?? { count: 0, mine: false }
-    const next: LikeState = { count: Math.max(0, cur.count + (cur.mine ? -1 : 1)), mine: !cur.mine }
-    setLikes((prev) => ({ ...prev, [itemId]: next }))
     if (!supabase) {
-      const local = readLocal()
-      const names = new Set(local.likes[itemId] ?? [])
-      if (cur.mine) names.delete(nameRef.current); else names.add(nameRef.current)
-      local.likes[itemId] = [...names]; writeLocal(local)
-      return true
+      const out = await book.toggle(itemId, nameRef.current, localLikeTransport)
+      return out.ok
     }
     const uid = userIdRef.current
-    if (!uid) { setLikes((prev) => ({ ...prev, [itemId]: cur })); return false }
-    const { error } = cur.mine
-      ? await supabase.from('feed_likes').delete().eq('item_id', itemId).eq('user_id', uid)
-      : await supabase.from('feed_likes').insert({ item_id: itemId, user_id: uid })
-    if (error) {
-      setLikes((prev) => ({ ...prev, [itemId]: cur }))
-      toast(`좋아요를 반영하지 못했어요: ${error.message}`)
-      return false
+    if (!uid) return false
+    const out = await book.toggle(itemId, uid, remoteLikeTransport)
+    if (!out.ok && out.error) {
+      toast(`좋아요를 반영하지 못했어요: ${out.error.message ?? '잠시 후 다시 시도해 주세요'}`)
     }
-    return true
-  }, [likes])
+    return out.ok
+  }, [book])
 
   const loadComments = useCallback(async (itemId: string): Promise<FeedComment[]> => {
     if (!supabase) return readLocal().comments.filter((c) => c.itemId === itemId).sort((a, b) => a.createdAt - b.createdAt)
