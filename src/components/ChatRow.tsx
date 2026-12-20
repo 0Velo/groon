@@ -47,7 +47,8 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
   const viewerId = useId()
   // A plain message with no likes/comments keeps its action row collapsed so
   // consecutive short chats stay tight; hover, keyboard focus or a tap reveals it.
-  const quietSocial = likeCount === 0 && commentCount === 0
+  // v0.9.0 리디자인 — 좋아요·댓글 줄은 항상 보인다(접힌 점 메뉴 제거).
+  const quietSocial = false
   const [socialOpen, setSocialOpen] = useState(false)
 
   // Image viewer joins the dialog stack: Escape closes only the top layer,
@@ -153,7 +154,7 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
           onClick={onOpenProfile}
           aria-label={`${item.author} 프로필 보기`}
         >
-          <Avatar name={item.author} size={34} mine={mine} photo={photo} />
+          <Avatar name={item.author} size={40} mine={mine} photo={photo} />
         </button>
       )}
       <div className="chat-body">

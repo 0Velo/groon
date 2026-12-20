@@ -41,7 +41,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  timeframe: '15m',
+  timeframe: '5m',
   visibleTimeframes: [...DEFAULT_VISIBLE_TIMEFRAMES],
   showEma: true,
   showRsi: true,

@@ -57,17 +57,18 @@ export const BAR_SECONDS: Record<TimeframeKey, number> = {
   '1d': 86400, '2d': 172800, '3d': 259200, '1w': 604800, '1M': 2592000,
 }
 
-/** Every OKX candle timeframe, shortest first. */
+/** Every OKX candle timeframe, shortest first. v0.9.0 — 화면 표기는 한글(1분·5분·1시간·1일). */
 export const TIMEFRAMES: { key: TimeframeKey; label: string }[] = [
-  { key: '1m', label: '1m' }, { key: '3m', label: '3m' }, { key: '5m', label: '5m' },
-  { key: '15m', label: '15m' }, { key: '30m', label: '30m' },
-  { key: '1h', label: '1H' }, { key: '2h', label: '2H' }, { key: '4h', label: '4H' },
-  { key: '6h', label: '6H' }, { key: '12h', label: '12H' },
-  { key: '1d', label: '1D' }, { key: '2d', label: '2D' }, { key: '3d', label: '3D' },
-  { key: '1w', label: '1W' }, { key: '1M', label: '1M' },
+  { key: '1m', label: '1분' }, { key: '3m', label: '3분' }, { key: '5m', label: '5분' },
+  { key: '15m', label: '15분' }, { key: '30m', label: '30분' },
+  { key: '1h', label: '1시간' }, { key: '2h', label: '2시간' }, { key: '4h', label: '4시간' },
+  { key: '6h', label: '6시간' }, { key: '12h', label: '12시간' },
+  { key: '1d', label: '1일' }, { key: '2d', label: '2일' }, { key: '3d', label: '3일' },
+  { key: '1w', label: '1주' }, { key: '1M', label: '1개월' },
 ]
 
 export const ALL_TIMEFRAME_KEYS = TIMEFRAMES.map((t) => t.key)
-export const DEFAULT_VISIBLE_TIMEFRAMES: TimeframeKey[] = ['15m', '1h', '4h', '1d']
+/** v0.9.0 리디자인 — 기본 차트 바는 1분·5분·15분·1시간·1일. */
+export const DEFAULT_VISIBLE_TIMEFRAMES: TimeframeKey[] = ['1m', '5m', '15m', '1h', '1d']
 export const MIN_VISIBLE_TIMEFRAMES = 3
 export const MAX_VISIBLE_TIMEFRAMES = 8

@@ -71,7 +71,7 @@ export function PollCard({
           aria-label={`${poll.author} 프로필 보기`}
           onClick={onOpenProfile}
         >
-          <Avatar name={poll.author} size={24} mine={mine} photo={photo} />
+          <Avatar name={poll.author} size={36} mine={mine} photo={photo} />
           <span className="sig-author">{poll.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
           <ProfileBadge isAdmin={authorIsAdmin} isMember={authorIsMember} />
         </button>

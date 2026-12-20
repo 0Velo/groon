@@ -12,8 +12,8 @@
     "minimal-ui"
   ],
   "orientation": "portrait-primary",
-  "background_color": "#f2f2f7",
-  "theme_color": "#f2f2f7",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     {
       "src": "./icons/icon-192.png",
@@ -34,5 +34,5 @@
       "purpose": "maskable"
     }
   ],
-  "version": "0.8.10"
+  "version": "0.9.0"
 }

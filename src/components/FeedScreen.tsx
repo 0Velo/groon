@@ -1,10 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, CornerUpLeft, X } from 'lucide-react'
-import targetIcon from '../assets/icons/target.png'
-import predictIcon from '../assets/icons/predict.png'
-import trophyIcon from '../assets/icons/trophy.png'
+import { ArrowDown, ArrowUp, ChevronRight, CornerUpLeft, Plus, X } from 'lucide-react'
 import settingsIcon from '../assets/icons/settings.png'
-import pollIcon from '../assets/icons/poll.png'
 import photoIcon from '../assets/icons/photo.png'
 import type { FeedItem, QuoteRef, SignalItem, SocketStatus } from '../lib/types'
 import { cn } from '../lib/format'
@@ -28,7 +24,6 @@ import { ChatRow } from './ChatRow'
 import { LiveBadge } from './LiveBadge'
 import { LoadBanner } from './LoadBanner'
 import { PollCard } from './PollCard'
-import { Segmented } from './Segmented'
 import { SignalCard } from './SignalCard'
 import { prepareChatImage, type PreparedImage } from '../lib/image'
 import { useProfiles } from '../hooks/useProfiles'
@@ -39,8 +34,19 @@ import { useSocial } from '../hooks/useSocial'
 import { CommentsSheet } from './CommentsSheet'
 import { OnlineUsersSheet } from './OnlineUsersSheet'
 import { RankingSheet } from './RankingSheet'
+import { TickerStrip } from './TickerStrip'
+import { EventSheet } from './EventSheet'
+import { ComposeSheet } from './ComposeSheet'
 
-type Filter = 'all' | 'following' | 'chat' | 'signal'
+type Filter = 'all' | 'following' | 'signal' | 'chat' | 'poll'
+
+const FILTER_TABS: { value: Filter; label: string }[] = [
+  { value: 'all', label: '전체' },
+  { value: 'signal', label: '타점' },
+  { value: 'poll', label: '투표' },
+  { value: 'chat', label: '채팅' },
+  { value: 'following', label: '팔로잉' },
+]
 
 /** Snapshot shown in the quote row of a reply. */
 function quoteOf(item: FeedItem): QuoteRef {
@@ -68,6 +74,8 @@ interface FeedScreenProps {
   follows: FollowsState
   onToggleFollow: (author: string) => void
   onOpenSignal: (signal: SignalItem) => void
+  /** 상단 시세 스트립을 누르면 그 종목 차트로. */
+  onOpenSymbol?: (instId: string) => void
   onShareSignal: () => void
   onSettings: () => void
   /** 데스크탑: 오른쪽 예측 화면으로 전환 (모바일은 탭바). */
@@ -112,6 +120,7 @@ export function FeedScreen({
   follows,
   onToggleFollow,
   onOpenSignal,
+  onOpenSymbol,
   onShareSignal,
   onSettings,
   onPredict,
@@ -148,6 +157,8 @@ export function FeedScreen({
   const [commentItem, setCommentItem] = useState<FeedItem | null>(null)
   const [rankingOpen, setRankingOpen] = useState(false)
   const [onlineOpen, setOnlineOpen] = useState(false)
+  const [eventOpen, setEventOpen] = useState(false)
+  const [composeOpen, setComposeOpen] = useState(false)
   const [newBelow, setNewBelow] = useState(false)
   const social = useSocial(items.map((i) => i.id), name, photo, isAdmin)
   const requireAuth = () => {
@@ -228,13 +239,17 @@ export function FeedScreen({
       ? '팔로우한 트레이더의 글이 없습니다'
       : filter === 'signal'
         ? '아직 공유된 타점이 없습니다'
-        : '아직 글이 없습니다'
+        : filter === 'poll'
+          ? '아직 올라온 투표가 없습니다'
+          : '아직 글이 없습니다'
   const emptyHint =
     filter === 'following'
       ? '프로필이나 랭킹에서 팔로우를 눌러 모아 보세요'
       : filter === 'signal'
-        ? '타점 버튼으로 첫 진입 구간을 공유해보세요'
-        : '첫 메시지를 남겨 대화를 시작해보세요'
+        ? '＋ 버튼으로 첫 진입 구간을 공유해보세요'
+        : filter === 'poll'
+          ? '＋ 버튼으로 첫 투표를 만들어 보세요'
+          : '첫 메시지를 남겨 대화를 시작해보세요'
 
   // Other users' profile photos (guests included) + 운영자/가입회원 배지,
   // 모두 public_profiles 뷰 하나에서 온다.
@@ -468,67 +483,79 @@ export function FeedScreen({
   return (
     <section className={cn('pane feed-pane', hidden && 'is-hidden')} aria-hidden={hidden || undefined}>
       <header className="feed-head">
-        <div className="feed-title">
+        <div className="toprow">
           <h1 className="brand">Groon</h1>
-          <LiveBadge
-            status={presence.status ?? status}
-            count={presence.count}
-            // 명단이 실제로 있을 때만 버튼 — 연결 중·오프라인엔 표시 전용.
-            onClick={presence.status === 'open' && presence.count !== null ? () => setOnlineOpen(true) : undefined}
-          />
+          <div className="top-right">
+            {desktop && onPredict ? (
+              <button type="button" className="top-pill" onClick={onPredict} aria-label="예측">
+                예측
+              </button>
+            ) : null}
+            <button type="button" className="top-pill" onClick={() => setRankingOpen(true)} aria-label="오늘의 랭킹 보기">
+              랭킹
+            </button>
+            <LiveBadge
+              status={presence.status ?? status}
+              count={presence.count}
+              avatars={presence.users.map((member) => member.avatarUrl)}
+              // 명단이 실제로 있을 때만 버튼 — 연결 중·오프라인엔 표시 전용.
+              onClick={presence.status === 'open' && presence.count !== null ? () => setOnlineOpen(true) : undefined}
+            />
+            {desktop ? (
+              <button type="button" className="icon-btn" onClick={onSettings} aria-label="설정">
+                <img className="icon-btn-icon" src={settingsIcon} alt="" aria-hidden="true" width={20} height={20} draggable={false} />
+              </button>
+            ) : null}
+            {authed ? (
+              <button
+                type="button"
+                className="avatar-btn"
+                onClick={() =>
+                  onOpenProfile
+                    ? onOpenProfile({ author: name, avatarUrl: photo, isAdmin, mine: true })
+                    : onSettings()
+                }
+                aria-label="내 프로필"
+              >
+                <Avatar name={name} size={30} mine photo={photo} />
+              </button>
+            ) : (
+              <button type="button" className="login-pill" onClick={onLogin}>
+                로그인
+              </button>
+            )}
+          </div>
         </div>
-        <div className="feed-actions">
-          {desktop && onPredict ? (
-            <button type="button" className="rank-btn" onClick={onPredict} aria-label="예측">
-              <img className="rank-btn-icon" src={predictIcon} alt="" aria-hidden="true" width={16} height={16} draggable={false} />
-              <span>예측</span>
-            </button>
-          ) : null}
-          <button type="button" className="rank-btn" onClick={() => setRankingOpen(true)} aria-label="랭킹">
-            <img className="rank-btn-icon" src={trophyIcon} alt="" aria-hidden="true" width={16} height={16} draggable={false} />
-            <span>랭킹</span>
-          </button>
-          {desktop ? (
-            <button type="button" className="icon-btn" onClick={onSettings} aria-label="설정">
-              <img className="icon-btn-icon" src={settingsIcon} alt="" aria-hidden="true" width={20} height={20} draggable={false} />
-            </button>
-          ) : null}
-          {authed ? (
+        <div className="filter-row" role="tablist" aria-label="피드 필터">
+          {FILTER_TABS.map((tab) => (
             <button
+              key={tab.value}
               type="button"
-              className="avatar-btn"
-              onClick={() =>
-                onOpenProfile
-                  ? onOpenProfile({ author: name, avatarUrl: photo, isAdmin, mine: true })
-                  : onSettings()
-              }
-              aria-label="내 프로필"
+              role="tab"
+              aria-selected={filter === tab.value}
+              className={cn('ftab', filter === tab.value && 'active')}
+              onClick={() => setFilter(tab.value)}
             >
-              <Avatar name={name} size={30} mine photo={photo} />
+              {tab.label}
             </button>
-          ) : (
-            <button type="button" className="login-pill" onClick={onLogin}>
-              로그인
-            </button>
-          )}
+          ))}
         </div>
       </header>
 
-      <LoadBanner show={!online || stale} onRetry={onRetryLoad} />
+      <TickerStrip onOpenSymbol={onOpenSymbol} />
 
-      <div className="feed-filter">
-        <Segmented
-          label="피드 필터"
-          options={[
-            { value: 'all', label: '전체' },
-            { value: 'following', label: '팔로잉' },
-            { value: 'chat', label: '채팅' },
-            { value: 'signal', label: '타점' },
-          ]}
-          value={filter}
-          onChange={setFilter}
-        />
-      </div>
+      <button
+        type="button"
+        className="event-banner"
+        onClick={() => setEventOpen(true)}
+        aria-label="크리스마스 SOL 지급 이벤트 조건 확인"
+      >
+        <b>크리스마스 SOL 지급 이벤트</b>
+        <span>· 조건 확인</span>
+        <ChevronRight size={13} strokeWidth={2.4} aria-hidden="true" />
+      </button>
+
+      <LoadBanner show={!online || stale} onRetry={onRetryLoad} />
 
       <div className="feed-list" ref={listRef} onScroll={handleScroll}>
         {shown.length === 0 ? (
@@ -670,6 +697,7 @@ export function FeedScreen({
                 onLike={() => { if (!requireAuth()) void social.toggleLike(item.id) }}
                 onComments={() => setCommentItem(item)}
                 onReply={() => startReply(item)}
+                active={!hidden}
               />
             )
           })
@@ -733,6 +761,13 @@ export function FeedScreen({
         onToggleFollow={onToggleFollow}
         onClose={() => setRankingOpen(false)}
         onOpenProfile={(target) => { setRankingOpen(false); onOpenProfile?.(target) }}
+      />
+      <EventSheet open={eventOpen} onClose={() => setEventOpen(false)} />
+      <ComposeSheet
+        open={composeOpen}
+        onClose={() => setComposeOpen(false)}
+        onSignal={onShareSignal}
+        onPoll={() => onOpenPoll?.()}
       />
       <SignalManageSheet
         signal={manageSignal}
@@ -799,20 +834,8 @@ export function FeedScreen({
           </div>
         ) : null}
         <div className="composer-row">
-          <button type="button" className="share-btn" onClick={onShareSignal} aria-label="타점 공유">
-            <img className="share-icon" src={targetIcon} alt="" aria-hidden="true" width={18} height={18} draggable={false} />
-            타점
-          </button>
-          <button
-            type="button"
-            className="poll-btn"
-            onClick={() => {
-              if (onOpenPoll) onOpenPoll()
-            }}
-            aria-label="투표 만들기"
-          >
-            <img className="poll-icon" src={pollIcon} alt="" aria-hidden="true" width={16} height={16} draggable={false} />
-            투표
+          <button type="button" className="plus-btn" onClick={() => setComposeOpen(true)} aria-label="타점·투표 작성">
+            <Plus size={22} strokeWidth={1.9} aria-hidden="true" />
           </button>
           <button
             type="button"

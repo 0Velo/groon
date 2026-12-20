@@ -662,6 +662,7 @@ export default function App() {
           follows={follows}
           onToggleFollow={grantFollow}
           onOpenSignal={openSignal}
+          onOpenSymbol={(next) => { chooseSymbol(next); setTab('chart') }}
           onShareSignal={requestShare}
           onGuestAttach={() => {
             pendingActionRef.current = 'attach'

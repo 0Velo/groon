@@ -36,6 +36,53 @@ export function betMarketLabel(bet: MyBet): string {
   return bet.category ? categoryLabel(bet.category) : '예측'
 }
 
+/** 최근 회차 한 줄 — 예측 탭 상단 `최근 5회` 아코디언이 쓴다. */
+export interface RecentRound {
+  id: string
+  title: string
+  sideLabel: string
+  state: BetState
+  /** 돌려받은 P ÷ 건 P — 당첨 회차의 배수(예: 1.74x). 정산 전이면 null. */
+  multiple: number | null
+  amount: number
+  payout: number
+  createdAt: number
+}
+
+/** 정산된 베팅을 최신순으로 — 최근 N회 결과. */
+export function recentRounds(bets: MyBet[], limit = 5): RecentRound[] {
+  return bets
+    .filter((bet) => bet.settled)
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, limit)
+    .map((bet) => ({
+      id: bet.id,
+      title: bet.predictionTitle?.trim() || betMarketLabel(bet),
+      sideLabel: betSideLabel(bet),
+      state: betStateOf(bet),
+      multiple: bet.amount > 0 ? Math.max(0, bet.payout ?? 0) / bet.amount : null,
+      amount: bet.amount,
+      payout: Math.max(0, bet.payout ?? 0),
+      createdAt: bet.createdAt,
+    }))
+}
+
+/**
+ * 연속 적중 횟수 — 최신 정산부터 거슬러 올라가며 당첨이 이어지는 동안 센다.
+ * 환불(취소·단독 베팅)은 승리도 패배도 아니므로 건너뛴다.
+ */
+export function winStreak(bets: MyBet[]): number {
+  const settled = bets.filter((bet) => bet.settled).sort((a, b) => b.createdAt - a.createdAt)
+  let streak = 0
+  for (const bet of settled) {
+    const state = betStateOf(bet)
+    if (state === 'refund') continue
+    if (state === 'win') streak += 1
+    else break
+  }
+  return streak
+}
+
 /** 내역 시트 상단 3칸 — 건수·적중률·순손익은 모두 정산 기준이다. */
 export function summarizeBets(bets: MyBet[]): BetSummary {
   const summary: BetSummary = {

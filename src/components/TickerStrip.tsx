@@ -1,0 +1,59 @@
+import { useMarket } from '../hooks/useMarket'
+import { cn } from '../lib/format'
+
+interface TickerStripProps {
+  /** 시세를 누르면 그 종목 차트로 — 없으면 표시만. */
+  onOpenSymbol?: (instId: string) => void
+}
+
+const STRIP = [
+  { instId: 'BTC-USDT-SWAP', base: 'BTC' },
+  { instId: 'ETH-USDT-SWAP', base: 'ETH' },
+  { instId: 'SOL-USDT-SWAP', base: 'SOL' },
+]
+
+function compactPrice(value: number): string {
+  if (!isFinite(value) || value <= 0) return '—'
+  if (value >= 1000) return value.toLocaleString('en-US', { maximumFractionDigits: 0 })
+  if (value >= 1) return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  if (value >= 0.1) return value.toFixed(4)
+  return value.toFixed(5)
+}
+
+/** 피드 상단 한 줄 실시간 시세 스트립 — OKX 무기한(BTC·ETH·SOL). */
+export function TickerStrip({ onOpenSymbol }: TickerStripProps) {
+  const { prices } = useMarket()
+
+  return (
+    <div className="ticker" role="group" aria-label="실시간 시세">
+      {STRIP.map((item) => {
+        const ticker = prices[item.instId]
+        const tone = !ticker ? 'flat' : ticker.changePct > 0 ? 'up' : ticker.changePct < 0 ? 'down' : 'flat'
+        const body = (
+          <>
+            <b>{item.base}</b>
+            <span className="t-price num">{ticker ? compactPrice(ticker.last) : '—'}</span>
+            <span className={cn('t-pct num', tone)}>
+              {ticker ? `${ticker.changePct > 0 ? '+' : ''}${ticker.changePct.toFixed(1)}%` : ''}
+            </span>
+          </>
+        )
+        return onOpenSymbol ? (
+          <button
+            key={item.instId}
+            type="button"
+            className="tick"
+            aria-label={`${item.base} 시세, 차트 보기`}
+            onClick={() => onOpenSymbol(item.instId)}
+          >
+            {body}
+          </button>
+        ) : (
+          <span key={item.instId} className="tick">
+            {body}
+          </span>
+        )
+      })}
+    </div>
+  )
+}

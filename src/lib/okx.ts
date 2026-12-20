@@ -159,6 +159,88 @@ export async function fetchInstruments(): Promise<string[]> {
   return instIds
 }
 
+/**
+ * 펀딩비(소수 → %) — OKX 무기한 펀딩률. 없으면 null.
+ */
+export async function fetchFundingRate(instId: string): Promise<number | null> {
+  const data = await getJson<{ fundingRate?: string }[]>(
+    `/api/v5/public/funding-rate?instId=${encodeURIComponent(instId)}`,
+  )
+  const rate = Number(data?.[0]?.fundingRate)
+  return Number.isFinite(rate) ? rate * 100 : null
+}
+
+export interface OrderBookPressure {
+  buyPct: number
+  sellPct: number
+  /** 상·하위 20호가 잔량 — 기초자산 단위(계약 × ctVal). */
+  buyVol: number
+  sellVol: number
+}
+
+const CTVAL_CACHE_KEY = 'tcapp.ctval.v1'
+const CTVAL_FALLBACK: Record<string, number> = {
+  BTC: 0.01, ETH: 0.1, SOL: 1, XRP: 100, DOGE: 1000, BNB: 0.01, LINK: 1, AVAX: 1,
+}
+
+/** 계약 1장의 기초자산 수량(ctVal) — 24시간 캐시, 실패 시 알려진 값/1. */
+async function ctValOf(instId: string): Promise<number> {
+  const base = instId.split('-')[0]
+  let cache: Record<string, number> = {}
+  try {
+    const raw = localStorage.getItem(CTVAL_CACHE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as { at?: number; vals?: Record<string, number> }
+      if (parsed.at && Date.now() - parsed.at < 24 * 3_600_000 && parsed.vals) cache = parsed.vals
+    }
+  } catch {
+    /* cache is best-effort */
+  }
+  if (typeof cache[instId] === 'number' && cache[instId] > 0) return cache[instId]
+  try {
+    const data = await getJson<{ ctVal?: string }[]>(
+      `/api/v5/public/instruments?instType=SWAP&instId=${encodeURIComponent(instId)}`,
+    )
+    const val = Number(data?.[0]?.ctVal)
+    if (Number.isFinite(val) && val > 0) {
+      cache[instId] = val
+      try {
+        localStorage.setItem(CTVAL_CACHE_KEY, JSON.stringify({ at: Date.now(), vals: cache }))
+      } catch {
+        /* ignore */
+      }
+      return val
+    }
+  } catch {
+    /* fall through to the static table */
+  }
+  return CTVAL_FALLBACK[base] ?? 1
+}
+
+/** 호가 매수/매도 잔량 비율 — 상위 20호가. */
+export async function fetchOrderBook(instId: string): Promise<OrderBookPressure | null> {
+  const [book, ctVal] = await Promise.all([
+    getJson<{ bids?: string[][]; asks?: string[][] }[]>(
+      `/api/v5/market/books?instId=${encodeURIComponent(instId)}&sz=20`,
+    ),
+    ctValOf(instId),
+  ])
+  const row = book?.[0]
+  if (!row) return null
+  const sum = (levels?: string[][]) =>
+    (levels ?? []).reduce((total, level) => total + (Number(level[1]) || 0), 0) * ctVal
+  const buyVol = sum(row.bids)
+  const sellVol = sum(row.asks)
+  const total = buyVol + sellVol
+  if (!(total > 0)) return null
+  return {
+    buyPct: (buyVol / total) * 100,
+    sellPct: (sellVol / total) * 100,
+    buyVol,
+    sellVol,
+  }
+}
+
 /** One REST call: tickers for every SWAP, filtered to USDT coins we know. */
 export async function fetchAllTickers(known?: Set<string>): Promise<Ticker[]> {
   const data = await getJson<(RawTicker & { volCcy24h?: string })[]>('/api/v5/market/tickers?instType=SWAP')

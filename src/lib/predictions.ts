@@ -46,7 +46,16 @@ export {
 
 export { isSolAddress, feeRateOf, expectedPayout, multiplierOf, yesPercent } from './predictions/payout'
 
-export { betStateOf, isSettling, betSideLabel, betMarketLabel, summarizeBets } from './predictions/bets'
+export {
+  betStateOf,
+  isSettling,
+  betSideLabel,
+  betMarketLabel,
+  summarizeBets,
+  recentRounds,
+  winStreak,
+  type RecentRound,
+} from './predictions/bets'
 
 export {
   loadPredictionFeed,

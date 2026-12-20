@@ -1,18 +1,39 @@
-import chatIcon from '../assets/icons/chat.png'
-import predictIcon from '../assets/icons/predict.png'
-import chartIcon from '../assets/icons/chart.png'
-import settingsIcon from '../assets/icons/settings.png'
 import { cn } from '../lib/format'
 
 export type Tab = 'chat' | 'predict' | 'chart' | 'settings'
 
-/* v0.8.8 — 하단 탭 아이콘은 앱 전체와 같은 무광 3D 클레이 PNG 세트로.
-   비활성은 살짝 가라앉히고(채도·명도·크기), 활성은 선명하게 떠오른다. */
-const TABS: { key: Tab; label: string; icon: string }[] = [
-  { key: 'chat', label: '채팅', icon: chatIcon },
-  { key: 'predict', label: '예측', icon: predictIcon },
-  { key: 'chart', label: '차트', icon: chartIcon },
-  { key: 'settings', label: '설정', icon: settingsIcon },
+/* v0.9.0 리디자인 — 하단 탭은 얇은 라인 아이콘 + 피드/예측/차트/설정. */
+const ICON = {
+  chat: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-4.5v-6h-4v6H5.5A1.5 1.5 0 0 1 4 19v-8.5z" />
+    </svg>
+  ),
+  predict: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M8 4.5v15M8 4.5 5.2 7.6M8 4.5l2.8 3.1M16 19.5v-15M16 19.5l-2.8-3.1M16 19.5l2.8-3.1" />
+    </svg>
+  ),
+  chart: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 17.5l4.6-5.2 3.4 2.8L19.5 7" />
+      <path d="M4.5 20h15" />
+    </svg>
+  ),
+  settings: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 8V7a2 2 0 0 1 2-2h11v3" />
+      <rect x="4" y="8" width="16" height="12" rx="2.5" />
+      <path d="M16 14h1.5" />
+    </svg>
+  ),
+} as const
+
+const TABS: { key: Tab; label: string; icon: keyof typeof ICON }[] = [
+  { key: 'chat', label: '피드', icon: 'chat' },
+  { key: 'predict', label: '예측', icon: 'predict' },
+  { key: 'chart', label: '차트', icon: 'chart' },
+  { key: 'settings', label: '설정', icon: 'settings' },
 ]
 
 interface TabBarProps {
@@ -31,15 +52,9 @@ export function TabBar({ tab, onChange }: TabBarProps) {
           aria-current={tab === item.key ? 'page' : undefined}
           onClick={() => onChange(item.key)}
         >
-          <img
-            className="tab-icon"
-            src={item.icon}
-            alt=""
-            aria-hidden="true"
-            width={26}
-            height={26}
-            draggable={false}
-          />
+          <span className="tab-icon" aria-hidden="true">
+            {ICON[item.icon]}
+          </span>
           <span>{item.label}</span>
         </button>
       ))}

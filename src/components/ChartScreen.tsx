@@ -7,14 +7,22 @@ import { analyze } from '../lib/indicators'
 import { useCandles } from '../hooks/useCandles'
 import { useChartDrawings } from '../hooks/useChartDrawings'
 import { useMarket } from '../hooks/useMarket'
+import { useMarketDepth } from '../hooks/useMarketDepth'
 import { marketKindLabel, usePredictionShortcut } from '../hooks/usePredictionShortcut'
-import { cn, clamp, fmtPct, fmtPnl, fmtPrice, precisionFor } from '../lib/format'
+import { cn, fmtPct, fmtPnl, fmtPrice, precisionFor } from '../lib/format'
 import { pnlPct } from '../lib/signal'
 import { CoinPicker } from './CoinPicker'
 import { DrawingToolbar } from './DrawingToolbar'
 import { LiveBadge } from './LiveBadge'
 import { PriceChart } from './PriceChart'
 import { Sheet } from './Sheet'
+
+function fmtVol(value: number): string {
+  if (!isFinite(value)) return '—'
+  if (value >= 1000) return value.toLocaleString('en-US', { maximumFractionDigits: 0 })
+  if (value >= 1) return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return value.toLocaleString('en-US', { maximumFractionDigits: 4 })
+}
 
 interface ChartScreenProps {
   instId: string
@@ -53,6 +61,8 @@ export function ChartScreen({
   const [pickerOpen, setPickerOpen] = useState(false)
   const [tfOpen, setTfOpen] = useState(false)
   const prediction = usePredictionShortcut(instId)
+  // 차트 아래 호가 압력(매수·매도 잔량) + 펀딩비 — OKX REST 6초 갱신.
+  const depth = useMarketDepth(instId, !hidden)
 
   useEffect(() => {
     ensureTicker(instId)
@@ -103,13 +113,9 @@ export function ChartScreen({
 
   const changeTone = !ticker ? 'flat' : ticker.changePct > 0 ? 'up' : ticker.changePct < 0 ? 'down' : 'flat'
 
-  // 24h low–high rail with the live price as a dot (same source as the legend).
+  // 24h low–high used by the bottom stat strip.
   const low24 = ticker?.low24h ?? analysis.levels?.low
   const high24 = ticker?.high24h ?? analysis.levels?.high
-  const rangePos =
-    price !== undefined && low24 !== undefined && high24 !== undefined && high24 > low24
-      ? clamp(((price - low24) / (high24 - low24)) * 100, 0, 100)
-      : null
   const openSignal = signal && signal.status !== 'closed' ? signal : null
   const signalPnl = openSignal ? pnlPct(openSignal, price) : null
   const tfLabel = TIMEFRAMES.find((t) => t.key === timeframe)?.label ?? timeframe
@@ -141,8 +147,13 @@ export function ChartScreen({
 
         <div className="quote-row">
           <div className="quote">
-            <span className="quote-price num">{price === undefined ? '—' : fmtPrice(price, precision)}</span>
-            <span className={cn('quote-change num', changeTone)}>{ticker ? fmtPct(ticker.changePct) : '—'}</span>
+            <span className="chart-name">
+              {baseOf(instId)} / USDT <span className="perp">영구</span>
+            </span>
+            <div className="quote-line">
+              <span className="quote-price num">{price === undefined ? '—' : fmtPrice(price, precision)}</span>
+              <span className={cn('quote-change num', changeTone)}>{ticker ? fmtPct(ticker.changePct) : '—'}</span>
+            </div>
           </div>
           {onShareSignal ? (
             <button
@@ -176,20 +187,6 @@ export function ChartScreen({
                 →
               </span>
             </button>
-          </div>
-        ) : null}
-        {rangePos !== null && low24 !== undefined && high24 !== undefined ? (
-          <div
-            className="range24"
-            role="img"
-            aria-label={`24시간 범위 ${fmtPrice(low24, precision)} ~ ${fmtPrice(high24, precision)}, 현재 ${fmtPrice(price ?? 0, precision)}`}
-          >
-            <span className="range24-end num">{fmtPrice(low24, precision)}</span>
-            <span className="range24-track">
-              <span className="range24-fill" style={{ width: `${rangePos}%` }} />
-              <span className={cn('range24-dot', changeTone)} style={{ left: `${rangePos}%` }} />
-            </span>
-            <span className="range24-end num">{fmtPrice(high24, precision)}</span>
           </div>
         ) : null}
         <div className="tf-row">
@@ -332,6 +329,51 @@ export function ChartScreen({
         <div className="chart-foot">
           <span className="chart-source">OKX 무기한 · {tfLabel}</span>
           <LiveBadge status={status} />
+        </div>
+      </div>
+
+      <div className="chart-extra">
+        <div className="pressure">
+          <div className="pr-head">
+            <span>호가 압력</span>
+            <span className="pr-live">
+              <span className="live-dot" aria-hidden="true" />
+              실시간
+            </span>
+          </div>
+          <div className="pr-labels">
+            <span className="up num">매수 {depth.book ? Math.round(depth.book.buyPct) : '—'}%</span>
+            <span className="down num">매도 {depth.book ? Math.round(depth.book.sellPct) : '—'}%</span>
+          </div>
+          <div className="pr-bar" aria-hidden="true">
+            <div className="pc-buy" style={{ width: `${depth.book?.buyPct ?? 50}%` }} />
+            <div className="pc-sell" style={{ width: `${depth.book?.sellPct ?? 50}%` }} />
+          </div>
+          <div className="pr-vols">
+            <span>
+              매수 잔량 <b className="num">{depth.book ? fmtVol(depth.book.buyVol) : '—'}</b>
+            </span>
+            <span>
+              매도 잔량 <b className="num">{depth.book ? fmtVol(depth.book.sellVol) : '—'}</b>
+            </span>
+          </div>
+        </div>
+
+        <div className="stat-strip">
+          <div>
+            <span>24시간 고가</span>
+            <b className="num">{high24 !== undefined ? fmtPrice(high24, precision) : '—'}</b>
+          </div>
+          <div>
+            <span>24시간 저가</span>
+            <b className="num">{low24 !== undefined ? fmtPrice(low24, precision) : '—'}</b>
+          </div>
+          <div>
+            <span>펀딩비</span>
+            <b className={cn('num', depth.funding === null ? '' : depth.funding >= 0 ? 'up' : 'down')}>
+              {depth.funding === null ? '—' : `${depth.funding >= 0 ? '+' : ''}${depth.funding.toFixed(4)}%`}
+            </b>
+          </div>
         </div>
       </div>
       <Sheet open={tfOpen} title="타임프레임" onClose={() => setTfOpen(false)}>

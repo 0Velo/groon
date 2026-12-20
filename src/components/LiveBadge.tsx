@@ -10,20 +10,30 @@ const LABEL: Record<SocketStatus, string> = {
 interface LiveBadgeProps {
   status: SocketStatus
   /**
-   * Supabase Presence 접속 인원 — 값이 있고 채널이 열려 있으면 `온라인 N명`,
+   * Supabase Presence 접속 인원 — 값이 있고 채널이 열려 있으면 `N명 접속`,
    * 없으면(미연결) 기존 시세 소켓 상태 라벨을 그대로 쓴다.
    */
   count?: number | null
+  /** 상단 온라인 스택에 겹쳐 보여 줄 접속자 프로필 사진(최대 3장). */
+  avatars?: (string | null)[]
   /** 넘기면 접속자 목록을 여는 버튼이 된다. 없으면 지금처럼 표시 전용. */
   onClick?: () => void
 }
 
-export function LiveBadge({ status, count = null, onClick }: LiveBadgeProps) {
+export function LiveBadge({ status, count = null, avatars = [], onClick }: LiveBadgeProps) {
   const online = status === 'open' && typeof count === 'number'
-  const label = online ? `온라인 ${count}명` : LABEL[status]
+  const label = online ? `${count}명 접속` : LABEL[status]
+  const stack = online ? avatars.filter((url): url is string => !!url).slice(0, 3) : []
   const body = (
     <>
-      <span className="live-dot" aria-hidden="true" />
+      {stack.length > 0 ? (
+        <span className="online-stack" aria-hidden="true">
+          {stack.map((url, index) => (
+            <img key={`${url.slice(0, 24)}-${index}`} src={url} alt="" draggable={false} />
+          ))}
+        </span>
+      ) : null}
+      <span className={cn('live-dot', !online && 'live-dot--off')} aria-hidden="true" />
       <span className="live-label">{label}</span>
     </>
   )
@@ -33,7 +43,7 @@ export function LiveBadge({ status, count = null, onClick }: LiveBadgeProps) {
     return (
       <button
         type="button"
-        className={cn('live', `live--${status}`, 'live--action')}
+        className={cn('live', 'online-btn', `live--${status}`, 'live--action')}
         onClick={onClick}
         aria-label={`${label} — 접속자 목록 보기`}
         aria-haspopup="dialog"

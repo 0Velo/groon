@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronLeft } from 'lucide-react'
+import { ChevronDown, ChevronLeft } from 'lucide-react'
 import plusIcon from '../assets/icons/plus.png'
-import walletIcon from '../assets/icons/wallet.png'
 import historyIcon from '../assets/icons/history.png'
 import { cn } from '../lib/format'
 import { pushToast } from '../lib/toast'
@@ -10,7 +9,7 @@ import { useMarket } from '../hooks/useMarket'
 import { useOnline } from '../hooks/useUi'
 import { autoInstIdOf } from '../lib/autoMarket'
 import type { Prediction } from '../lib/predictions'
-import { fmtPoints, wonOf, type BetError, type MyBet, type PayoutError, type PointWallet } from '../lib/predictions'
+import { fmtPoints, recentRounds, winStreak, wonOf, type BetError, type MyBet, type PayoutError, type PointWallet, type RecentRound } from '../lib/predictions'
 import { LoadBanner } from './LoadBanner'
 import { PredictCard } from './PredictCard'
 import { BetHistorySheet, CreatePredictionSheet, PayoutSheet } from './PredictSheets'
@@ -47,12 +46,16 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
   const state = usePredictions(discordId, notify)
   const [payoutOpen, setPayoutOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
-  const [historyOpen, setHistoryOpen] = useState(false)
+  const [betHistoryOpen, setBetHistoryOpen] = useState(false)
+  const [roundsOpen, setRoundsOpen] = useState(false)
   const [onlyLive, setOnlyLive] = useState(false)
   const [retrying, setRetrying] = useState(false)
   const online = useOnline()
   const wallet = state.feed?.wallet ?? null
   const bets = state.feed?.bets ?? []
+  // 최근 5회 결과·연승 — 예측 탭 상단 요약(동그라미 없이 아코디언만).
+  const rounds = useMemo(() => recentRounds(bets, 5), [bets])
+  const streak = useMemo(() => winStreak(bets), [bets])
   // 시험(로컬) 모드는 목업 포인트로 바로 해 볼 수 있고, 서버 모드는 로그인 + 지갑이 필요하다.
   const canBet = state.mode === 'local' || (authed && !!wallet)
 
@@ -99,7 +102,7 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
       pushToast('로그인하면 내 베팅 내역을 볼 수 있어요')
       return
     }
-    setHistoryOpen(true)
+    setBetHistoryOpen(true)
   }
 
   const payoutError = async (input: { solAddress: string; points: number }): Promise<PayoutError | null> => {
@@ -185,6 +188,10 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
           wallet={wallet}
           bets={bets}
           authed={authed}
+          streak={streak}
+          rounds={rounds}
+          roundsOpen={roundsOpen}
+          onToggleRounds={() => setRoundsOpen((open) => !open)}
           onLogin={onRequireLogin}
           onPayout={openPayout}
           onHistory={openHistory}
@@ -262,7 +269,7 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
         ) : null}
       </div>
 
-      <BetHistorySheet open={historyOpen} bets={bets} now={state.now} onClose={() => setHistoryOpen(false)} />
+      <BetHistorySheet open={betHistoryOpen} bets={bets} now={state.now} onClose={() => setBetHistoryOpen(false)} />
       <PayoutSheet
         open={payoutOpen}
         wallet={wallet}
@@ -279,6 +286,10 @@ function WalletCard({
   wallet,
   bets,
   authed,
+  streak,
+  rounds,
+  roundsOpen,
+  onToggleRounds,
   onLogin,
   onPayout,
   onHistory,
@@ -286,6 +297,10 @@ function WalletCard({
   wallet: PointWallet | null
   bets: MyBet[]
   authed: boolean
+  streak: number
+  rounds: RecentRound[]
+  roundsOpen: boolean
+  onToggleRounds: () => void
   onLogin: () => void
   onPayout: () => void
   onHistory: () => void
@@ -293,33 +308,76 @@ function WalletCard({
   const showBalance = authed || !!wallet
   // 아직 정산 전인 베팅 수 — 버튼에 작게 붙여 내역이 있다는 걸 알린다.
   const pendingBets = bets.filter((bet) => !bet.settled).length
+  const pointsText = showBalance ? (wallet?.points ?? 0).toLocaleString('ko-KR') : '—'
   return (
     <div className={cn('wallet-card', !showBalance && 'is-guest')}>
-      <div className="wallet-top">
-        <span className="wallet-label">
-          <img className="wallet-icon" src={walletIcon} alt="" aria-hidden="true" width={15} height={15} draggable={false} />내 포인트
-        </span>
-        <span className="wallet-tags">
-          {wallet?.isMember ? <span className="wallet-tag">가입회원</span> : null}
-          {wallet?.hasTag ? <span className="wallet-tag wallet-tag--bitback">[비트백]</span> : null}
-        </span>
+      <div className="pred-summary">
+        <div className="pred-summary-left">
+          <div className="sec-lbl">예측 포인트</div>
+          <div className="ps-num num">
+            {showBalance ? (
+              <>
+                <span>{pointsText}</span>
+                <small>P</small>
+              </>
+            ) : (
+              <button type="button" className="wallet-login" onClick={onLogin}>
+                디스코드로 로그인
+              </button>
+            )}
+          </div>
+          <div className="ps-sub">
+            {wallet?.isMember ? <span className="wallet-tag">가입회원</span> : null}
+            {wallet?.hasTag ? <span className="wallet-tag wallet-tag--bitback">[비트백]</span> : null}
+            {showBalance ? (
+              <>
+                총 보유 <span className="num">{pointsText}P</span> · 50,000P = {wonOf(50_000).toLocaleString('ko-KR')}원
+              </>
+            ) : (
+              '로그인하면 포인트가 보여요'
+            )}
+          </div>
+        </div>
+        <div className="ps-right">
+          <button
+            type="button"
+            className="streak-toggle"
+            aria-expanded={roundsOpen}
+            aria-controls="roundHistory"
+            aria-label="최근 5회차 결과 펼치기"
+            onClick={onToggleRounds}
+          >
+            <span className="streak-label">{streak}연승</span>
+            <span className="ps-sub">
+              최근 5회 <ChevronDown className="streak-caret" size={12} strokeWidth={2.2} aria-hidden="true" />
+            </span>
+          </button>
+        </div>
       </div>
 
-      <div className="wallet-balance">
-        {showBalance ? (
-          <>
-            <b className="num">{(wallet?.points ?? 0).toLocaleString('ko-KR')}</b>
-            <span>P</span>
-          </>
-        ) : (
-          <button type="button" className="wallet-login" onClick={onLogin}>
-            디스코드로 로그인하면 포인트가 보여요
-          </button>
-        )}
-      </div>
+      {roundsOpen ? (
+        <div className="round-history" id="roundHistory" aria-label="최근 5회차 결과">
+          {rounds.length === 0 ? (
+            <p className="round-empty">아직 정산된 예측이 없어요</p>
+          ) : (
+            rounds.map((round) => (
+              <div key={round.id} className="r-row">
+                <span className="r-round">{round.sideLabel}</span>
+                <span className="r-mult">{round.title}</span>
+                {round.state === 'win' && round.multiple !== null ? (
+                  <span className="r-x num">{round.multiple.toFixed(2)}x</span>
+                ) : null}
+                <span className={cn('r-hit', round.state === 'win' ? 'on' : 'off')}>
+                  {round.state === 'win' ? '적중' : round.state === 'refund' ? '환불' : '미적중'}
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+      ) : null}
 
       <div className="wallet-foot">
-        <span className="wallet-rate">50,000P = {wonOf(50_000).toLocaleString('ko-KR')}원</span>
+        <span className="wallet-rate">수수료 5% · 파리뮤추얼</span>
         <div className="wallet-actions">
           <button type="button" className="wallet-mine" onClick={onHistory} aria-label={`내 베팅 내역${pendingBets > 0 ? ` · 진행 중 ${pendingBets}건` : ''}`}>
             <img className="wallet-mine-icon" src={historyIcon} alt="" aria-hidden="true" width={14} height={14} draggable={false} />
