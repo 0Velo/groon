@@ -643,26 +643,9 @@ export default function App() {
             presence={presence}
             status={status}
             authed={!!auth.session}
-            photo={avatar.photo}
-            name={feed.name}
-            isAdmin={auth.isAdmin}
             desktop={false}
             onOpenRanking={() => setRankingOpen(true)}
             onLogin={openAuth}
-            onOpenProfile={() => {
-              if (!auth.session) {
-                openAuth()
-                return
-              }
-              setProfileTarget({
-                author: auth.session.nickname,
-                avatarUrl: avatar.photo,
-                isAdmin: auth.isAdmin,
-                isMember: isMember ?? undefined,
-                joinedAt: auth.session.createdAt,
-                mine: true,
-              })
-            }}
           />
         </header>
       ) : null}

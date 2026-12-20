@@ -1,37 +1,33 @@
 import settingsIcon from '../assets/icons/settings.png'
 import type { SocketStatus } from '../lib/types'
 import type { PresenceState } from '../hooks/usePresence'
-import { Avatar } from './Avatar'
 import { LiveBadge } from './LiveBadge'
 
 interface TopBarProps {
   presence: PresenceState
   status: SocketStatus
   authed: boolean
-  photo: string | null
-  name: string
-  isAdmin?: boolean
   desktop: boolean
   onOpenRanking: () => void
   onOpenOnline?: () => void
   onLogin: () => void
-  onOpenProfile: () => void
   onSettings?: () => void
   onPredict?: () => void
 }
 
-/** 모든 탭이 공유하는 상단 헤더 — 워드마크 · 랭킹 · 접속자 아바타 스택 · 계정/로그인. */
+/**
+ * 모든 탭이 공유하는 상단 헤더 — 워드마크 · 랭킹 · 접속자 아바타 스택 · 로그인.
+ * 로그인 중에는 접속자 스택이 이미 내 프사를 함께 보여 주므로 우측 끝에
+ * 같은 프사를 한 번 더 두지 않는다(로그아웃 상태에서만 로그인 버튼).
+ */
 export function TopBar({
   presence,
   status,
   authed,
-  photo,
-  name,
   desktop,
   onOpenRanking,
   onOpenOnline,
   onLogin,
-  onOpenProfile,
   onSettings,
   onPredict,
 }: TopBarProps) {
@@ -58,15 +54,11 @@ export function TopBar({
             <img className="icon-btn-icon" src={settingsIcon} alt="" aria-hidden="true" width={20} height={20} draggable={false} />
           </button>
         ) : null}
-        {authed ? (
-          <button type="button" className="avatar-btn" onClick={onOpenProfile} aria-label="내 프로필">
-            <Avatar name={name} size={30} mine photo={photo} />
-          </button>
-        ) : (
+        {!authed ? (
           <button type="button" className="login-pill" onClick={onLogin}>
             로그인
           </button>
-        )}
+        ) : null}
       </div>
     </div>
   )

@@ -256,17 +256,6 @@ export function ChartScreen({
       </header>
 
       <div className="chart-body">
-        {state !== 'error' && toolsOpen ? (
-          <DrawingToolbar
-            tool={draw.tool}
-            canUndo={draw.canUndo}
-            hasDrawings={draw.drawings.length > 0}
-            hint={drawHint}
-            onTool={draw.setTool}
-            onUndo={draw.undo}
-            onClear={draw.clearAll}
-          />
-        ) : null}
         <div className="legend">
           {showEma ? (
             <>
@@ -335,15 +324,6 @@ export function ChartScreen({
 
         <div className="chart-foot">
           <span className="chart-source">OKX 무기한 · {tfLabel}</span>
-          <button
-            type="button"
-            className={cn('chart-tools-toggle', toolsOpen && 'is-open')}
-            onClick={() => setToolsOpen((open) => !open)}
-            aria-expanded={toolsOpen}
-            aria-label="차트 도구 열기"
-          >
-            <Pencil size={14} strokeWidth={2} aria-hidden="true" />
-          </button>
           <LiveBadge status={status} />
         </div>
       </div>
@@ -392,6 +372,32 @@ export function ChartScreen({
           </div>
         </div>
       </div>
+
+      {state !== 'error' ? (
+        <div className="chart-tools-dock">
+          {toolsOpen ? (
+            <DrawingToolbar
+              tool={draw.tool}
+              canUndo={draw.canUndo}
+              hasDrawings={draw.drawings.length > 0}
+              hint={drawHint}
+              onTool={draw.setTool}
+              onUndo={draw.undo}
+              onClear={draw.clearAll}
+            />
+          ) : null}
+          <button
+            type="button"
+            className={cn('chart-tools-toggle', toolsOpen && 'is-open')}
+            onClick={() => setToolsOpen((open) => !open)}
+            aria-expanded={toolsOpen}
+            aria-label={toolsOpen ? '차트 그리기 도구 닫기' : '차트 그리기 도구 열기'}
+          >
+            <Pencil size={16} strokeWidth={2} aria-hidden="true" />
+            <span>{toolsOpen ? '그리기 도구 닫기' : '차트에 그리기'}</span>
+          </button>
+        </div>
+      ) : null}
       <Sheet open={tfOpen} title="타임프레임" onClose={() => setTfOpen(false)}>
         <div className="tf-grid">
           {TIMEFRAMES.map((item) => (

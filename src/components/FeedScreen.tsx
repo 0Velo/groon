@@ -495,18 +495,10 @@ export function FeedScreen({
           presence={presence}
           status={status}
           authed={authed}
-          photo={photo}
-          name={name}
-          isAdmin={isAdmin}
           desktop={desktop}
           onOpenRanking={openRanking}
           onOpenOnline={() => setOnlineOpen(true)}
           onLogin={onLogin}
-          onOpenProfile={() =>
-            onOpenProfile
-              ? onOpenProfile({ author: name, avatarUrl: photo, isAdmin, mine: true })
-              : onSettings()
-          }
           onSettings={desktop ? onSettings : undefined}
           onPredict={desktop ? onPredict : undefined}
         />
