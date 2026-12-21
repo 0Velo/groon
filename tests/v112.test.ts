@@ -84,6 +84,8 @@ function userOf(meta: Record<string, unknown>, app: Record<string, unknown> = { 
   check('adoptAccount — 충돌 폴백 시 custom_claims.global_name 도 맞춘다', auth.includes('needsClaimFix'))
   check('renameAccount — 디스코드 계정은 custom_claims.global_name 도 함께 변경', auth.includes('dataPatch.custom_claims'))
   check('watchServerSession 정리 — 리스너 해제', auth.includes("removeEventListener('focus', recheckNickname)"))
+  const appSrc = readFileSync('src/App.tsx', 'utf8')
+  check('App — 이미 로그인된 채 닉네임만 바뀔 때는 탭을 옮기지 않는다', appSrc.includes('if (!fresh) return'))
 }
 
 /* ------------------------------------------------------------ 4. SQL · schema */

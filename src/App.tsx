@@ -478,6 +478,9 @@ export default function App() {
     const fresh = signedInName.current === null
     signedInName.current = session.nickname
     feed.rename(session.nickname)
+    // 디스코드 닉네임 자동 동기화(v0.11.2): 이미 로그인된 채 이름만 바뀔 수 있으므로
+    // 그때는 피드 이름만 맞추고 탭을 옮기거나 로그인 시트를 건드리지 않는다.
+    if (!fresh) return
     setAuthOpen(false)
     setTab('chat')
     if (fresh) {
