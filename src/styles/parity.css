@@ -901,14 +901,29 @@ body,
 
 .social-btn--reply { display: none; }
 
-/* 타이트한 채팅 리듬 — 본문과 액션 행 사이 여백 최소화 */
-.chat-row { padding: 14px 16px 4px; }
-.chat-row.is-grouped { padding-top: 2px; }
-.chat-text { margin-top: 1px; }
+/* 초촘촘 채팅 리듬 (v0.9.6) — 메시지 사이 여백을 더 줄이고,
+   본문·좋아요/댓글 줄을 한 덩어리로 붙인다. 카드류(signal-card·poll-card)는 건드리지 않는다. */
+.chat-row { padding-top: 7px; padding-bottom: 0; }
+.chat-row.is-grouped { padding-top: 1px; }
+.chat-meta { height: 20px; min-height: 20px; line-height: 1.15; }
+.chat-text { margin-top: 0; line-height: 1.38; }
 .chat-row.is-grouped .chat-text { margin-top: 0; }
-.chat-social .social-bar--chat { margin-top: 0; }
-.chat-row.is-grouped .chat-social .social-bar--chat { margin-top: 0; }
-.chat-row .social-btn { height: 44px; }
+.chat-social .social-bar--chat,
+.chat-row.is-grouped .chat-social .social-bar--chat {
+  margin-top: 0;
+  height: 30px;
+  gap: 8px;
+  margin-left: -3px;
+}
+.chat-row .social-btn {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 3px;
+  gap: 4px;
+  font-size: 12.5px;
+}
+.chat-row .social-btn svg { width: 18px; height: 18px; }
+.chat-image-btn { margin-top: 5px; }
 .signal-pacts, .pacts { margin-top: 0; }
 
 /* 예측 카운트다운 — 배지 없이 큰 숫자만, 임박하면 빨강 */
