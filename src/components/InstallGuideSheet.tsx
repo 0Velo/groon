@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, Download, MoreVertical, Plus, Share } from 'lucide-react'
 import { Sheet } from './Sheet'
+import { InstallMotionStage } from './InstallMotionStage'
 import { cn } from '../lib/format'
 import {
   detectInstallPlatform,
@@ -50,6 +51,13 @@ export function InstallGuideSheet({ open, onClose }: InstallGuideSheetProps) {
   return (
     <Sheet open={open} title="홈 화면에 추가" layer={66} onClose={onClose}>
       <div className="install-guide" data-install-sheet data-install-platform={platform}>
+        <div className="install-guide-motion" data-install-guide-motion>
+          <InstallMotionStage />
+          <div className="install-guide-motion-copy">
+            <b>3단계로 10초면 끝</b>
+            <span>공유 탭 → 홈 화면에 추가 → Groon 아이콘 완성</span>
+          </div>
+        </div>
         <p className="install-guide-intro">
           Groon을 홈 화면에 추가하면 <b>전체화면</b>으로 열리고 <b>푸시 알림</b>도 받을 수 있어요.
         </p>

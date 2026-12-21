@@ -1,10 +1,12 @@
 /**
- * BloFin Read-Only API 연동 상태 — 마스킹 라벨·검증·RPC 래퍼 (v0.10.1).
+ * BloFin Read-Only API 연동 상태 — 마스킹 라벨·검증·blofin-sync Edge Function 래퍼 (v0.10.1 → v0.10.4).
  *
- * 서버는 API Key/Secret/Passphrase 원문을 저장하지 않고 마스킹 라벨·지문만 남긴다.
- * (v101_blofin_exchange.sql — save/list/disconnect_exchange_connection)
+ * 키 원문은 bloFin-sync Edge Function 이 검증한 뒤 AES-GCM 으로 암호화해
+ * 서버 전용 테이블(exchange_credentials · RLS 차단)에만 보관한다.
+ * 브라우저·공개 테이블·응답에는 마스킹 라벨과 지문만 남는다.
  */
 import { supabase } from '../supabase'
+import { parseBloFinSyncSnapshot, type BloFinSyncSnapshot } from './blofin'
 
 export type ExchangeConnectionState = 'unlinked' | 'connected' | 'disconnected'
 
@@ -129,32 +131,60 @@ export function validateBloFinCredentials(input: {
   return { ok: true, error: null }
 }
 
-interface PostgresLikeError {
-  code?: string
-  message?: string
-}
+export type ConnectionError = 'GUEST' | 'INVALID' | 'READ_ONLY' | 'NOT_CONNECTED' | 'MISSING' | 'NETWORK'
 
-function isMissingSchema(error: PostgresLikeError | null | undefined): boolean {
-  if (!error) return false
-  const code = error.code ?? ''
-  const message = error.message ?? ''
-  if (code === '42P01' || code === 'PGRST205' || code === '42883' || code === 'PGRST202') return true
-  return /does not exist|schema cache|could not find the table|could not find the function/i.test(message)
-}
-
-export type ConnectionError = 'GUEST' | 'INVALID' | 'MISSING' | 'NETWORK'
-
-function rpcErrorOf(body: Record<string, unknown> | null | undefined): ConnectionError | null {
-  switch (body?.error) {
-    case 'not_logged_in':
+function edgeErrorOf(payload: Record<string, unknown> | null | undefined, status: number): ConnectionError {
+  if (status === 401) return 'GUEST'
+  if (status === 404) return 'MISSING'
+  switch (payload?.error) {
+    case 'unauthorized':
       return 'GUEST'
-    case 'bad_exchange':
+    case 'not_read_only':
+      return 'READ_ONLY'
+    case 'not_connected':
+      return 'NOT_CONNECTED'
     case 'bad_key':
     case 'bad_secret':
     case 'bad_passphrase':
+    case 'verify_failed':
       return 'INVALID'
+    case 'function_not_found':
+      return 'MISSING'
     default:
-      return null
+      return 'NETWORK'
+  }
+}
+
+interface EdgeResult {
+  error: ConnectionError | null
+  payload: Record<string, unknown> | null
+}
+
+/** blofin-sync Edge Function 호출 — JWT 는 supabase-js 가 Authorization 헤더로 붙인다. */
+async function invokeBloFinSync(body: Record<string, unknown>): Promise<EdgeResult> {
+  if (!supabase) return { error: 'GUEST', payload: null }
+  try {
+    const { data, error } = await supabase.functions.invoke('blofin-sync', { body })
+    if (error) {
+      const context = (error as unknown as { context?: Response }).context
+      const status = context?.status ?? 0
+      let payload: Record<string, unknown> | null = null
+      if (context) {
+        try {
+          payload = (await context.clone().json()) as Record<string, unknown>
+        } catch {
+          payload = null
+        }
+      }
+      if (status === 404) return { error: 'MISSING', payload }
+      return { error: edgeErrorOf(payload, status), payload }
+    }
+    const payload = (data ?? null) as Record<string, unknown> | null
+    if (!payload) return { error: 'NETWORK', payload: null }
+    if (payload.ok === false) return { error: edgeErrorOf(payload, 400), payload }
+    return { error: null, payload }
+  } catch {
+    return { error: 'NETWORK', payload: null }
   }
 }
 
@@ -175,7 +205,7 @@ export interface SaveConnectionResult {
   connection?: ExchangeConnection
 }
 
-/** BloFin 연동 저장 — RPC 가 마스킹 라벨·지문만 저장하고 연결 상태를 돌려준다. */
+/** BloFin 연동 저장 — bloFin-sync `connect`: 블로핀 query-apikey 로 검증 후 암호화 저장. */
 export async function saveBloFinConnection(input: {
   apiKey: string
   secretKey: string
@@ -183,21 +213,15 @@ export async function saveBloFinConnection(input: {
 }): Promise<SaveConnectionResult> {
   const check = validateBloFinCredentials(input)
   if (!check.ok) return { error: 'INVALID' }
-  if (!supabase) return { error: 'GUEST' }
-  try {
-    const { data, error } = await supabase.rpc('save_exchange_connection', {
-      p_exchange: 'blofin',
-      p_api_key: input.apiKey.trim(),
-      p_secret_key: input.secretKey.trim(),
-      p_passphrase: input.passphrase,
-    })
-    if (error) return { error: isMissingSchema(error) ? 'MISSING' : 'NETWORK' }
-    const body = (data ?? null) as Record<string, unknown> | null
-    if (!body?.ok) return { error: rpcErrorOf(body) ?? 'NETWORK' }
-    return { error: null, connection: parseExchangeConnection(body.connection) ?? undefined }
-  } catch {
-    return { error: 'NETWORK' }
-  }
+  const { error, payload } = await invokeBloFinSync({
+    action: 'connect',
+    apiKey: input.apiKey.trim(),
+    secretKey: input.secretKey.trim(),
+    passphrase: input.passphrase,
+  })
+  if (error) return { error }
+  const connection = parseExchangeConnection(payload?.connection)
+  return { error: null, connection: connection ?? undefined }
 }
 
 export interface DisconnectResult {
@@ -205,18 +229,25 @@ export interface DisconnectResult {
   connection?: ExchangeConnection | null
 }
 
-/** BloFin 연동 해제 — 키 라벨을 지우고 상태를 '해제'로 바꾼다. */
+/** BloFin 연동 해제 — bloFin-sync `disconnect`: 저장 자격증명 삭제 + 상태 '해제'. */
 export async function disconnectBloFinConnection(): Promise<DisconnectResult> {
-  if (!supabase) return { error: 'GUEST' }
-  try {
-    const { data, error } = await supabase.rpc('disconnect_exchange_connection', { p_exchange: 'blofin' })
-    if (error) return { error: isMissingSchema(error) ? 'MISSING' : 'NETWORK' }
-    const body = (data ?? null) as Record<string, unknown> | null
-    if (!body?.ok) return { error: rpcErrorOf(body) ?? 'NETWORK' }
-    return { error: null, connection: parseExchangeConnection(body.connection) ?? null }
-  } catch {
-    return { error: 'NETWORK' }
-  }
+  const { error, payload } = await invokeBloFinSync({ action: 'disconnect' })
+  if (error) return { error }
+  return { error: null, connection: parseExchangeConnection(payload?.connection) ?? null }
+}
+
+export interface SyncResult {
+  error: ConnectionError | null
+  snapshot?: BloFinSyncSnapshot
+}
+
+/** BloFin 실제 잔고·열린 포지션 동기화 — bloFin-sync `sync`. */
+export async function syncBloFinAccount(): Promise<SyncResult> {
+  const { error, payload } = await invokeBloFinSync({ action: 'sync' })
+  if (error) return { error }
+  const snapshot = parseBloFinSyncSnapshot(payload?.snapshot ?? payload)
+  if (!snapshot) return { error: 'NETWORK' }
+  return { error: null, snapshot }
 }
 
 /** 에러 코드 → 토스트 문구. */
@@ -225,10 +256,31 @@ export function connectionErrorMessage(error: ConnectionError): string {
     case 'GUEST':
       return '디스코드 로그인 후 연동할 수 있어요'
     case 'INVALID':
-      return '키 형식을 다시 확인해 주세요'
+      return '키 정보를 확인할 수 없어요 · API Key·Secret·Passphrase를 다시 확인해 주세요'
+    case 'READ_ONLY':
+      return 'Read 권한만 있는 API 키만 연동할 수 있어요'
+    case 'NOT_CONNECTED':
+      return '블로핀 연동이 해제돼 있어요 · 다시 연동해 주세요'
     case 'MISSING':
       return '연동 기능을 준비 중이에요 · 잠시 뒤 다시 시도해 주세요'
     default:
       return '연동 저장에 실패했어요 · 잠시 뒤 다시 시도해 주세요'
+  }
+}
+
+/** 동기화 에러 코드 → 잔고 카드 한 줄 문구. */
+export function syncErrorMessage(error: ConnectionError): string {
+  switch (error) {
+    case 'GUEST':
+      return '디스코드 로그인 후 잔고를 볼 수 있어요'
+    case 'NOT_CONNECTED':
+      return '블로핀 연동이 해제됐어요'
+    case 'MISSING':
+      return '블로핀 동기화 서버를 준비 중이에요'
+    case 'INVALID':
+    case 'READ_ONLY':
+      return '블로핀 API 키를 다시 확인해 주세요'
+    default:
+      return '블로핀 잔고를 불러오지 못했어요 · 잠시 뒤 다시 시도해 주세요'
   }
 }

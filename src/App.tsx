@@ -32,6 +32,7 @@ import { PredictScreen } from './components/PredictScreen'
 import { isLocalNicknameTaken } from './lib/auth'
 import { isNicknameTaken } from './lib/avatarRemote'
 import { SettingsScreen } from './components/SettingsScreen'
+import { WalletScreen } from './components/WalletScreen'
 import { Sheet } from './components/Sheet'
 import { Toast } from './components/Toast'
 import { bioOf, moveBio, saveBio, syncBio } from './lib/profile'
@@ -664,11 +665,10 @@ export default function App() {
       onToggleNotify={toggleNotify}
       onTestNotification={testNotification}
       pushPermission={permission}
-      feedItems={feed.items}
-      myName={feed.name}
       isAdmin={auth.isAdmin}
       isMember={isMember}
       onOpenAdmin={() => setAdminOpen(true)}
+      clientMode={clientMode}
       onOpenProfile={() =>
         auth.session &&
         setProfileTarget({
@@ -680,6 +680,17 @@ export default function App() {
           mine: true,
         })
       }
+    />
+  )
+
+  const walletScreen = (variant: 'pane' | 'sheet', hidden?: boolean) => (
+    <WalletScreen
+      variant={variant}
+      hidden={hidden}
+      session={auth.session}
+      onOpenAuth={openAuth}
+      feedItems={feed.items}
+      myName={feed.name}
     />
   )
 
@@ -788,6 +799,7 @@ export default function App() {
           onOpenRanking={() => setRankingOpen(true)}
           onCloseRanking={() => setRankingOpen(false)}
         />
+        {!desktop ? walletScreen('pane', tab !== 'wallet') : null}
         {!desktop ? settingsScreen('pane', tab !== 'settings') : null}
         <PredictScreen
           hidden={tab !== 'predict'}
@@ -860,7 +872,6 @@ export default function App() {
           {settingsScreen('sheet')}
         </Sheet>
       ) : null}
-
       {auth.isAdmin ? (
         <AdminPanel
           open={adminOpen}

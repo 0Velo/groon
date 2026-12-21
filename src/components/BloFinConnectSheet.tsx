@@ -221,8 +221,9 @@ function BloFinApiGuide() {
 
 /**
  * BloFin Read-Only API 연동 바텀시트 (v0.10.2).
- * 상태: 미연동 / 연동됨 / 해제. 키 원문은 서버에 저장하지 않고 마스킹 라벨만 남긴다.
- * 실제 체결 동기화는 공식 문서 연결 후 서버에서 이뤄진다 — 가짜 실체결은 만들지 않는다.
+ * 상태: 미연동 / 연동됨 / 해제. 키는 bloFin-sync Edge Function 이 블로핀에서 검증한 뒤
+ * AES-256-GCM 으로 암호화해 서버 전용 테이블에만 보관하고, 화면·응답엔 마스킹 라벨만 남긴다.
+ * 실제 잔고·열린 포지션은 지갑 탭에서 bloFin-sync 로 읽는다 — 가짜 실체결은 만들지 않는다.
  */
 export function BloFinConnectSheet({
   open,
@@ -402,7 +403,7 @@ export function BloFinConnectSheet({
               <span>마지막 동기화</span>
               <b data-bf-sync>{lastSyncLabelOf(connection)}</b>
             </div>
-            <p className="bf-sync-note">공식 API 문서 연결이 확인되면 체결이 타점으로 자동 반영돼요.</p>
+            <p className="bf-sync-note">잔고와 열린 포지션이 지갑 탭에 바로 반영돼요.</p>
             <div className="bf-actions">
               <button
                 type="button"
@@ -524,8 +525,8 @@ export function BloFinConnectSheet({
             </label>
 
             <p className="bf-hint">
-              BloFin API 관리에서 <b>READ</b> 권한만 체크해 발급하세요. 거래·출금 권한은 넣지 마세요. 키 원문은 서버에 저장되지 않고
-              마스킹 라벨만 남습니다.
+              BloFin API 관리에서 <b>READ</b> 권한만 체크해 발급하세요. 거래·출금 권한은 넣지 마세요. 키는 서버에 암호화해
+              저장하고, 화면에는 마스킹 라벨만 남습니다.
             </p>
 
             {!authed ? <p className="bf-login-note">디스코드 로그인 후 연동할 수 있어요.</p> : null}

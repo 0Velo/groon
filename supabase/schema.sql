@@ -2249,3 +2249,28 @@ end $$;
 
 revoke all on function public.update_client_mode(text) from public;
 grant execute on function public.update_client_mode(text) to anon, authenticated;
+
+-- =====================================================================
+-- v0.10.4 — BloFin 실제 잔고·열린 포지션 실연동 (서버 전용 자격증명)
+--   · exchange_credentials: AES-256-GCM 암호문만 보관 · RLS 활성 + 정책 없음
+--     = service_role(blofin-sync Edge Function) 전용. anon/authenticated 권한 회수.
+--   · exchange_connections 는 blofin-sync 가 service_role 로 갱신한다.
+-- =====================================================================
+create table if not exists public.exchange_credentials (
+  discord_id text not null,
+  exchange text not null check (exchange in ('blofin')),
+  credentials_enc text not null check (char_length(credentials_enc) between 24 and 8000),
+  key_ver smallint not null default 1,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (discord_id, exchange)
+);
+
+alter table public.exchange_credentials enable row level security;
+
+revoke all on table public.exchange_credentials from public;
+revoke all on table public.exchange_credentials from anon;
+revoke all on table public.exchange_credentials from authenticated;
+
+comment on table public.exchange_credentials is
+  'v0.10.4 — BloFin Read-Only API 자격증명(AES-256-GCM 암호문). service_role 전용 · RLS 정책 없음.';

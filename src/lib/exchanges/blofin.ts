@@ -1,15 +1,16 @@
 /**
- * BloFin Read-Only API 연동 어댑터 (v0.10.1 사전 준비 틀).
+ * BloFin Read-Only API 연동 어댑터 (v0.10.1 → v0.10.4 실제 잔고·열린 포지션 실연동).
  *
- * 공식 문서(docs.blofin.com) 기준:
+ * 공식 문서(docs.blofin.com) · 2026-12-21 실측 기준:
  *  · REST  https://openapi.blofin.com  (데모: https://demo-trading-openapi.blofin.com)
  *  · WS    wss://openapi.blofin.com/ws/private  (데모: wss://demo-trading-openapi.blofin.com/ws/private)
+ *  · ACCESS-TIMESTAMP  밀리초 정수 문자열(String(Date.now()))
+ *  · ACCESS-NONCE      요청마다 새 UUID(crypto.randomUUID())
  *  · 서명  Base64( hex( HMAC-SHA256(secret, requestPath + METHOD + timestamp + nonce + body) ) )
  *  · 헤더  ACCESS-KEY · ACCESS-SIGN · ACCESS-TIMESTAMP · ACCESS-NONCE · ACCESS-PASSPHRASE
  *
- * 지금은 체결 내역 정규화(→ Groon 타점)와 서명/엔드포인트 구조만 갖춰 둔다.
- * 실제 동기화(체결 자동 업로드)는 서버(service_role)에서 이 어댑터를 그대로 써서
- * 붙인다 — 브라우저에서 가짜 실체결 데이터를 만들지 않는다.
+ * 브라우저는 이 모듈로 bloFin-sync Edge Function 응답을 해석·표시만 하고,
+ * 실제 키 보관·서명 호출은 서버(service_role · Edge Function)에서 이 규칙대로 이뤄진다.
  */
 import type { Side } from '../types'
 
@@ -23,6 +24,8 @@ export const BLOFIN_WS_PRIVATE_DEMO = 'wss://demo-trading-openapi.blofin.com/ws/
 
 /** 어댑터가 쓰는 엔드포인트 — 문서의 path 그대로. */
 export const BLOFIN_ENDPOINTS = {
+  /** API 키 정보 조회 — key 유효성·readOnly·uid 검증 (GET, READ 권한). */
+  queryApiKey: '/api/v1/user/query-apikey',
   /** 최근 체결 내역 (GET, READ 권한). */
   fills: '/api/v1/trade/fills-history',
   /** 현재 포지션 (GET, READ 권한). */
@@ -72,13 +75,18 @@ export interface BloFinPosition {
   instId: string
   instType?: string
   marginMode?: string
-  positionSide: string
+  positionSide?: string
   positions: string
   availablePositions?: string
   averagePrice: string
   leverage: string
   markPrice?: string
+  margin?: string
+  marginRatio?: string
+  liquidationPrice?: string
   unrealizedPnl?: string
+  unrealizedPnlRatio?: string
+  realizedPnl?: string
   createTime?: string
   updateTime?: string
 }
@@ -87,6 +95,205 @@ export interface BloFinApiEnvelope<T> {
   code: string
   msg: string
   data: T
+}
+
+/** GET /api/v1/account/balance 의 details[] 항목 (USDT 선물 계좌). */
+export interface BloFinBalanceDetail {
+  currency?: string
+  equity?: string
+  balance?: string
+  available?: string
+  availableEquity?: string
+  frozen?: string
+  orderFrozen?: string
+  equityUsd?: string
+  isolatedUnrealizedPnl?: string
+  unrealizedPnl?: string
+  bonus?: string
+}
+
+export interface BloFinBalance {
+  ts?: string
+  totalEquity?: string
+  isolatedEquity?: string
+  details?: BloFinBalanceDetail[]
+}
+
+/** GET /api/v1/user/query-apikey 응답 data — 키 검증용. */
+export interface BloFinApiKeyInfo {
+  uid?: string
+  apiName?: string
+  readOnly?: number | boolean | string
+  ips?: string[]
+  type?: number
+  createTime?: string
+  expireTime?: string
+  referralCode?: string
+  parentUid?: string
+}
+
+/* ------------------------------------------------------------------ */
+/* v0.10.4 — 실제 잔고·열린 포지션 요약 (blofin-sync 응답 파싱)          */
+/* ------------------------------------------------------------------ */
+
+/** 열린 포지션 한 건 — 화면 표시용으로 정규화한 모양. */
+export interface BloFinSummaryPosition {
+  positionId: string
+  instId: string
+  side: Side
+  leverage: number
+  /** 계약 수(절댓값). */
+  contracts: number
+  entryPrice: number | null
+  markPrice: number | null
+  unrealizedPnl: number
+  /** 수익률(비율, 예: 0.0123 = +1.23%). */
+  unrealizedPnlRatio: number | null
+  marginMode: string | null
+}
+
+/** 잔고 요약 — 항상 숫자(0 이면 실제 0.00 USDT 로 표시). */
+export interface BloFinBalanceSummary {
+  totalEquity: number
+  available: number
+  unrealizedPnl: number
+  currency: string
+}
+
+/** bloFin-sync `sync` 응답의 snapshot. */
+export interface BloFinSyncSnapshot extends BloFinBalanceSummary {
+  positions: BloFinSummaryPosition[]
+  fills: BloFinFill[]
+  syncedAt: number
+}
+
+/** 문자열/숫자 → 유한한 숫자. 비어 있거나 이상하면 fallback. */
+export function bloFinNumber(value: unknown, fallback = 0): number {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : fallback
+  const text = String(value ?? '').replace(/,/g, '').trim()
+  if (!text) return fallback
+  const n = Number(text)
+  return Number.isFinite(n) ? n : fallback
+}
+
+/** USDT 금액 표시 — 0 이어도 "0.00 USDT" 로 솔직하게 보여 준다. */
+export function formatUsdt(value: unknown, digits = 2): string {
+  const n = bloFinNumber(value, 0)
+  const fixed = n.toFixed(digits)
+  const [whole, frac] = fixed.split('.')
+  const sign = whole.startsWith('-') ? '-' : ''
+  const grouped = whole.replace(/^-/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return `${sign}${grouped}${frac ? `.${frac}` : ''} USDT`
+}
+
+/** 수익률 비율(0.0123) → 부호 포함 퍼센트 문자열(+1.23%). */
+export function formatPnlPercent(ratio: number | null | undefined): string {
+  if (ratio === null || ratio === undefined || !Number.isFinite(ratio)) return '—'
+  const pct = ratio * 100
+  const sign = pct > 0 ? '+' : ''
+  return `${sign}${pct.toFixed(2)}%`
+}
+
+/** 부호 포함 USDT 손익 문자열 (+1.23 USDT · -0.50 USDT). */
+export function formatSignedUsdt(value: number, digits = 2): string {
+  const n = Number.isFinite(value) ? value : 0
+  const sign = n > 0 ? '+' : ''
+  return `${sign}${formatUsdt(n, digits)}`
+}
+
+/** GET /api/v1/account/balance data → 요약. details 의 USDT 행을 우선한다. */
+export function summarizeBloFinBalance(raw: unknown): BloFinBalanceSummary {
+  const data = (raw && typeof raw === 'object' ? raw : {}) as BloFinBalance
+  const details = Array.isArray(data.details) ? data.details : []
+  const usdt = details.find((row) => String(row?.currency ?? '').toUpperCase() === 'USDT') ?? details[0]
+  const totalEquity = bloFinNumber(data.totalEquity, 0)
+  const available = bloFinNumber(usdt?.available ?? usdt?.availableEquity, 0)
+  const unrealizedPnl = bloFinNumber(usdt?.unrealizedPnl ?? usdt?.isolatedUnrealizedPnl, 0)
+  return { totalEquity, available, unrealizedPnl, currency: String(usdt?.currency ?? 'USDT').toUpperCase() || 'USDT' }
+}
+
+/** GET /api/v1/account/positions data[] (또는 이미 요약된 목록) → 화면용 열린 포지션 목록(0 계약은 제외). */
+export function summarizeBloFinPositions(raw: unknown): BloFinSummaryPosition[] {
+  if (!Array.isArray(raw)) return []
+  const out: BloFinSummaryPosition[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const p = item as unknown as Record<string, unknown>
+    const contracts = Math.abs(bloFinNumber(p.contracts !== undefined ? p.contracts : p.positions, 0))
+    if (!(contracts > 0)) continue
+    const instId = String(p.instId ?? '').trim().toUpperCase()
+    if (!instId) continue
+    const directSide = String(p.side ?? '').toLowerCase()
+    const side: Side | null =
+      directSide === 'long' || directSide === 'short'
+        ? directSide
+        : bloFinPositionSide({ positionSide: p.positionSide as string | undefined }, p.positions)
+    if (!side) continue
+    const leverage = Math.max(1, Math.round(bloFinNumber(p.leverage, 1)))
+    const ratioRaw = p.unrealizedPnlRatio
+    const ratio = ratioRaw === undefined || ratioRaw === null || ratioRaw === '' ? null : bloFinNumber(ratioRaw, 0)
+    const entryRaw = p.entryPrice !== undefined ? p.entryPrice : p.averagePrice
+    const markRaw = p.markPrice
+    out.push({
+      positionId: String(p.positionId ?? ''),
+      instId,
+      side,
+      leverage,
+      contracts,
+      entryPrice: entryRaw !== undefined && entryRaw !== null && bloFinNumber(entryRaw, 0) ? bloFinNumber(entryRaw, 0) : null,
+      markPrice: markRaw !== undefined && markRaw !== null && bloFinNumber(markRaw, 0) ? bloFinNumber(markRaw, 0) : null,
+      unrealizedPnl: bloFinNumber(p.unrealizedPnl, 0),
+      unrealizedPnlRatio: ratio,
+      marginMode: p.marginMode ? String(p.marginMode) : null,
+    })
+  }
+  return out
+}
+
+/** 포지션 방향 — hedge 모드(positionSide) 우선, net 이면 positions 부호로 판단. */
+export function bloFinPositionSide(p: Pick<BloFinPosition, 'positionSide'>, positionsRaw: unknown): Side | null {
+  const positionSide = String(p.positionSide ?? '').toLowerCase()
+  if (positionSide === 'long') return 'long'
+  if (positionSide === 'short') return 'short'
+  const qty = bloFinNumber(positionsRaw, 0)
+  if (qty > 0) return 'long'
+  if (qty < 0) return 'short'
+  return null
+}
+
+function parseFinitePositions(raw: unknown): BloFinSummaryPosition[] {
+  return summarizeBloFinPositions(raw)
+}
+
+/** bloFin-sync 응답 jsonb → snapshot. 형식이 틀리면 null. */
+export function parseBloFinSyncSnapshot(raw: unknown): BloFinSyncSnapshot | null {
+  if (!raw || typeof raw !== 'object') return null
+  const obj = raw as Record<string, unknown>
+  if (obj.ok === false) return null
+  const source = (obj.snapshot && typeof obj.snapshot === 'object' ? obj.snapshot : obj) as Record<string, unknown>
+  if (!('totalEquity' in source) && !('available' in source)) return null
+  const totalEquity = bloFinNumber(source.totalEquity, 0)
+  const available = bloFinNumber(source.available, 0)
+  const positions = parseFinitePositions(source.positions)
+  const sumPnl = positions.reduce((acc, p) => acc + p.unrealizedPnl, 0)
+  const unrealizedPnl = source.unrealizedPnl !== undefined && source.unrealizedPnl !== null ? bloFinNumber(source.unrealizedPnl, 0) : sumPnl
+  const fillsRaw = Array.isArray(source.fills) ? (source.fills as BloFinFill[]) : []
+  const syncedRaw = source.syncedAt
+  const syncedAt =
+    typeof syncedRaw === 'number'
+      ? syncedRaw
+      : syncedRaw
+        ? new Date(String(syncedRaw)).getTime()
+        : Date.now()
+  return {
+    totalEquity,
+    available,
+    unrealizedPnl,
+    currency: String(source.currency ?? 'USDT').toUpperCase() || 'USDT',
+    positions,
+    fills: fillsRaw,
+    syncedAt: Number.isFinite(syncedAt) ? syncedAt : Date.now(),
+  }
 }
 
 /* ------------------------------------------------------------------ */

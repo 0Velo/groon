@@ -1,0 +1,840 @@
+/* ================================================================ Groon v0.10.4
+ *   ① 5탭 탭바 (피드 · 예측 · 차트 · 지갑 · 설정) — 390px에서 겹침·줄바꿈 없음
+ *   ② 지갑 탭 — BloFin 실제 잔고 딥블랙 카드(.bfb-*) · SOL 환전 UI 제거
+ *   ③ 설정 탭 — 계정·앱 관리 분리 · 홈 화면 추가 안내 행(.settings-row-icon)
+ *   ④ 일반 웹('web') 전용 컴팩트 3단계 모션 설치 배너(.install-banner--motion · .ibm-*)
+ *      + InstallGuideSheet 상단 모션(.install-guide-motion)
+ * 모노톤(iOS 화이트) · 딥블랙 · 0.5px 헤어라인. 외부 리소스 없음.
+ */
+
+/* ---------------------------------------------------------------- ① 5탭 탭바 */
+
+.tabbar[data-tabbar-tabs='5'] .tab {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 1px;
+  font-size: 10px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.tabbar[data-tabbar-tabs='5'] .tab-icon,
+.tabbar[data-tabbar-tabs='5'] .tab-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.tab-label {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: clip;
+}
+
+/* ---------------------------------------------------------------- ② 지갑 탭 · BloFin 실제 잔고 카드 */
+
+.wallet-pane {
+  background: #ffffff;
+}
+
+.wallet-pane .wallet-main {
+  margin-top: 12px;
+}
+
+.w-login-hint {
+  margin: 10px 0 0;
+  color: var(--on-dark-2, rgba(255, 255, 255, 0.55));
+  font-size: 11.5px;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+
+.bfb-card {
+  display: flex;
+  flex-direction: column;
+  margin: 6px 0 0;
+  padding: 16px 16px 14px;
+  border-radius: 18px;
+  background: #09090b;
+  color: #ffffff;
+  box-shadow: 0 12px 28px rgba(9, 9, 11, 0.14);
+  min-width: 0;
+}
+
+.bfb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bfb-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.bfb-kicker {
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bfb-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.bfb-chip.is-connected {
+  background: #ffffff;
+  color: #09090b;
+}
+
+.bfb-chip.is-unlinked,
+.bfb-chip.is-disconnected,
+.bfb-chip.is-checking {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.bfb-refresh {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.bfb-refresh:active {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.bfb-refresh:disabled {
+  opacity: 0.55;
+}
+
+.bfb-refresh .is-spin {
+  animation: bfbSpin 0.9s linear infinite;
+}
+
+@keyframes bfbSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.bfb-total {
+  margin-top: 14px;
+  min-width: 0;
+}
+
+.bfb-total > span {
+  display: block;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.bfb-total-num {
+  margin-top: 3px;
+  color: #ffffff;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+
+.bfb-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  margin-top: 14px;
+  padding: 11px 0;
+  border-top: 0.5px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.14);
+}
+
+.bfb-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bfb-stat + .bfb-stat {
+  padding-left: 14px;
+  border-left: 0.5px solid rgba(255, 255, 255, 0.14);
+}
+
+.bfb-stat span {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.bfb-stat b {
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bfb-stat b.up {
+  color: var(--up-dark, #30d158);
+}
+
+.bfb-stat b.down {
+  color: var(--down-dark, #ff6961);
+}
+
+.bfb-positions {
+  margin-top: 12px;
+  min-width: 0;
+}
+
+.bfb-pos-head {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.bfb-pos-head b {
+  margin-left: 2px;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.bfb-pos-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 7px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bfb-pos {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  font-size: 12.5px;
+}
+
+.bfb-pos-inst {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bfb-side {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.bfb-side.long {
+  background: rgba(48, 209, 88, 0.2);
+  color: #30d158;
+}
+
+.bfb-side.short {
+  background: rgba(255, 69, 58, 0.2);
+  color: #ff6961;
+}
+
+.bfb-lev {
+  flex: none;
+  color: rgba(255, 255, 255, 0.74);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bfb-roi {
+  flex: none;
+  min-width: 56px;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.bfb-roi.up {
+  color: #30d158;
+}
+
+.bfb-roi.down {
+  color: #ff6961;
+}
+
+.bfb-empty {
+  margin: 6px 0 0;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 12px;
+}
+
+.bfb-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 0.5px dashed rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.52);
+  font-size: 11px;
+  min-width: 0;
+}
+
+.bfb-foot > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bfb-readonly-inline {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.bfb-sub {
+  margin: 10px 0 0;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 12.5px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.bfb-readonly {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 8px 0 0;
+  color: rgba(255, 255, 255, 0.56);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.bfb-connect-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 44px;
+  margin-top: 13px;
+  border-radius: 11px;
+  background: #ffffff;
+  color: #09090b;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.bfb-connect-btn:active {
+  opacity: 0.82;
+}
+
+.bfb-error {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(255, 69, 58, 0.18);
+  color: #ff9a93;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+/* ---------------------------------------------------------------- ③ 설정 탭 */
+
+.settings-row-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--surface-2, #f5f6f8);
+  color: var(--text-2, #4e5968);
+}
+
+/* ---------------------------------------------------------------- ④ 모션 설치 배너 */
+
+.install-banner.install-banner--motion {
+  height: 72px;
+  padding: 0 4px 0 10px;
+  align-items: stretch;
+  border-bottom: 0.5px solid var(--line, #ececef);
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(9, 9, 11, 0.05);
+  color: var(--text, #111111);
+  font-size: 12px;
+  line-height: 1.2;
+  overflow: hidden;
+}
+
+.install-banner--motion .install-banner-main {
+  align-items: center;
+  gap: 9px;
+  height: 100%;
+  padding: 0;
+}
+
+.install-banner--motion .ibm-copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+}
+
+.ibm-lead {
+  color: var(--text, #111111);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.ibm-sub {
+  overflow: hidden;
+  color: var(--text-3, #6b7684);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.install-banner--motion .install-banner-chev {
+  flex: none;
+  color: var(--text-3, #6b7684);
+}
+
+.install-banner--motion .install-banner-close {
+  flex: none;
+  align-self: center;
+  width: 34px;
+  height: 34px;
+}
+
+/* ---------- 모션 무대 (배너 컴팩트 · 시트 풀) ---------- */
+
+.ibm {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.ibm--compact {
+  width: 62px;
+  height: 46px;
+}
+
+.ibm--full {
+  width: 106px;
+  height: 76px;
+}
+
+.ibm-phone {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  background: #0a0a0b;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 4px 10px rgba(9, 9, 11, 0.18);
+  overflow: hidden;
+}
+
+.ibm--full .ibm-phone {
+  width: 84px;
+  height: 60px;
+  transform: scale(1.24);
+  transform-origin: center;
+}
+
+.ibm-scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  opacity: 0;
+  animation: ibmScene 7.2s cubic-bezier(0.3, 0.7, 0.3, 1) infinite;
+}
+
+.ibm-scene--1 {
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-bottom: 4px;
+  animation-delay: 0s;
+}
+
+.ibm-scene--2 {
+  animation-delay: 2.4s;
+}
+
+.ibm-scene--3 {
+  flex-direction: column;
+  gap: 2px;
+  animation-delay: 4.8s;
+}
+
+@keyframes ibmScene {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  4% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  29% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  33.33% {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.98);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.98);
+  }
+}
+
+.ibm-bar {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: 84%;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.ibm-bar-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #09090b;
+  animation: ibmTapIcon 7.2s infinite;
+}
+
+.ibm-bar-lines {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ibm-bar-lines i {
+  display: block;
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.ibm-bar-lines i:last-child {
+  width: 62%;
+}
+
+.ibm-tap-dot {
+  position: absolute;
+  left: 20px;
+  bottom: 3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+  opacity: 0;
+  animation: ibmTapRipple 7.2s infinite;
+}
+
+@keyframes ibmTapIcon {
+  0%,
+  8% {
+    transform: scale(1);
+  }
+  11% {
+    transform: scale(0.8);
+  }
+  15% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes ibmTapRipple {
+  0%,
+  6% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  10% {
+    opacity: 0.55;
+    transform: scale(0.9);
+  }
+  22% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+.ibm-menu {
+  display: flex;
+  flex-direction: column;
+  width: 88%;
+  animation: ibmTapRow 7.2s infinite 2.4s;
+}
+
+.ibm-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #09090b;
+}
+
+.ibm-plus {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: #09090b;
+  color: #ffffff;
+}
+
+.ibm-menu-t {
+  overflow: hidden;
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  text-overflow: clip;
+}
+
+@keyframes ibmTapRow {
+  0%,
+  8% {
+    transform: scale(1);
+  }
+  11% {
+    transform: scale(0.9);
+  }
+  15% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.ibm-tile {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #09090b;
+  animation: ibmTilePop 7.2s cubic-bezier(0.34, 1.56, 0.64, 1) infinite 4.8s;
+}
+
+.ibm-tile svg {
+  width: 15px;
+  height: 15px;
+}
+
+.ibm-tile-check {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #09090b;
+  color: #ffffff;
+  box-shadow: 0 0 0 1.5px #0a0a0b;
+}
+
+.ibm-app-label {
+  color: #ffffff;
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+
+@keyframes ibmTilePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  4% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  8% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  33.33% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  36% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+/* ---------- InstallGuideSheet 상단 모션 ---------- */
+
+.install-guide-motion {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-2, #f5f6f8);
+}
+
+.install-guide-motion-copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.install-guide-motion-copy b {
+  color: var(--text, #111111);
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.install-guide-motion-copy span {
+  color: var(--text-3, #6b7684);
+  font-size: 11.5px;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+/* ---------- 모션 줄이기 — 최종 완성 화면(③)만 정지 표시 ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .ibm-scene {
+    animation: none;
+    opacity: 0;
+    transform: none;
+  }
+
+  .ibm-scene--3 {
+    opacity: 1;
+  }
+
+  .ibm-bar-icon,
+  .ibm-tap-dot,
+  .ibm-menu,
+  .ibm-tile {
+    animation: none;
+  }
+
+  .ibm-tap-dot {
+    opacity: 0;
+  }
+
+  .ibm-tile {
+    opacity: 1;
+    transform: none;
+  }
+
+  .bfb-refresh .is-spin {
+    animation: none;
+  }
+}

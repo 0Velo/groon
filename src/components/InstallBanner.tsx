@@ -9,10 +9,12 @@ import {
   writeInstallBannerDismissedAt,
 } from '../lib/installGuide'
 import { InstallGuideSheet } from './InstallGuideSheet'
+import { InstallMotionStage } from './InstallMotionStage'
 
 /**
- * 일반 웹사이트(`'web'`) 접속자용 한 줄 설치 유도 배너 (v0.10.3).
- * `'pwa'` 모드에서는 절대 뜨지 않는다. 닫으면 24시간 숨는다.
+ * 일반 웹사이트(`'web'`) 접속자용 컴팩트 모션 설치 유도 배너 (v0.10.3 → v0.10.4 모션).
+ *   · 3단계 자동 루프 모션(공유 탭 → 홈 화면에 추가 → Groon 아이콘 완성 · 약 2.4초 간격)
+ *   · `'pwa'` 모드에서는 절대 뜨지 않는다. 닫으면 24시간 숨는다.
  */
 export function InstallBanner({ mode }: { mode: ClientMode }) {
   const [dismissedAt, setDismissedAt] = useState<number | null>(() => readInstallBannerDismissedAt())
@@ -37,19 +39,25 @@ export function InstallBanner({ mode }: { mode: ClientMode }) {
 
   return (
     <>
-      <div className="install-banner" data-install-banner role="region" aria-label="홈 화면에 추가 안내">
+      <div
+        className="install-banner install-banner--motion"
+        data-install-banner
+        data-install-motion-banner
+        role="region"
+        aria-label="홈 화면에 추가 안내"
+      >
         <button
           type="button"
           className="install-banner-main"
           onClick={() => setGuideOpen(true)}
           aria-label="홈 화면에 추가하는 방법 보기"
         >
-          <span className="install-banner-lead">{INSTALL_BANNER_LEAD}</span>
-          <span className="install-banner-sep" aria-hidden="true">
-            ·
+          <InstallMotionStage compact />
+          <span className="ibm-copy">
+            <span className="ibm-lead">{INSTALL_BANNER_LEAD}</span>
+            <span className="ibm-sub">{INSTALL_BANNER_COPY}</span>
           </span>
-          <span className="install-banner-copy">{INSTALL_BANNER_COPY}</span>
-          <ChevronRight className="install-banner-chev" size={13} strokeWidth={2.3} aria-hidden="true" />
+          <ChevronRight className="install-banner-chev" size={15} strokeWidth={2.4} aria-hidden="true" />
         </button>
         <button
           type="button"
