@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fetchProfilesByIds, type PublicProfile } from '../lib/avatarRemote'
+import type { ClientMode } from '../lib/clientMode'
 
 /** 명단에 한 줄로 서는 접속자 한 명 (회원). */
 export interface OnlineMember {
@@ -17,6 +18,8 @@ export interface OnlineMember {
   isSelf: boolean
   /** 마지막 track 시각 — 같은 계정의 여러 탭 중 가장 최근 값을 쓴다. */
   at: number
+  /** 그 사람이 웹앱(PWA)으로 접속했는지 일반 웹으로 접속했는지 (v0.10.3). */
+  clientMode: ClientMode
 }
 
 export interface PresenceState {
@@ -33,6 +36,8 @@ export interface PresenceState {
   guests: number
   /** 내 계정 id (게스트면 null). */
   selfId: string | null
+  /** 지금 접속한 탭들의 접속 모드 수 — 회원(계정 기준) + 비로그인 탭. `웹앱 N · 웹 M`. */
+  modes: { pwa: number; web: number }
 }
 
 /** 이 탭의 고정 게스트 키 — 탭마다 하나, 새로고침해도 같은 탭은 같은 키. */
@@ -57,6 +62,12 @@ interface PresenceMeta {
   avatar_url?: string | null
   is_admin?: boolean
   is_member?: boolean | null
+  client_mode?: ClientMode
+}
+
+/** 오래된 클라이언트가 client_mode 없이 track 해도 웹으로 센다. */
+function clientModeOf(meta: PresenceMeta | null | undefined): ClientMode {
+  return meta?.client_mode === 'pwa' ? 'pwa' : 'web'
 }
 
 interface MeHint {
@@ -90,13 +101,14 @@ function byDisplayOrder(a: OnlineMember, b: OnlineMember): number {
  * `me` 는 내 닉네임·사진 힌트다 (피드 헤더가 이미 아는 값). 공개 프로필 뷰가
  * 아직 응답하지 않아도 명단에 내 이름이 비지 않게 한다.
  */
-export function usePresence(me?: MeHint): PresenceState {
+export function usePresence(me?: MeHint, clientMode: ClientMode = 'web'): PresenceState {
   const [status, setStatus] = useState<PresenceState['status']>(supabase ? 'connecting' : null)
   const [userId, setUserId] = useState<string | null>(null)
   /** 공개 프로필 뷰에서 읽은 내 최신 정보 — 있으면 track payload 를 이것으로. */
   const [ownProfile, setOwnProfile] = useState<PublicProfile | null>(null)
   const [rawUsers, setRawUsers] = useState<OnlineMember[]>([])
   const [guests, setGuests] = useState(0)
+  const [modes, setModes] = useState<{ pwa: number; web: number }>({ pwa: 0, web: 0 })
   /** id -> 공개 프로필 캐시. 명단의 닉네임·사진·배지를 최신으로 맞춘다. */
   const [profiles, setProfiles] = useState<Record<string, PublicProfile>>({})
   const fetchedRef = useRef<Set<string>>(new Set())
@@ -143,7 +155,7 @@ export function usePresence(me?: MeHint): PresenceState {
   /** 채널에 실을 payload — 로그인 유저는 식별/표시 정보까지. */
   const payload = useMemo<PresenceMeta>(() => {
     const at = Date.now()
-    if (!userId) return { at, guest: true }
+    if (!userId) return { at, guest: true, client_mode: clientMode }
     const nickname = ownProfile?.nickname || me?.nickname || ''
     const avatarUrl = ownProfile?.avatarUrl ?? me?.avatarUrl ?? null
     return {
@@ -153,10 +165,11 @@ export function usePresence(me?: MeHint): PresenceState {
       avatar_url: avatarUrl,
       is_admin: ownProfile?.isAdmin === true,
       is_member: ownProfile?.isMember ?? null,
+      client_mode: clientMode,
     }
     // me 는 렌더마다 새 객체일 수 있어 값으로 비교한다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, ownProfile?.nickname, ownProfile?.avatarUrl, ownProfile?.isAdmin, ownProfile?.isMember, me?.nickname, me?.avatarUrl])
+  }, [userId, clientMode, ownProfile?.nickname, ownProfile?.avatarUrl, ownProfile?.isAdmin, ownProfile?.isMember, me?.nickname, me?.avatarUrl])
 
   // 채널 — 계정이 바뀔 때만 새로 만든다(게스트 키는 탭마다 고정).
   useEffect(() => {
@@ -172,6 +185,8 @@ export function usePresence(me?: MeHint): PresenceState {
       const presence = channel.presenceState() as Record<string, PresenceMeta[]>
       const users: OnlineMember[] = []
       let guestTabs = 0
+      let pwaTabs = 0
+      let webTabs = 0
       for (const [key, metas] of Object.entries(presence)) {
         const meta = latestOf(metas ?? [])
         if (meta?.user_id) {
@@ -184,13 +199,17 @@ export function usePresence(me?: MeHint): PresenceState {
             isMember: typeof meta.is_member === 'boolean' ? meta.is_member : null,
             isSelf: meta.user_id === userId,
             at: meta.at ?? 0,
+            clientMode: clientModeOf(meta),
           })
         } else {
           guestTabs += 1
         }
+        if (clientModeOf(meta) === 'pwa') pwaTabs += 1
+        else webTabs += 1
       }
       setRawUsers(users)
       setGuests(guestTabs)
+      setModes({ pwa: pwaTabs, web: webTabs })
       setStatus('open')
     }
     channel
@@ -205,6 +224,7 @@ export function usePresence(me?: MeHint): PresenceState {
           setStatus('offline')
           setRawUsers([])
           setGuests(0)
+          setModes({ pwa: 0, web: 0 })
         }
       })
     return () => {
@@ -267,5 +287,5 @@ export function usePresence(me?: MeHint): PresenceState {
 
   const count = status === 'open' ? users.length + guests : null
 
-  return { status, count, users, guests, selfId: userId }
+  return { status, count, users, guests, selfId: userId, modes }
 }

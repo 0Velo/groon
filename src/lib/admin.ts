@@ -1,4 +1,5 @@
 import type { User } from '@supabase/supabase-js'
+import type { ClientMode } from './clientMode'
 import { supabase } from './supabase'
 
 /**
@@ -60,6 +61,9 @@ export interface MemberProfile {
   nickname: string
   createdAt: number
   lastSeenAt: number | null
+  /** 마지막으로 기록된 접속 모드 — 웹앱(PWA) / 웹 (v0.10.3). */
+  lastClientMode?: ClientMode | null
+  lastClientSeenAt?: number | null
 }
 
 let lastSyncKey = ''
@@ -112,6 +116,8 @@ interface ProfileRow {
   nickname: string
   created_at: string
   last_seen_at: string | null
+  last_client_mode?: string | null
+  last_client_seen_at?: string | null
 }
 
 /** Admin only in practice: RLS returns rows only for the admin email. */
@@ -129,6 +135,8 @@ export async function fetchMembers(): Promise<MemberProfile[]> {
     nickname: row.nickname,
     createdAt: new Date(row.created_at).getTime(),
     lastSeenAt: row.last_seen_at ? new Date(row.last_seen_at).getTime() : null,
+    lastClientMode: row.last_client_mode === 'pwa' || row.last_client_mode === 'web' ? row.last_client_mode : null,
+    lastClientSeenAt: row.last_client_seen_at ? new Date(row.last_client_seen_at).getTime() : null,
   }))
 }
 

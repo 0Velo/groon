@@ -1,8 +1,9 @@
 /**
- * BloFin Read-Only API 발급 3단계 가이드 모델 (v0.10.2).
+ * BloFin Read-Only API 발급 3단계 가이드 모델 (v0.10.2 → v0.10.3 실제 블로핀 화면 용어).
  *
  * 시트 안 모션 가이드(BloFinConnectSheet 의 BloFinApiGuide)가 그대로 그리는 값.
  * 자동 순환 간격 2.8초 · 1→2→3→1 루프 · 사용자가 칩을 누르면 수동 모드(자동 정지).
+ * 문구는 실제 BloFin `Create an API Key` 화면(IMG_0359)의 용어를 따른다.
  */
 
 export const BLOFIN_GUIDE_INTERVAL_MS = 2800
@@ -20,20 +21,20 @@ export const BLOFIN_GUIDE_STEPS: readonly BloFinGuideStep[] = [
   {
     id: 1,
     key: 'open',
-    title: '블로핀 API 열기',
-    caption: '프로필 → API 관리 → 새 API 생성',
+    title: 'API › Create an API Key',
+    caption: 'Tax Report API · API Key Name: groon_read',
   },
   {
     id: 2,
     key: 'readonly',
-    title: '읽기 전용(Read-Only)만 체크',
-    caption: '거래·출금은 잠금 · Passphrase 입력',
+    title: 'Permissions — Read만 ON',
+    caption: 'Trade · Transfer OFF · Passphrase 입력',
   },
   {
     id: 3,
     key: 'paste',
     title: '키 3개 복사해 붙여넣기',
-    caption: 'API Key · Secret · Passphrase → 아래 입력창',
+    caption: 'API Key · Secret Key · Passphrase → 아래 입력창',
   },
 ] as const
 

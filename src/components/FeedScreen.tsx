@@ -41,6 +41,8 @@ import type { CloseReason, SignalDraft } from '../hooks/useFeed'
 import { useSocial } from '../hooks/useSocial'
 import { CommentsSheet } from './CommentsSheet'
 import { OnlineUsersSheet } from './OnlineUsersSheet'
+import { InstallBanner } from './InstallBanner'
+import type { ClientMode } from '../lib/clientMode'
 import { RankingSheet } from './RankingSheet'
 import { TickerStrip } from './TickerStrip'
 import { ActivityStrip } from './ActivityStrip'
@@ -97,6 +99,8 @@ interface FeedScreenProps {
   status: SocketStatus
   /** App 에서 한 번 구독한 접속 상태 — 헤더 배지·접속자 목록이 쓴다. */
   presence: PresenceState
+  /** 이 창의 접속 모드 — 'web' 일 때만 피드 상단에 설치 유도 배너를 띄운다(v0.10.3). */
+  clientMode?: ClientMode
   hidden: boolean
   /** Real follow graph (server table or local fallback). */
   follows: FollowsState
@@ -154,6 +158,7 @@ export function FeedScreen({
   desktop,
   status,
   presence,
+  clientMode = 'web',
   hidden,
   follows,
   onToggleFollow,
@@ -738,6 +743,8 @@ export function FeedScreen({
           ))}
         </div>
       </header>
+
+      <InstallBanner mode={clientMode} />
 
       <TickerStrip onOpenSymbol={onOpenSymbol} />
 

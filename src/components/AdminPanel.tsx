@@ -5,6 +5,8 @@ import { listLocalMembers } from '../lib/auth'
 import { isSupabaseConfigured } from '../lib/supabase'
 import type { FeedItem } from '../lib/types'
 import { AdminBadge } from './AdminBadge'
+import { ClientModeBadge } from './ClientModeBadge'
+import { summarizeClientModes } from '../lib/clientMode'
 import { Sheet } from './Sheet'
 
 interface AdminPanelProps {
@@ -79,6 +81,11 @@ export function AdminPanel({ open, items, onClose, onDeleteItem }: AdminPanelPro
 
   const chatCount = counts?.chat ?? items.filter((item) => item.kind === 'chat').length
   const signalCount = counts?.signal ?? items.filter((item) => item.kind === 'signal').length
+  const modeSummary = summarizeClientModes(
+    members
+      .map((member) => member.lastClientMode)
+      .filter((mode): mode is 'pwa' | 'web' => mode === 'pwa' || mode === 'web'),
+  )
   const newestFirst = [...items].sort((a, b) => b.createdAt - a.createdAt)
 
   return (
@@ -101,6 +108,10 @@ export function AdminPanel({ open, items, onClose, onDeleteItem }: AdminPanelPro
           <div className="settings-row">
             <span className="settings-row-label">타점 수</span>
             <span className="settings-row-value num">{signalCount}개</span>
+          </div>
+          <div className="settings-row" data-admin-modes>
+            <span className="settings-row-label">접속 모드</span>
+            <span className="settings-row-value num">{modeSummary.label}</span>
           </div>
           <button type="button" className="settings-row settings-row--link" onClick={() => void refresh()}>
             <span className="settings-row-label settings-row-label--emphasis">
@@ -127,10 +138,12 @@ export function AdminPanel({ open, items, onClose, onDeleteItem }: AdminPanelPro
                 <span className="settings-row-text">
                   <span className="settings-row-label settings-row-label--inline">
                     {member.nickname}
+                    <ClientModeBadge mode={member.lastClientMode} />
                   </span>
                   <span className="settings-row-hint">{member.email}</span>
                   <span className="settings-row-hint">
                     가입 {fmtDate(member.createdAt)} · 최근 접속 {fmtDate(member.lastSeenAt)}
+                    {member.lastClientSeenAt ? ` · 모드 기록 ${fmtDate(member.lastClientSeenAt)}` : ''}
                   </span>
                 </span>
                 {isAdminEmail(member.email) ? <AdminBadge variant="operator" /> : null}

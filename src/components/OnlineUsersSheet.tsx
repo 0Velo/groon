@@ -4,6 +4,8 @@ import { cn } from '../lib/format'
 import { Sheet } from './Sheet'
 import { Avatar } from './Avatar'
 import { ProfileBadge } from './ProfileBadge'
+import { ClientModeBadge } from './ClientModeBadge'
+import { summarizeClientModes } from '../lib/clientMode'
 import type { ProfileTarget } from './ProfileDetailSheet'
 
 interface OnlineUsersSheetProps {
@@ -27,6 +29,8 @@ export function OnlineUsersSheet({ open, presence, me, onClose, onOpenProfile }:
   const { status, count, users, guests } = presence
   const title = typeof count === 'number' ? `온라인 ${count}명` : '온라인'
   const total = users.length + guests
+  const modes = presence.modes ?? summarizeClientModes(users.map((member) => member.clientMode))
+  const modeLabel = `웹앱 ${modes.pwa} · 웹 ${modes.web}`
 
   const openProfile = (member: PresenceState['users'][number]) => {
     const nickname = member.nickname || (member.isSelf ? me : '')
@@ -53,6 +57,13 @@ export function OnlineUsersSheet({ open, presence, me, onClose, onOpenProfile }:
           <p className="comments-empty">지금은 아무도 접속해 있지 않아요.</p>
         ) : (
           <>
+            {/* v0.10.3 — 지금 접속한 탭의 접속 모드 요약 (회원 + 비로그인 탭). */}
+            {total > 0 ? (
+              <div className="online-modes" data-online-modes role="note" aria-label={`접속 모드 요약 웹앱 ${modes.pwa}명, 웹 ${modes.web}명`}>
+                <span>접속 모드</span>
+                <b className="num">{modeLabel}</b>
+              </div>
+            ) : null}
             {users.length > 0 ? (
               <div className="online-list">
                 {users.map((member) => {
@@ -70,6 +81,7 @@ export function OnlineUsersSheet({ open, presence, me, onClose, onOpenProfile }:
                         <span className="online-name-text">{nickname}</span>
                         {member.isSelf ? <span className="me-suffix">(나)</span> : null}
                         <ProfileBadge isAdmin={member.isAdmin} isMember={member.isMember} />
+                        <ClientModeBadge mode={member.clientMode} />
                       </span>
                       <ChevronRight className="online-chev" size={15} strokeWidth={2} aria-hidden="true" />
                     </button>

@@ -16,6 +16,8 @@ import { useSettings } from './hooks/useSettings'
 import { useFeed, type SignalDraft } from './hooks/useFeed'
 import { useFollows } from './hooks/useFollows'
 import { usePresence } from './hooks/usePresence'
+import { useClientMode } from './hooks/useClientMode'
+import { reportClientMode } from './lib/clientMode'
 import { isSupabaseConfigured } from './lib/supabase'
 import { isTopLayer, popLayer, pushLayer } from './lib/layers'
 import { useMediaQuery } from './hooks/useUi'
@@ -47,7 +49,15 @@ export default function App() {
   const follows = useFollows(feed.name, !!auth.session)
   // 접속 상태(Presence) 구독은 여기서 한 번만 한다 — 피드 헤더 배지와 상세 프로필이
   // 같은 실시간 온라인 명단을 나눠 쓴다(중복 채널 구독 방지).
-  const presence = usePresence({ nickname: auth.session ? feed.name : '', avatarUrl: avatar.photo ?? null })
+  // v0.10.3 — 이 창이 웹앱(PWA)인지 일반 웹사이트인지. 접속자 목록·피드 배너·DB 기록이 함께 쓴다.
+  const clientMode = useClientMode()
+  const presence = usePresence({ nickname: auth.session ? feed.name : '', avatarUrl: avatar.photo ?? null }, clientMode)
+
+  // 로그인한 유저의 접속 모드를 profiles.last_client_mode 에 남긴다(웹앱 ↔ 웹 전환 시 다시 기록).
+  useEffect(() => {
+    if (!auth.session?.email || !isSupabaseConfigured) return
+    void reportClientMode(clientMode)
+  }, [auth.session?.email, clientMode])
   // 내 계정의 가입회원(디스코드 VIP) 여부 — 설정 카드·내 프로필의 인증 배지.
   const isMember = useOwnMembership(auth.session?.email ?? null)
   const { settings, update } = useSettings()
@@ -713,6 +723,7 @@ export default function App() {
           photo={avatar.photo}
           desktop={desktop}
           status={status}
+          clientMode={clientMode}
           hidden={!desktop && tab !== 'chat'}
           follows={follows}
           onToggleFollow={grantFollow}

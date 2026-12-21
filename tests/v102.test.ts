@@ -40,12 +40,25 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   eq('단계 key 순서', BLOFIN_GUIDE_STEPS.map((step) => step.key), ['open', 'readonly', 'paste'])
 
   const [s1, s2, s3] = BLOFIN_GUIDE_STEPS
-  eq('Step 1 제목', s1.title, '블로핀 API 열기')
-  check('Step 1 경로 문구', ['프로필', 'API 관리', '새 API 생성'].every((word) => s1.caption.includes(word)), s1.caption)
-  check('Step 2 제목 — 읽기 전용(Read-Only)', s2.title.includes('읽기 전용') && s2.title.includes('Read-Only'), s2.title)
-  check('Step 2 캡션 — 거래·출금 잠금 · Passphrase', ['거래', '출금', '잠금', 'Passphrase'].every((word) => s2.caption.includes(word)), s2.caption)
+  // v0.10.3 — 실제 BloFin `Create an API Key` 화면(IMG_0359) 용어에 맞춘 문구
+  eq('Step 1 제목', s1.title, 'API › Create an API Key')
+  check(
+    'Step 1 캡션 — Tax Report API · API Key Name: groon_read',
+    ['Tax Report API', 'API Key Name', 'groon_read'].every((word) => s1.caption.includes(word)),
+    s1.caption,
+  )
+  check('Step 2 제목 — Permissions · Read만 ON', s2.title.includes('Permissions') && s2.title.includes('Read') && s2.title.includes('ON'), s2.title)
+  check(
+    'Step 2 캡션 — Trade · Transfer OFF · Passphrase',
+    ['Trade', 'Transfer', 'OFF', 'Passphrase'].every((word) => s2.caption.includes(word)),
+    s2.caption,
+  )
   check('Step 3 제목 — 키 3개 복사·붙여넣기', s3.title.includes('키 3개') && s3.title.includes('붙여넣기'), s3.title)
-  check('Step 3 캡션 — API Key · Secret · Passphrase', ['API Key', 'Secret', 'Passphrase'].every((word) => s3.caption.includes(word)), s3.caption)
+  check(
+    'Step 3 캡션 — API Key · Secret Key · Passphrase',
+    ['API Key', 'Secret Key', 'Passphrase'].every((word) => s3.caption.includes(word)),
+    s3.caption,
+  )
 
   eq('다음 단계 1→2', nextGuideStep(1), 2)
   eq('다음 단계 2→3', nextGuideStep(2), 3)
@@ -88,9 +101,21 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   check('장면 data-bfg-scene', guide.includes('data-bfg-scene={item.id}'))
   check('장면 활성 클래스', guide.includes("step === item.id && 'is-active'"))
 
-  check('Step 1 — 프로필 → API 관리 → 새 API 생성', ['프로필', 'API 관리', '새 API 생성', 'bfg-tap'].every((word) => guide.includes(word)))
-  check('Step 2 — 읽기 전용 토글 · 거래·출금 잠금 · Passphrase', ['읽기 전용', '거래 · 출금', 'Passphrase', 'data-bfg-toggle="readonly"', 'data-bfg-toggle="locked"', 'data-bfg-pass'].every((word) => guide.includes(word)))
-  check('Step 3 — 키 3줄 · 복사 · 슬롯', ['API Key', 'Secret', 'Passphrase', 'data-bfg-key={key}', 'data-bfg-slot="api"', 'data-bfg-slot="secret"', 'data-bfg-slot="pass"', 'bfg-copy', 'bfg-copied'].every((word) => guide.includes(word)))
+  check(
+    'Step 1 — API › Create an API Key · Tax Report API · API Key Name: groon_read',
+    ['API', 'Create an API Key', 'Tax Report API', 'API Key Name', 'groon_read', 'bfg-tap'].every((word) => guide.includes(word)),
+  )
+  check('Step 1 — 옛 프로필·API 관리·새 API 생성 문구 제거', !guide.includes('프로필') && !guide.includes('API 관리') && !guide.includes('새 API 생성'))
+  check(
+    'Step 2 — Permissions 섹션 · Read ON · Trade · Transfer OFF · Passphrase',
+    ['Permissions', 'Read', 'Trade · Transfer', 'Passphrase', 'data-bfg-toggle="readonly"', 'data-bfg-toggle="locked"', 'data-bfg-pass'].every((word) => guide.includes(word)),
+  )
+  check('Step 2 — 옛 읽기 전용·거래·출금 문구 제거', !guide.includes('읽기 전용') && !guide.includes('거래 · 출금'))
+  check(
+    'Step 3 — 키 3줄(API Key · Secret Key · Passphrase) · 복사 · 슬롯',
+    ['API Key', 'Secret Key', 'Passphrase', 'data-bfg-key={key}', 'data-bfg-slot="api"', 'data-bfg-slot="secret"', 'data-bfg-slot="pass"', 'bfg-copy', 'bfg-copied'].every((word) => guide.includes(word)),
+  )
+  check('Step 3 — Secret Key 표기', guide.includes("'Secret Key'") && !guide.includes("'Secret'"))
   check('외부 미디어 없음 — video/img/iframe 없음', !/<(video|iframe)\b/.test(guide) && !/\.(mp4|webm|gif)\b/i.test(guide))
   check('인라인 SVG 아이콘만', guide.includes('<ArrowDown') && guide.includes('<Lock') && guide.includes('<ShieldCheck'))
 
@@ -112,7 +137,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   const css = readFileSync('src/styles/v102.css', 'utf8')
   const stylesEntry = readFileSync('src/styles.css', 'utf8')
 
-  check('v102.css import', /@import '\.\/styles\/v102\.css';\s*$/.test(stylesEntry.trim()))
+  check('v102.css import', /@import '\.\/styles\/v102\.css';/.test(stylesEntry))
   check('v102 가 v101 뒤', stylesEntry.indexOf('./styles/v102.css') > stylesEntry.indexOf('./styles/v101.css'))
 
   check('딥블랙 카드', css.includes('#0b0b0e') && css.includes('radial-gradient'))
@@ -155,13 +180,16 @@ function eq(name: string, actual: unknown, expected: unknown): void {
 
   check('외부 리소스 url() 없음', !/url\(/.test(css))
   check('연동됨 토글 스타일', css.includes('.bf-guide-toggle') && css.includes('.bf-guide-chev.is-open'))
+  check('v0.10.3 — Step 1 용어 스타일', css.includes('.bfg-row--usage') && css.includes('.bfg-row--name') && css.includes('.bfg-radio') && css.includes('.bfg-row-sub') && css.includes('.bfg-row-val'))
+  check('v0.10.3 — Step 2 Permissions 섹션 라벨 스타일', css.includes('.bfg-sec'))
+  check('v0.10.3 — 무대가 커진 장면을 담는다', /\.bfg-stage\s*\{[^}]*height:\s*172px/.test(css))
 }
 
 /* ------------------------------------------------------------ 4. 버전 */
 
 {
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.10.2', pkg.version, '0.10.2')
+  eq('package.json 버전 0.10.3', pkg.version, '0.10.3')
   check('test 스크립트에 test:v102 포함', pkg.scripts.test.includes('test:v102'))
   check('test:v102 스크립트 존재', Boolean(pkg.scripts['test:v102']))
 }

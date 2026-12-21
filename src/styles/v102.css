@@ -128,7 +128,7 @@
 /* ---------- 무대(3개 장면 겹침) ---------- */
 .bfg-stage {
   position: relative;
-  height: 156px;
+  height: 172px;
   margin-top: 9px;
 }
 
@@ -216,11 +216,11 @@
   word-break: keep-all;
 }
 
-/* ---------- Step 1 · 블로핀 API 열기 ---------- */
+/* ---------- Step 1 · API › Create an API Key ---------- */
 .bfg-art--open .bfg-win {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   padding: 8px 10px;
 }
 
@@ -269,6 +269,49 @@
 .bfg-row--new {
   background: rgba(255, 255, 255, 0.09);
   box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.16);
+}
+
+/* Step 1 — 실제 BloFin `Create an API Key` 화면 용어: Tax Report API · API Key Name: groon_read */
+.bfg-row--usage,
+.bfg-row--name {
+  height: 30px;
+  gap: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.12);
+}
+
+.bfg-row--name {
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.16);
+}
+
+.bfg-radio {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  box-sizing: border-box;
+  border: 1.5px solid rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+}
+
+.bfg-row-sub {
+  flex: none;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bfg-row-val {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .bfg-row-ic {
@@ -345,12 +388,22 @@
   }
 }
 
-/* ---------- Step 2 · 읽기 전용만 체크 ---------- */
+/* ---------- Step 2 · Permissions — Read만 ON, Trade · Transfer OFF ---------- */
 .bfg-art--readonly .bfg-win {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
   padding: 10px 11px;
+}
+
+.bfg-sec {
+  flex: none;
+  height: 13px;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 13px;
 }
 
 .bfg-perm {
@@ -592,7 +645,7 @@
 
 .bfg-key-l {
   flex: none;
-  width: 62px;
+  width: 66px;
   color: rgba(255, 255, 255, 0.6);
   font-size: 10.5px;
   font-weight: 700;
@@ -607,7 +660,7 @@
 }
 
 .bfg-key-v--long {
-  width: 86px;
+  width: 80px;
 }
 
 .bfg-key-v--mid {

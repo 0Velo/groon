@@ -8,7 +8,6 @@ import {
   Eye,
   EyeOff,
   Lock,
-  Plus,
   ShieldCheck,
   User,
 } from 'lucide-react'
@@ -119,15 +118,17 @@ function BloFinApiGuide() {
                     <span className="bfg-ava">
                       <User size={13} strokeWidth={2.2} />
                     </span>
-                    <span>프로필</span>
+                    <span>API</span>
                     <ChevronRight className="bfg-sep" size={12} strokeWidth={2.4} />
-                    <span className="is-on">API 관리</span>
+                    <span className="is-on">Create an API Key</span>
                   </div>
-                  <div className="bfg-row bfg-row--new">
-                    <span className="bfg-row-ic">
-                      <Plus size={14} strokeWidth={2.6} />
-                    </span>
-                    <span className="bfg-row-t">새 API 생성</span>
+                  <div className="bfg-row bfg-row--usage">
+                    <span className="bfg-radio" />
+                    <span className="bfg-row-t">Tax Report API</span>
+                  </div>
+                  <div className="bfg-row bfg-row--name bfg-row--new">
+                    <span className="bfg-row-sub">API Key Name</span>
+                    <span className="bfg-row-val">groon_read</span>
                     <ChevronRight className="bfg-row-go" size={13} strokeWidth={2.2} />
                     <span className="bfg-tap" />
                   </div>
@@ -138,10 +139,11 @@ function BloFinApiGuide() {
             {item.id === 2 ? (
               <div className="bfg-art bfg-art--readonly" aria-hidden="true">
                 <div className="bfg-win bfg-perms">
+                  <div className="bfg-sec">Permissions</div>
                   <div className="bfg-perm">
                     <span className="bfg-perm-l">
                       <ShieldCheck size={13} strokeWidth={2.2} />
-                      읽기 전용
+                      Read
                     </span>
                     <span className="bfg-sw is-on" data-bfg-toggle="readonly">
                       <i className="bfg-knob">
@@ -152,7 +154,7 @@ function BloFinApiGuide() {
                   <div className="bfg-perm is-locked" data-bfg-toggle="locked">
                     <span className="bfg-perm-l">
                       <Lock size={12} strokeWidth={2.2} />
-                      거래 · 출금
+                      Trade · Transfer
                     </span>
                     <span className="bfg-sw">
                       <i className="bfg-knob" />
@@ -175,7 +177,7 @@ function BloFinApiGuide() {
                   {(
                     [
                       ['api', 'API Key', 'bfg-key-v--long'],
-                      ['secret', 'Secret', 'bfg-key-v--mid'],
+                      ['secret', 'Secret Key', 'bfg-key-v--mid'],
                       ['pass', 'Passphrase', 'bfg-key-v--short'],
                     ] as const
                   ).map(([key, label, widthClass]) => (

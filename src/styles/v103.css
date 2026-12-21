@@ -1,0 +1,265 @@
+/* ================================================================ Groon v0.10.3
+ *
+ * 웹앱(PWA) · 일반 웹사이트 구분
+ *   · 피드 상단 1줄 설치 유도 배너(.install-banner) — 'web' 모드에서만
+ *   · 홈 화면에 추가 2~3단계 미니멀 안내 시트(.install-guide)
+ *   · 접속 모드 배지(.cm-badge) · 접속자 요약(.online-modes)
+ * 모노톤(iOS 화이트) — 새 색을 들이지 않고 기존 면·헤어라인·잉크 토큰만 쓴다.
+ */
+
+/* ---------------------------------------------------------------- 설치 유도 배너 */
+
+.install-banner {
+  display: flex;
+  align-items: center;
+  flex: none;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 2px 0 14px;
+  box-sizing: border-box;
+  background: var(--surface-2, #f5f6f8);
+  border-bottom: 0.5px solid var(--line, #ececef);
+  color: var(--text-2, #4e5968);
+  font-size: 12px;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  overflow: hidden;
+}
+
+.install-banner-main {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.install-banner-main:active {
+  opacity: 0.62;
+}
+
+.install-banner-lead {
+  flex: none;
+  color: var(--text, #111111);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.install-banner-sep {
+  flex: none;
+  color: var(--text-3, #6b7684);
+}
+
+.install-banner-copy {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.install-banner-chev {
+  flex: none;
+  color: var(--text-3, #6b7684);
+}
+
+.install-banner-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-3, #6b7684);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.install-banner-close:active {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+/* ---------------------------------------------------------------- 설치 안내 시트 */
+
+.install-guide {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 2px 0 6px;
+  color: var(--text, #111111);
+}
+
+.install-guide-intro {
+  margin: 0 0 14px;
+  color: var(--text-2, #4e5968);
+  font-size: 13.5px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+
+.install-guide-intro b {
+  color: var(--text, #111111);
+  font-weight: 700;
+}
+
+.install-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--surface-2, #f5f6f8);
+}
+
+.install-tab {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-3, #6b7684);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.install-tab.is-active {
+  background: var(--text, #111111);
+  color: #ffffff;
+}
+
+.install-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.install-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-2, #f5f6f8);
+}
+
+.install-step-n {
+  flex: none;
+  width: 18px;
+  color: var(--text-3, #6b7684);
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.install-step-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0.5px solid var(--line, #ececef);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--text, #111111);
+}
+
+.install-step-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.install-step-text b {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.install-step-text span {
+  color: var(--text-2, #4e5968);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.install-guide-foot {
+  margin: 14px 0 0;
+  color: var(--text-3, #6b7684);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+/* ---------------------------------------------------------------- 접속 모드 배지 · 요약 */
+
+.cm-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: 16px;
+  padding: 0 5px;
+  border: 0.5px solid var(--line, #ececef);
+  border-radius: 999px;
+  background: var(--surface-2, #f5f6f8);
+  color: var(--text-2, #4e5968);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.cm-badge--pwa {
+  border-color: var(--text, #111111);
+  background: var(--text, #111111);
+  color: #ffffff;
+}
+
+.online-modes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px 2px;
+  color: var(--text-3, #6b7684);
+  font-size: 11.5px;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.online-modes b {
+  color: var(--text-2, #4e5968);
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .install-tab {
+    transition: none;
+  }
+}
