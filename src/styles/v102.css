@@ -1,0 +1,759 @@
+/* ================================================================ Groon v0.10.2
+ *   블로핀 Read-Only API 발급 & 연동 방법 3단계 모션 가이드 (BloFinConnectSheet 안)
+ *   — 딥블랙 · 모노톤 · 0.5px 헤어라인. 순수 HTML/CSS/SVG 애니메이션(외부 MP4/GIF 없음).
+ *   — 2.8초 간격 자동 순환(1→2→3→1), 1·2·3 칩을 누르면 수동 전환(자동 정지).
+ *   — prefers-reduced-motion: 애니메이션 제거 + 정지 최종 화면(모델·JS 도 자동 순환 정지).
+ */
+
+.bf-guide-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 40px;
+  padding: 0 13px;
+  border-radius: 12px;
+  background: #f8f9fb;
+  box-shadow: inset 0 0 0 0.5px var(--line2);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-align: left;
+}
+
+.bf-guide-chev {
+  flex: none;
+  color: var(--text-3);
+  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.bf-guide-chev.is-open {
+  transform: rotate(180deg);
+}
+
+/* ---------- 가이드 카드 ---------- */
+.bfg {
+  position: relative;
+  padding: 12px 14px 13px;
+  border-radius: 16px;
+  background: radial-gradient(120% 100% at 50% 0%, #18181e 0%, #0b0b0e 64%);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.bfg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bfg-label {
+  min-width: 0;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.bfg-chips {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.bfg-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.52);
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.24s ease, color 0.24s ease, transform 0.14s ease;
+}
+
+.bfg-chip:active {
+  transform: scale(0.88);
+}
+
+.bfg-chip.is-active {
+  background: #ffffff;
+  color: #09090b;
+}
+
+.bfg-bar {
+  height: 2px;
+  margin-top: 9px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.bfg-progress {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.76);
+  transform-origin: left center;
+  animation: bfgProgress 2.8s linear both;
+}
+
+.bfg.is-manual .bfg-progress {
+  display: none;
+}
+
+@keyframes bfgProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* ---------- 무대(3개 장면 겹침) ---------- */
+.bfg-stage {
+  position: relative;
+  height: 156px;
+  margin-top: 9px;
+}
+
+.bfg-scene {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.bfg-scene.is-active {
+  display: flex;
+}
+
+/* 캡션도 장면이 바뀔 때 부드럽게 올라온다 (정지 화면·모션 줄이기에서는 그대로 보임). */
+.bfg-scene.is-active .bfg-cap {
+  animation: bfgIn 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) 0.16s both;
+}
+
+.bfg-art {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+}
+
+.bfg-win {
+  border-radius: 12px;
+  background: #15151a;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+}
+
+.bfg-scene.is-active .bfg-win {
+  animation: bfgIn 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) 0.04s both;
+}
+
+@keyframes bfgIn {
+  0% {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bfgOut {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---------- 캡션 ---------- */
+.bfg-cap {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0 1px;
+}
+
+.bfg-cap b {
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  word-break: keep-all;
+}
+
+.bfg-cap span {
+  color: rgba(255, 255, 255, 0.52);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+/* ---------- Step 1 · 블로핀 API 열기 ---------- */
+.bfg-art--open .bfg-win {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+.bfg-crumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.bfg-ava {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.bfg-crumb .bfg-sep {
+  flex: none;
+  color: rgba(255, 255, 255, 0.28);
+}
+
+.bfg-crumb .is-on {
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.bfg-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+}
+
+.bfg-row--new {
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.16);
+}
+
+.bfg-row-ic {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #09090b;
+}
+
+.bfg-row-t {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.bfg-row-go {
+  flex: none;
+  color: rgba(255, 255, 255, 0.38);
+}
+
+.bfg-tap {
+  position: absolute;
+  top: 50%;
+  right: 22px;
+  width: 28px;
+  height: 28px;
+  margin: -14px -14px 0 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(0.6);
+  pointer-events: none;
+}
+
+.bfg-scene.is-active.is-s1 .bfg-row--new {
+  animation: bfgPress 0.52s ease 1s both;
+}
+
+.bfg-scene.is-active.is-s1 .bfg-tap {
+  animation: bfgTap 0.92s ease-out 0.95s 2 both;
+}
+
+@keyframes bfgPress {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(0.955);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes bfgTap {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+/* ---------- Step 2 · 읽기 전용만 체크 ---------- */
+.bfg-art--readonly .bfg-win {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 11px;
+}
+
+.bfg-perm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 22px;
+}
+
+.bfg-perm-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bfg-perm-l svg {
+  flex: none;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.bfg-sw {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.bfg-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: rgba(0, 0, 0, 0);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  transform: translateX(0);
+}
+
+.bfg-sw.is-on {
+  background: #ffffff;
+}
+
+.bfg-sw.is-on .bfg-knob {
+  background: #09090b;
+  color: #ffffff;
+  transform: translateX(14px);
+}
+
+.bfg-scene.is-active.is-s2 .bfg-sw.is-on {
+  animation: bfgSwOn 0.3s cubic-bezier(0.3, 0.7, 0.3, 1) 0.68s both;
+}
+
+.bfg-scene.is-active.is-s2 .bfg-sw.is-on .bfg-knob {
+  animation: bfgKnobOn 0.3s cubic-bezier(0.3, 0.7, 0.3, 1) 0.68s both;
+}
+
+.bfg-scene.is-active.is-s2 .bfg-perm.is-locked {
+  animation: bfgShake 0.42s ease 1.45s both;
+}
+
+@keyframes bfgSwOn {
+  0% {
+    background: rgba(255, 255, 255, 0.16);
+  }
+  100% {
+    background: #ffffff;
+  }
+}
+
+@keyframes bfgKnobOn {
+  0% {
+    transform: translateX(0);
+    background: #ffffff;
+    color: rgba(0, 0, 0, 0);
+  }
+  100% {
+    transform: translateX(14px);
+    background: #09090b;
+    color: #ffffff;
+  }
+}
+
+@keyframes bfgShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-2.5px);
+  }
+  50% {
+    transform: translateX(2.5px);
+  }
+  75% {
+    transform: translateX(-1.5px);
+  }
+}
+
+.bfg-pass {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  margin-top: 2px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: #141419;
+  box-shadow: inset 0 0 0 1px #ffffff, 0 0 0 3px rgba(255, 255, 255, 0.08);
+}
+
+.bfg-pass-l {
+  flex: none;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.bfg-pass-input {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.bfg-pass-dots {
+  display: block;
+  flex: none;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(0 0 0 0);
+}
+
+.bfg-caret {
+  flex: none;
+  width: 1.5px;
+  height: 13px;
+  border-radius: 1px;
+  background: #ffffff;
+  opacity: 0;
+}
+
+.bfg-scene.is-active.is-s2 .bfg-pass {
+  animation: bfgFocus 0.34s ease 1.5s both;
+}
+
+.bfg-scene.is-active.is-s2 .bfg-pass-dots {
+  animation: bfgDots 0.72s steps(8, end) 1.68s both;
+}
+
+.bfg-scene.is-active.is-s2 .bfg-caret {
+  animation: bfgCaret 0.5s linear 1.5s 4 both;
+}
+
+@keyframes bfgFocus {
+  0% {
+    background: #0e0e12;
+    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 0 0 0 rgba(255, 255, 255, 0);
+  }
+  100% {
+    background: #141419;
+    box-shadow: inset 0 0 0 1px #ffffff, 0 0 0 3px rgba(255, 255, 255, 0.08);
+  }
+}
+
+@keyframes bfgDots {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes bfgCaret {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---------- Step 3 · 키 3개 복사해 붙여넣기 ---------- */
+.bfg-art--paste {
+  gap: 3px;
+}
+
+.bfg-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 9px;
+}
+
+.bfg-key {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 19px;
+}
+
+.bfg-key[data-bfg-key='api'] {
+  --bfg-d: 0.06s;
+  --bfg-c: 0.72s;
+}
+
+.bfg-key[data-bfg-key='secret'] {
+  --bfg-d: 0.14s;
+  --bfg-c: 1s;
+}
+
+.bfg-key[data-bfg-key='pass'] {
+  --bfg-d: 0.22s;
+  --bfg-c: 1.28s;
+}
+
+.bfg-key-l {
+  flex: none;
+  width: 62px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bfg-key-v {
+  flex: none;
+  height: 8px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.bfg-key-v--long {
+  width: 86px;
+}
+
+.bfg-key-v--mid {
+  width: 64px;
+}
+
+.bfg-key-v--short {
+  width: 52px;
+}
+
+.bfg-key-ic {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.bfg-copy,
+.bfg-copied {
+  position: absolute;
+}
+
+.bfg-copy {
+  opacity: 0;
+}
+
+.bfg-copied {
+  opacity: 1;
+}
+
+.bfg-scene.is-active.is-s3 .bfg-key {
+  animation: bfgIn 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) var(--bfg-d) both;
+}
+
+.bfg-scene.is-active.is-s3 .bfg-copied {
+  animation: bfgIn 0.22s ease var(--bfg-c) both;
+}
+
+.bfg-scene.is-active.is-s3 .bfg-copy {
+  animation: bfgOut 0.22s ease var(--bfg-c) both;
+}
+
+.bfg-scene.is-active.is-s3 .bfg-key-ic {
+  animation: bfgIc .5s ease var(--bfg-c) both;
+}
+
+@keyframes bfgIc {
+  0% {
+    background: rgba(255, 255, 255, 0.1);
+  }
+  35% {
+    background: #ffffff;
+  }
+  100% {
+    background: rgba(255, 255, 255, 0.14);
+  }
+}
+
+.bfg-drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 12px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.bfg-scene.is-active.is-s3 .bfg-drop {
+  animation: bfgDrop 0.8s ease-in-out 1.3s both;
+}
+
+@keyframes bfgDrop {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: translateY(0);
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(3px);
+  }
+}
+
+.bfg-slots {
+  display: flex;
+  gap: 5px;
+}
+
+.bfg-slot {
+  position: relative;
+  flex: 1 1 0;
+  height: 16px;
+  border-radius: 6px;
+  background: #0e0e12;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.bfg-slot i {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  bottom: 4px;
+  left: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.82);
+  transform-origin: left center;
+  transform: scaleX(1);
+}
+
+.bfg-scene.is-active.is-s3 .bfg-slot:nth-child(1) i {
+  animation: bfgFill 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) 1.5s both;
+}
+
+.bfg-scene.is-active.is-s3 .bfg-slot:nth-child(2) i {
+  animation: bfgFill 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) 1.72s both;
+}
+
+.bfg-scene.is-active.is-s3 .bfg-slot:nth-child(3) i {
+  animation: bfgFill 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) 1.94s both;
+}
+
+@keyframes bfgFill {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+/* ---------- 모션 줄이기 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .bfg-progress {
+    display: none;
+  }
+
+  .bfg *,
+  .bfg-guide-chev {
+    animation: none !important;
+    transition: none !important;
+  }
+}

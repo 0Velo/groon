@@ -1,9 +1,30 @@
 import { useEffect, useState } from 'react'
-import { Eye, EyeOff, ShieldCheck } from 'lucide-react'
+import {
+  ArrowDown,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Eye,
+  EyeOff,
+  Lock,
+  Plus,
+  ShieldCheck,
+  User,
+} from 'lucide-react'
 import { Sheet } from './Sheet'
 import { cn } from '../lib/format'
 import { pushToast } from '../lib/toast'
+import { useMediaQuery } from '../hooks/useUi'
 import { BLOFIN_READ_ONLY_NOTICE } from '../lib/exchanges/blofin'
+import {
+  BLOFIN_GUIDE_INTERVAL_MS,
+  BLOFIN_GUIDE_STEPS,
+  guideAutoEnabled,
+  guideCollapsedByDefault,
+  nextGuideStep,
+  normalizeGuideStep,
+} from '../lib/exchanges/blofinGuide'
 import {
   CONNECTION_STATUS_LABEL,
   connectionErrorMessage,
@@ -28,7 +49,176 @@ interface BloFinConnectSheetProps {
 }
 
 /**
- * BloFin Read-Only API 연동 바텀시트 (v0.10.1).
+ * BloFin API 발급 3단계 모션 가이드 (v0.10.2).
+ * 순수 HTML/CSS/SVG — 외부 영상·GIF 없이 2.8초 간격 자동 순환, 1·2·3 칩으로 직접 전환.
+ * 모션 줄이기(prefers-reduced-motion)에서는 자동 순환을 끄고 정지 화면으로 보여 준다.
+ */
+function BloFinApiGuide() {
+  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const [step, setStep] = useState(1)
+  const [manual, setManual] = useState(false)
+  const auto = guideAutoEnabled(reduced) && !manual
+
+  useEffect(() => {
+    if (!auto) return
+    const timer = window.setTimeout(() => setStep((value) => nextGuideStep(value)), BLOFIN_GUIDE_INTERVAL_MS)
+    return () => window.clearTimeout(timer)
+  }, [auto, step])
+
+  const pick = (value: number) => {
+    setStep(normalizeGuideStep(value))
+    setManual(true)
+  }
+
+  return (
+    <section
+      id="bfg-guide"
+      className={cn('bfg', manual && 'is-manual', reduced && 'is-reduced')}
+      data-bf-guide
+      data-bf-guide-step={step}
+      data-bf-guide-mode={manual ? 'manual' : reduced ? 'reduced' : 'auto'}
+      aria-label="블로핀 API 발급 방법 3단계"
+    >
+      <header className="bfg-head">
+        <span className="bfg-label">API 발급 가이드</span>
+        <div className="bfg-chips" role="tablist" aria-label="발급 단계 선택">
+          {BLOFIN_GUIDE_STEPS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={step === item.id}
+              aria-controls={`bfg-panel-${item.id}`}
+              className={cn('bfg-chip', step === item.id && 'is-active')}
+              data-bf-guide-chip={item.id}
+              onClick={() => pick(item.id)}
+            >
+              {item.id}
+            </button>
+          ))}
+        </div>
+      </header>
+      <div className="bfg-bar" aria-hidden="true">
+        <span key={`${step}-${manual}-${reduced}`} className="bfg-progress" />
+      </div>
+
+      <div className="bfg-stage">
+        {BLOFIN_GUIDE_STEPS.map((item) => (
+          <div
+            key={item.id}
+            id={`bfg-panel-${item.id}`}
+            role="tabpanel"
+            aria-hidden={step !== item.id}
+            className={cn('bfg-scene', `is-s${item.id}`, step === item.id && 'is-active')}
+            data-bfg-scene={item.id}
+          >
+            {item.id === 1 ? (
+              <div className="bfg-art bfg-art--open" aria-hidden="true">
+                <div className="bfg-win">
+                  <div className="bfg-crumb">
+                    <span className="bfg-ava">
+                      <User size={13} strokeWidth={2.2} />
+                    </span>
+                    <span>프로필</span>
+                    <ChevronRight className="bfg-sep" size={12} strokeWidth={2.4} />
+                    <span className="is-on">API 관리</span>
+                  </div>
+                  <div className="bfg-row bfg-row--new">
+                    <span className="bfg-row-ic">
+                      <Plus size={14} strokeWidth={2.6} />
+                    </span>
+                    <span className="bfg-row-t">새 API 생성</span>
+                    <ChevronRight className="bfg-row-go" size={13} strokeWidth={2.2} />
+                    <span className="bfg-tap" />
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            {item.id === 2 ? (
+              <div className="bfg-art bfg-art--readonly" aria-hidden="true">
+                <div className="bfg-win bfg-perms">
+                  <div className="bfg-perm">
+                    <span className="bfg-perm-l">
+                      <ShieldCheck size={13} strokeWidth={2.2} />
+                      읽기 전용
+                    </span>
+                    <span className="bfg-sw is-on" data-bfg-toggle="readonly">
+                      <i className="bfg-knob">
+                        <Check size={9} strokeWidth={3.2} />
+                      </i>
+                    </span>
+                  </div>
+                  <div className="bfg-perm is-locked" data-bfg-toggle="locked">
+                    <span className="bfg-perm-l">
+                      <Lock size={12} strokeWidth={2.2} />
+                      거래 · 출금
+                    </span>
+                    <span className="bfg-sw">
+                      <i className="bfg-knob" />
+                    </span>
+                  </div>
+                  <div className="bfg-pass" data-bfg-pass>
+                    <span className="bfg-pass-l">Passphrase</span>
+                    <span className="bfg-pass-input">
+                      <span className="bfg-pass-dots">••••••••</span>
+                      <i className="bfg-caret" />
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            {item.id === 3 ? (
+              <div className="bfg-art bfg-art--paste" aria-hidden="true">
+                <div className="bfg-win bfg-keys">
+                  {(
+                    [
+                      ['api', 'API Key', 'bfg-key-v--long'],
+                      ['secret', 'Secret', 'bfg-key-v--mid'],
+                      ['pass', 'Passphrase', 'bfg-key-v--short'],
+                    ] as const
+                  ).map(([key, label, widthClass]) => (
+                    <div key={key} className="bfg-key" data-bfg-key={key}>
+                      <span className="bfg-key-l">{label}</span>
+                      <span className={`bfg-key-v ${widthClass}`} />
+                      <span className="bfg-key-ic">
+                        <Copy className="bfg-copy" size={12} strokeWidth={2} />
+                        <Check className="bfg-copied" size={12} strokeWidth={2.8} />
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="bfg-drop">
+                  <ArrowDown size={12} strokeWidth={2.4} />
+                </div>
+                <div className="bfg-slots">
+                  <span className="bfg-slot" data-bfg-slot="api">
+                    <i />
+                  </span>
+                  <span className="bfg-slot" data-bfg-slot="secret">
+                    <i />
+                  </span>
+                  <span className="bfg-slot" data-bfg-slot="pass">
+                    <i />
+                  </span>
+                </div>
+              </div>
+            ) : null}
+
+            <p className="bfg-cap">
+              <b>{item.title}</b>
+              <span>{item.caption}</span>
+            </p>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/**
+ * BloFin Read-Only API 연동 바텀시트 (v0.10.2).
  * 상태: 미연동 / 연동됨 / 해제. 키 원문은 서버에 저장하지 않고 마스킹 라벨만 남긴다.
  * 실제 체결 동기화는 공식 문서 연결 후 서버에서 이뤄진다 — 가짜 실체결은 만들지 않는다.
  */
@@ -49,6 +239,8 @@ export function BloFinConnectSheet({
   const [reveal, setReveal] = useState(false)
   const [busy, setBusy] = useState<'save' | 'disconnect' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // 연동됨 상태에서는 가이드를 접어 두고 `발급 방법 보기` 토글로 연다 (v0.10.2).
+  const [guideOpen, setGuideOpen] = useState(true)
 
   useEffect(() => {
     if (!open) {
@@ -57,6 +249,7 @@ export function BloFinConnectSheet({
       setSecretKey('')
       setPassphrase('')
       setReveal(false)
+      setGuideOpen(true)
       return
     }
     let alive = true
@@ -64,6 +257,7 @@ export function BloFinConnectSheet({
     if (!authed) {
       setConnection(null)
       setEditing(true)
+      setGuideOpen(true)
       return
     }
     setLoading(true)
@@ -73,6 +267,7 @@ export function BloFinConnectSheet({
       setConnection(found)
       // 연결됨·해제됨은 상태 카드로 보여 주고, 처음(미연동)만 바로 입력 폼을 연다.
       setEditing(!found)
+      setGuideOpen(!guideCollapsedByDefault(connectionStateOf(found), !found))
       setLoading(false)
     })
     return () => {
@@ -84,6 +279,8 @@ export function BloFinConnectSheet({
   const statusLabel = loading ? '확인 중' : connection ? CONNECTION_STATUS_LABEL[state] : CONNECTION_STATUS_LABEL.unlinked
   const check = validateBloFinCredentials({ apiKey, secretKey, passphrase })
   const canSave = authed && check.ok && busy === null && !loading
+  const connectedCard = Boolean(connection && state === 'connected' && !editing)
+  const guideVisible = editing || (connectedCard && guideOpen)
 
   const handleSave = async () => {
     if (busy) return
@@ -115,6 +312,7 @@ export function BloFinConnectSheet({
     }
     setConnection(saved)
     setEditing(false)
+    setGuideOpen(false)
     setApiKey('')
     setSecretKey('')
     setPassphrase('')
@@ -143,6 +341,7 @@ export function BloFinConnectSheet({
     }
     setConnection(next)
     setEditing(false)
+    setGuideOpen(false)
     onConnectionChange?.(next)
     pushToast('BloFin 연동을 해제했어요', 'info')
   }
@@ -168,6 +367,22 @@ export function BloFinConnectSheet({
             {BLOFIN_READ_ONLY_NOTICE}
           </p>
         </div>
+
+        {connectedCard ? (
+          <button
+            type="button"
+            className="bf-guide-toggle"
+            data-bf-guide-toggle
+            aria-expanded={guideOpen}
+            aria-controls="bfg-guide"
+            onClick={() => setGuideOpen((value) => !value)}
+          >
+            <span>{guideOpen ? '발급 방법 접기' : '발급 방법 보기'}</span>
+            <ChevronDown className={cn('bf-guide-chev', guideOpen && 'is-open')} size={15} strokeWidth={2.2} aria-hidden="true" />
+          </button>
+        ) : null}
+
+        {guideVisible ? <BloFinApiGuide /> : null}
 
         {connection && state === 'connected' && !editing ? (
           <div className="bf-card bf-connected">
