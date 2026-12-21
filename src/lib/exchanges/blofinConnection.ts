@@ -5,7 +5,6 @@
  * 서버 전용 테이블(exchange_credentials · RLS 차단)에만 보관한다.
  * 브라우저·공개 테이블·응답에는 마스킹 라벨과 지문만 남는다.
  */
-import { FunctionRegion } from '@supabase/supabase-js'
 import { supabase } from '../supabase'
 import { parseBloFinSyncSnapshot, type BloFinSyncSnapshot } from './blofin'
 
@@ -162,35 +161,44 @@ interface EdgeResult {
 }
 
 /**
- * blofin-sync Edge Function 호출 — JWT 는 supabase-js 가 Authorization 헤더로 붙인다.
+ * blofin-sync Edge Function 호출 — Authorization 헤더에 유저 JWT 를 붙인다.
  *
  * v0.10.5 — 리전 고정(도쿄 ap-northeast-1): 블로핀 openapi 는 한국(서울 리전) 출구 IP 에
  * HTTP 451(지역 제한)을 돌려줘 키 검증·잔고 조회가 모두 실패한다(2026-12-21 실측 —
  * us-west-2·ap-northeast-1·ap-southeast-1·eu-central-1 200, ap-northeast-2 만 451).
- * supabase-js 가 `x-region` 헤더와 `forceFunctionRegion` 쿼리를 붙여 리전을 강제한다.
+ *
+ * v0.10.6 — supabase-js `functions.invoke({ region })` 는 `x-region` 헤더를 붙이는데
+ * 블로핀 엣지 함수의 CORS 허용 헤더에 없어 브라우저 프리플라이트가 막힌다. 그래서
+ * 게이트웨이가 지원하는 `forceFunctionRegion` 쿼리만으로 리전을 강제한다(헤더는 CORS 허용된
+ * authorization·apikey·content-type 만 사용).
  */
+const BLOFIN_SYNC_REGION = 'ap-northeast-1'
+
 async function invokeBloFinSync(body: Record<string, unknown>): Promise<EdgeResult> {
   if (!supabase) return { error: 'GUEST', payload: null }
   try {
-    const { data, error } = await supabase.functions.invoke('blofin-sync', {
-      body,
-      region: FunctionRegion.ApNortheast1,
+    const baseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim().replace(/\/$/, '') ?? ''
+    const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? ''
+    const { data: sessionData } = await supabase.auth.getSession()
+    const accessToken = sessionData?.session?.access_token
+    if (!baseUrl || !accessToken) return { error: 'GUEST', payload: null }
+    const res = await fetch(`${baseUrl}/functions/v1/blofin-sync?forceFunctionRegion=${BLOFIN_SYNC_REGION}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: anonKey,
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(body),
     })
-    if (error) {
-      const context = (error as unknown as { context?: Response }).context
-      const status = context?.status ?? 0
-      let payload: Record<string, unknown> | null = null
-      if (context) {
-        try {
-          payload = (await context.clone().json()) as Record<string, unknown>
-        } catch {
-          payload = null
-        }
-      }
-      if (status === 404) return { error: 'MISSING', payload }
-      return { error: edgeErrorOf(payload, status), payload }
+    let payload: Record<string, unknown> | null = null
+    try {
+      const parsed = await res.json()
+      payload = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null
+    } catch {
+      payload = null
     }
-    const payload = (data ?? null) as Record<string, unknown> | null
+    if (!res.ok) return { error: edgeErrorOf(payload, res.status), payload }
     if (!payload) return { error: 'NETWORK', payload: null }
     if (payload.ok === false) return { error: edgeErrorOf(payload, 400), payload }
     return { error: null, payload }

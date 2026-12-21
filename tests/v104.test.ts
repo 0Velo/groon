@@ -312,9 +312,9 @@ function eq(name: string, actual: unknown, expected: unknown): void {
 
 {
   const wrapper = readFileSync('src/lib/exchanges/blofinConnection.ts', 'utf8')
-  check('클라이언트 — blofin-sync invoke', wrapper.includes("functions.invoke('blofin-sync'") && wrapper.includes("action: 'connect'") && wrapper.includes("action: 'sync'") && wrapper.includes("action: 'disconnect'"))
+  check('클라이언트 — blofin-sync 호출', wrapper.includes('/functions/v1/blofin-sync?forceFunctionRegion=') && wrapper.includes("action: 'connect'") && wrapper.includes("action: 'sync'") && wrapper.includes("action: 'disconnect'"))
   check('클라이언트 — syncBloFinAccount', wrapper.includes('export async function syncBloFinAccount'))
-  check('클라이언트 — v0.10.5 blofin-sync 도쿄 리전 고정(한국 451 우회)', wrapper.includes('region: FunctionRegion.ApNortheast1') && wrapper.includes("from '@supabase/supabase-js'"))
+  check('클라이언트 — v0.10.6 블로핀 도쿄 리전 고정(forceFunctionRegion 쿼리 · CORS 막히는 x-region 헤더 없음)', wrapper.includes("BLOFIN_SYNC_REGION = 'ap-northeast-1'") && !wrapper.includes("'x-region'"))
 }
 
 /* ------------------------------------------------------------ 6. CSS · 버전 */
@@ -348,7 +348,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   eq('styles.css 마지막 import 가 v104.css', imports[imports.length - 1], 'v104.css')
 
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.10.5', pkg.version, '0.10.5')
+  eq('package.json 버전 0.10.6', pkg.version, '0.10.6')
   check('test 스크립트에 test:v104 포함', pkg.scripts.test.includes('test:v104'))
   check('test:v104 스크립트 존재', Boolean(pkg.scripts['test:v104']))
 }
