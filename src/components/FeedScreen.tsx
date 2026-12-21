@@ -1,7 +1,18 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ChevronRight, CornerUpLeft, Plus, X } from 'lucide-react'
 import type { FeedItem, QuoteRef, SignalItem, SocketStatus } from '../lib/types'
-import { cn } from '../lib/format'
+import { cn, fmtPnl, fmtPrice, precisionFor } from '../lib/format'
+import { usePaper } from '../hooks/usePaper'
+import {
+  PAPER_MARGIN,
+  paperCloseLabel,
+  paperPnlPct,
+  paperPnlPoints,
+  paperTone,
+  type PaperPosition,
+} from '../lib/paper'
+import { saveShareCard, shareCardForPaper, shareCardForSignal } from '../lib/shareCard'
+import { fmtPoints, fmtSignedPoints } from '../lib/predictions'
 import { copySourceOf, isCopyOf, isOpenSignal } from '../lib/signal'
 import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
 import { baseOf } from '../lib/symbols'
@@ -147,9 +158,48 @@ export function FeedScreen({
   onOpenRanking: onOpenRankingProp,
   onCloseRanking: onCloseRankingProp,
 }: FeedScreenProps) {
-  const { prices } = useMarket()
+  const { prices, ensureTicker } = useMarket()
   const now = useNow()
   const online = useOnline()
+  /** 내 모의 따라타기 — 이 기기에 저장되는 종이 포지션. */
+  const paper = usePaper()
+  // 피드에 없는(오래된) 타점을 따라타고 있어도 실시간 시세가 붙게.
+  useEffect(() => {
+    for (const pos of paper.openList) ensureTicker(pos.instId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paper.openList.map((pos) => pos.instId).join(','), ensureTicker])
+
+  const notifyShare = (result: 'shared' | 'downloaded' | 'canceled' | 'failed') => {
+    if (result === 'failed') pushToast('인증샷을 만들지 못했어요', 'error')
+    else if (result === 'shared') pushToast('인증샷 카드를 공유했어요', 'success')
+    else if (result === 'downloaded') pushToast('인증샷 카드를 저장했어요', 'success')
+  }
+
+  const openPaper = (signal: SignalItem) => {
+    const created = paper.open(signal)
+    if (!created) return
+    pushToast(`${baseOf(signal.instId)} ${signal.side === 'long' ? '롱' : '숏'} 모의 진입 · 따라타는 중`, 'success')
+  }
+
+  const closePaper = (position: PaperPosition) => {
+    const live = prices[position.instId]?.last
+    if (!live) {
+      pushToast('시세를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요', 'error')
+      return
+    }
+    const closed = paper.close(position.id, live)
+    if (!closed) return
+    const pct = paperPnlPct(closed, closed.closePrice)
+    pushToast(`모의 ${paperCloseLabel(closed.closeReason)} · ${fmtPnl(pct)}`, (pct ?? 0) >= 0 ? 'success' : 'info')
+  }
+
+  const sharePaper = (position: PaperPosition) => {
+    void saveShareCard(shareCardForPaper(position, prices[position.instId]?.last)).then(notifyShare)
+  }
+
+  const shareSignal = (signal: SignalItem) => {
+    void saveShareCard(shareCardForSignal(signal, prices[signal.instId]?.last)).then(notifyShare)
+  }
   const [filter, setFilter] = useState<Filter>('all')
   const [text, setText] = useState('')
   /** Message being answered: the composer shows a quote bar until sent/cleared. */
@@ -533,6 +583,89 @@ export function FeedScreen({
 
       <LoadBanner show={!online || stale} onRetry={onRetryLoad} />
 
+      {paper.openList.length > 0 || paper.closedList.length > 0 ? (
+        <section className="paper-panel" aria-label="내 모의 따라타기">
+          <div className="paper-head">
+            <span className="paper-title">내 모의 따라타기</span>
+            <span className="paper-seed">모의 시드 {fmtPoints(PAPER_MARGIN)}</span>
+          </div>
+          <div className="paper-rows">
+            {paper.openList.map((position) => {
+              const live = prices[position.instId]?.last
+              const pct = live ? paperPnlPct(position, live) : null
+              const tone = paperTone(pct)
+              const points = paperPnlPoints(pct)
+              const ref = live ?? position.entry
+              const precision = ref >= 1000 ? 2 : precisionFor(ref)
+              return (
+                <div key={position.id} className="paper-row" data-paper-id={position.id}>
+                  <div className="paper-info">
+                    <b className="paper-sym">{baseOf(position.instId)}</b>
+                    <span className={cn('paper-side', position.side)}>
+                      {position.side === 'long' ? '롱' : '숏'} {position.leverage}x
+                    </span>
+                    <span className="paper-by">@{position.author}</span>
+                  </div>
+                  <div className="paper-nums">
+                    <b className={cn('paper-pct num', tone)}>{fmtPnl(pct)}</b>
+                    <span className="paper-sub num">
+                      진입 {fmtPrice(position.entry, precision)}
+                      {points !== null ? ` · ${fmtSignedPoints(points)}` : ''}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="paper-close-btn"
+                    aria-label={`${baseOf(position.instId)} 모의 포지션 종료`}
+                    onClick={() => closePaper(position)}
+                  >
+                    종료
+                  </button>
+                </div>
+              )
+            })}
+            {paper.closedList.slice(0, 2).map((position) => {
+              const pct = paperPnlPct(position, position.closePrice)
+              const tone = paperTone(pct)
+              const points = paperPnlPoints(pct)
+              return (
+                <div key={position.id} className="paper-row is-closed" data-paper-id={position.id}>
+                  <div className="paper-info">
+                    <b className="paper-sym">{baseOf(position.instId)}</b>
+                    <span className={cn('paper-side', position.side)}>
+                      {position.side === 'long' ? '롱' : '숏'} {position.leverage}x
+                    </span>
+                    <span className="paper-done">{paperCloseLabel(position.closeReason)}</span>
+                  </div>
+                  <div className="paper-nums">
+                    <b className={cn('paper-pct num', tone)}>{fmtPnl(pct)}</b>
+                    <span className="paper-sub num">
+                      모의 {points === null ? '—' : fmtSignedPoints(points)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="paper-share-btn"
+                    aria-label={`${baseOf(position.instId)} 모의 결과 인증샷 저장`}
+                    onClick={() => sharePaper(position)}
+                  >
+                    인증샷
+                  </button>
+                  <button
+                    type="button"
+                    className="paper-dismiss-btn"
+                    aria-label="모의 기록 지우기"
+                    onClick={() => paper.dismiss(position.id)}
+                  >
+                    <X size={14} strokeWidth={2.2} aria-hidden="true" />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      ) : null}
+
       <div className="feed-list" ref={listRef} onScroll={handleScroll}>
         {shown.length === 0 ? (
           <div className="feed-empty">
@@ -657,6 +790,9 @@ export function FeedScreen({
                 onManage={mine && authed && onUpdateSignalLevels ? () => setManageSignal(item) : undefined}
                 onOpen={onOpenSignal}
                 onDelete={isAdmin && onDeleteItem ? () => setPendingDelete(item) : undefined}
+                onPaper={!mine && isOpenSignal(item) ? () => openPaper(item) : undefined}
+                paper={paper.openFor(item.id)}
+                onPaperClose={paper.openFor(item.id) ? () => closePaper(paper.openFor(item.id)!) : undefined}
                 onCopy={
                   !mine && isOpenSignal(item) && onCopySignal
                     ? () => {
@@ -667,6 +803,7 @@ export function FeedScreen({
                 }
                 copied={copyState.get(item.id)?.mine ?? false}
                 copyCount={copyState.get(item.id)?.count ?? 0}
+                onShare={() => shareSignal(item)}
                 likeCount={social.likes[item.id]?.count ?? 0}
                 liked={social.likes[item.id]?.mine ?? false}
                 commentCount={social.commentCounts[item.id] ?? 0}

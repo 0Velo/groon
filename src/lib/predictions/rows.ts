@@ -116,6 +116,7 @@ function marketFieldsFromRow(row: Row): Partial<MyBet> | null {
     predictionStatus: statusOf(row.status),
     predictionOutcome: outcomeRaw === 'yes' || outcomeRaw === 'no' ? (outcomeRaw as Side) : null,
     closesAt: timeOf(row.closes_at),
+    resolvedAt: timeOf(row.resolves_at),
     autoKind: str(row.auto_kind) || null,
   }
 }
@@ -129,6 +130,7 @@ export function marketFieldsFromPrediction(prediction: Prediction): Partial<MyBe
     predictionStatus: prediction.status,
     predictionOutcome: prediction.outcome,
     closesAt: prediction.closesAt,
+    resolvedAt: prediction.resolvesAt ?? null,
     autoKind: prediction.autoKind ?? null,
   }
 }

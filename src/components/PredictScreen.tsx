@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronDown, ChevronLeft } from 'lucide-react'
+import { Camera, ChevronDown, ChevronLeft } from 'lucide-react'
 import plusIcon from '../assets/icons/plus.png'
 import historyIcon from '../assets/icons/history.png'
 import { cn } from '../lib/format'
@@ -9,7 +9,24 @@ import { useMarket } from '../hooks/useMarket'
 import { useOnline } from '../hooks/useUi'
 import { autoInstIdOf } from '../lib/autoMarket'
 import type { Prediction } from '../lib/predictions'
-import { fmtPoints, recentRounds, winStreak, wonOf, type BetError, type MyBet, type PayoutError, type PointWallet, type RecentRound } from '../lib/predictions'
+import {
+  STREAK_BONUSES,
+  currentStreakMarkets,
+  fmtPoints,
+  milestoneHistory,
+  nextStreakGoal,
+  recentRounds,
+  summarizeBets,
+  winStreak,
+  wonOf,
+  type BetError,
+  type MyBet,
+  type PayoutError,
+  type PointWallet,
+  type RecentRound,
+  type StreakMilestone,
+} from '../lib/predictions'
+import { saveShareCard, shareCardForStreak } from '../lib/shareCard'
 import { LoadBanner } from './LoadBanner'
 import { PredictCard } from './PredictCard'
 import { BetHistorySheet, CreatePredictionSheet, PayoutSheet } from './PredictSheets'
@@ -56,6 +73,36 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
   // 최근 5회 결과·연승 — 예측 탭 상단 요약(동그라미 없이 아코디언만).
   const rounds = useMemo(() => recentRounds(bets, 5), [bets])
   const streak = useMemo(() => winStreak(bets), [bets])
+  const config = state.feed?.config ?? null
+  const bonuses = state.feed?.streakBonuses ?? []
+  const jackpotOn = config?.streakJackpot === true
+  // 최근 회차 중 3·5연승 마일스톤을 채운 마켓과, 지금 연승에서 받은 잭팟 보너스.
+  const milestones = useMemo(() => milestoneHistory(bets), [bets])
+  const summary = useMemo(() => summarizeBets(bets), [bets])
+  const currentStreakIds = useMemo(
+    () => new Set(currentStreakMarkets(bets).map((round) => round.predictionId)),
+    [bets],
+  )
+  const streakBonus = useMemo(
+    () => bonuses.filter((bonus) => currentStreakIds.has(bonus.predictionId)).reduce((sum, bonus) => sum + bonus.points, 0),
+    [bonuses, currentStreakIds],
+  )
+
+  const shareStreak = () => {
+    void saveShareCard(
+      shareCardForStreak({
+        streak,
+        rounds,
+        bonusPoints: streakBonus,
+        hitRate: summary.hitRate,
+        net: summary.net,
+      }),
+    ).then((result) => {
+      if (result === 'failed') pushToast('인증샷을 만들지 못했어요', 'error')
+      else if (result === 'shared') pushToast('인증샷 카드를 공유했어요', 'success')
+      else if (result === 'downloaded') pushToast('인증샷 카드를 저장했어요', 'success')
+    })
+  }
   // 시험(로컬) 모드는 목업 포인트로 바로 해 볼 수 있고, 서버 모드는 로그인 + 지갑이 필요하다.
   const canBet = state.mode === 'local' || (authed && !!wallet)
 
@@ -191,7 +238,11 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
           streak={streak}
           rounds={rounds}
           roundsOpen={roundsOpen}
+          jackpotOn={jackpotOn}
+          milestones={milestones}
+          streakBonus={streakBonus}
           onToggleRounds={() => setRoundsOpen((open) => !open)}
+          onShareStreak={shareStreak}
           onLogin={onRequireLogin}
           onPayout={openPayout}
           onHistory={openHistory}
@@ -244,6 +295,7 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
                   busy={state.busy}
                   livePrice={instId ? prices[instId]?.last : undefined}
                   active={!hidden}
+                  houseSeedBps={config ? config.houseSeedBps : null}
                   onBet={(item, side, amount) => void placeBet(item, side, amount)}
                   onResolve={(item, outcome) => void resolve(item, outcome)}
                 />
@@ -269,7 +321,13 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
         ) : null}
       </div>
 
-      <BetHistorySheet open={betHistoryOpen} bets={bets} now={state.now} onClose={() => setBetHistoryOpen(false)} />
+      <BetHistorySheet
+        open={betHistoryOpen}
+        bets={bets}
+        bonuses={bonuses}
+        now={state.now}
+        onClose={() => setBetHistoryOpen(false)}
+      />
       <PayoutSheet
         open={payoutOpen}
         wallet={wallet}
@@ -289,7 +347,11 @@ function WalletCard({
   streak,
   rounds,
   roundsOpen,
+  jackpotOn,
+  milestones,
+  streakBonus,
   onToggleRounds,
+  onShareStreak,
   onLogin,
   onPayout,
   onHistory,
@@ -300,7 +362,11 @@ function WalletCard({
   streak: number
   rounds: RecentRound[]
   roundsOpen: boolean
+  jackpotOn: boolean
+  milestones: Map<string, { streak: StreakMilestone; points: number }>
+  streakBonus: number
   onToggleRounds: () => void
+  onShareStreak: () => void
   onLogin: () => void
   onPayout: () => void
   onHistory: () => void
@@ -361,22 +427,59 @@ function WalletCard({
         </div>
       </div>
 
+      {jackpotOn ? (
+        <div className="streak-jackpot" role="group" aria-label="연승 잭팟">
+          <div className="sj-top">
+            <span className="sj-title">연승 잭팟</span>
+            <span className="sj-goal">{streakGoalText(streak)}</span>
+            {streak > 0 ? (
+              <button type="button" className="sj-share" onClick={onShareStreak} aria-label="연승 결과 인증샷 저장">
+                <Camera size={13} strokeWidth={2.2} aria-hidden="true" />
+                인증샷
+              </button>
+            ) : null}
+          </div>
+          <div className="sj-chips">
+            <span className={cn('sj-chip', streak >= 3 && 'is-hit')}>
+              <b>3연승</b> +{fmtPoints(STREAK_BONUSES[3])}
+            </span>
+            <span className={cn('sj-chip', streak >= 5 && 'is-hit')}>
+              <b>5연승</b> +{fmtPoints(STREAK_BONUSES[5])}
+            </span>
+            {streakBonus > 0 ? (
+              <span className="sj-earned">
+                받은 잭팟 <b className="num">+{fmtPoints(streakBonus)}</b>
+              </span>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       {roundsOpen ? (
         <div className="round-history" id="roundHistory" aria-label="최근 5회차 결과">
           {rounds.length === 0 ? (
             <p className="round-empty">아직 정산된 예측이 없어요</p>
           ) : (
             rounds.map((round) => (
-              <div key={round.id} className="r-row">
-                <span className="r-round">{round.sideLabel}</span>
-                <span className="r-mult">{round.title}</span>
-                {round.state === 'win' && round.multiple !== null ? (
-                  <span className="r-x num">{round.multiple.toFixed(2)}x</span>
-                ) : null}
-                <span className={cn('r-hit', round.state === 'win' ? 'on' : 'off')}>
-                  {round.state === 'win' ? '적중' : round.state === 'refund' ? '환불' : '미적중'}
-                </span>
-              </div>
+              (() => {
+                const milestone = round.state === 'win' ? milestones.get(round.predictionId) : undefined
+                return (
+                  <div key={round.id} className={cn('r-row', milestone && 'is-jackpot')}>
+                    <span className="r-round">{round.sideLabel}</span>
+                    <span className="r-mult">{round.title}</span>
+                    {milestone ? (
+                      <span className="r-jackpot">
+                        {milestone.streak}연승 +{fmtPoints(milestone.points)}
+                      </span>
+                    ) : round.state === 'win' && round.multiple !== null ? (
+                      <span className="r-x num">{round.multiple.toFixed(2)}x</span>
+                    ) : null}
+                    <span className={cn('r-hit', round.state === 'win' ? 'on' : 'off')}>
+                      {milestone ? '잭팟' : round.state === 'win' ? '적중' : round.state === 'refund' ? '환불' : '미적중'}
+                    </span>
+                  </div>
+                )
+              })()
             ))
           )}
         </div>
@@ -397,4 +500,11 @@ function WalletCard({
       </div>
     </div>
   )
+}
+
+/** 잭팟 안내 한 줄 — 다음 목표와 남은 승수. */
+function streakGoalText(streak: number): string {
+  const goal = nextStreakGoal(streak)
+  if (goal.target === null) return `${streak}연승 최고 기록!`
+  return `${goal.target}연승까지 ${goal.left}승 · +${fmtPoints(goal.points)}`
 }

@@ -3,8 +3,12 @@ import { cn } from '../lib/format'
 import {
   AMOUNT_CHIPS,
   autoSettleHint,
+  effectiveMultiplier,
+  effectivePayout,
   expectedPayout,
   fmtPoints,
+  houseAppliesTo,
+  housePoolOf,
   isAutoPrediction,
   multiplierOf,
   predictionLabel,
@@ -33,6 +37,8 @@ interface PredictCardProps {
   livePrice?: number
   /** 화면에 보이는 카드인가 — 숨은 탭에서는 미니 차트를 아예 마운트하지 않는다. */
   active?: boolean
+  /** 하우스 풀 시드 비율(bps) — null 이면 서버에 v095 SQL 이 없어 기존 파리뮤추얼 그대로. */
+  houseSeedBps?: number | null
   onBet: (prediction: Prediction, side: Side, amount: number) => void
   onResolve: (prediction: Prediction, outcome: Side | 'canceled') => void
 }
@@ -63,6 +69,7 @@ export function PredictCard({
   busy,
   livePrice,
   active = true,
+  houseSeedBps = null,
   onBet,
   onResolve,
 }: PredictCardProps) {
@@ -89,9 +96,17 @@ export function PredictCard({
   const total = prediction.yesPool + prediction.noPool
   const auto = isAutoPrediction(prediction)
   const feePct = Math.round((prediction.feeBps / 100) * 10) / 10
+  // 하우스 풀 — 한쪽 풀만 있으면 반대편에 소액 시드(25%)가 깔린 상태로 본다.
+  const houseOn = houseSeedBps !== null && houseSeedBps !== undefined
+  const housePool = houseOn ? housePoolOf(prediction, houseSeedBps) : null
   // 한쪽에 70% 이상 몰려 반대쪽 배수가 2.50x 이상이면, 그 반대쪽이 '역배' 기회다.
   const REVERSE_MULT_MIN = 2.5
-  const multOf = (side: Side) => (total <= 0 ? 0 : multiplierOf(prediction, side, amount))
+  const multOf = (side: Side) =>
+    total <= 0
+      ? 0
+      : houseOn
+        ? effectiveMultiplier(prediction, side, amount, houseSeedBps)
+        : multiplierOf(prediction, side, amount)
   const reverse: Side | null =
     total <= 0 || amount < MIN_AMOUNT
       ? null
@@ -256,6 +271,23 @@ export function PredictCard({
         총 <span className="num">{fmtPoints(total)}</span> 참여
         {feePct > 0 ? ` · 수수료 ${feePct}%` : ''}
       </p>
+
+      {houseOn && open && (housePool || total <= 0) ? (
+        <p className="pred-house">
+          {housePool ? (
+            <>
+              <span className="pred-house-tag">하우스 풀</span>
+              <b className="num">+{fmtPoints(housePool.amount)}</b>
+              <span>· 한쪽만 걸려도 환불 없이 정산</span>
+            </>
+          ) : (
+            <>
+              <span className="pred-house-tag">하우스 풀</span>
+              <span>첫 베팅에 25%가 함께 깔려요</span>
+            </>
+          )}
+        </p>
+      ) : null}
 
       {bet ? (
         <div className="pred-mine">
@@ -425,8 +457,17 @@ export function PredictCard({
                   : armedSide
                   ? `${fmtPoints(amount)}는 큰 금액이에요 · 한 번 더 누르면 확정돼요`
                   : `${amount.toLocaleString('ko-KR')}P 걸면 성공 시 ${fmtPoints(
-                      Math.max(expectedPayout(prediction, 'yes', amount), expectedPayout(prediction, 'no', amount)),
-                    )} (수수료 ${feePct}% 반영)`}
+                      houseOn
+                        ? Math.max(
+                            effectivePayout(prediction, 'yes', amount, houseSeedBps),
+                            effectivePayout(prediction, 'no', amount, houseSeedBps),
+                          )
+                        : Math.max(expectedPayout(prediction, 'yes', amount), expectedPayout(prediction, 'no', amount)),
+                    )} (수수료 ${feePct}% 반영${
+                      houseOn && (houseAppliesTo(prediction, 'yes') || houseAppliesTo(prediction, 'no'))
+                        ? ' · 하우스 풀 포함'
+                        : ''
+                    })`}
           </p>
         </div>
       ) : null}

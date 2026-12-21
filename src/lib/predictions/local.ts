@@ -4,6 +4,7 @@
  */
 import type {
   BetError,
+  GroonConfig,
   LocalReason,
   MyBet,
   PayoutError,
@@ -13,10 +14,13 @@ import type {
   PredictionFeed,
   PredictionStatus,
   Side,
+  StreakBonus,
 } from './types'
 import { PAYOUT_MIN_POINTS } from './format'
 import { feeRateOf } from './payout'
 import { comparePredictions, marketFieldsFromPrediction, num } from './rows'
+import { HOUSE_SEED_BPS } from './house'
+import { streakMilestoneAt } from './streak'
 
 const LOCAL_KEY = 'tcapp.predict.v1'
 const DEFAULT_LOCAL_POINTS = 128_000
@@ -27,9 +31,14 @@ export interface LocalState {
   bets: MyBet[]
   payouts: PayoutRequest[]
   added: Prediction[]
-  done: Record<string, { status: PredictionStatus; outcome: Side | null }>
+  done: Record<string, { status: PredictionStatus; outcome: Side | null; at?: number }>
   pools: Record<string, { yes: number; no: number }>
+  /** 연승 잭팟(3연승·5연승) 보너스 기록 — 서버 streak_bonuses 와 같은 모양. */
+  bonuses: StreakBonus[]
 }
+
+/** 로컬 시험 모드 설정 — 서버 v095 와 같은 하우스 풀·연승 잭팟이 켜져 있다. */
+export const LOCAL_CONFIG: GroonConfig = { houseSeedBps: HOUSE_SEED_BPS, streakJackpot: true }
 
 type SeedPrediction = Omit<Prediction, 'id' | 'closesAt' | 'createdAt'> & { id: string; afterMin: number }
 
@@ -135,6 +144,7 @@ function emptyLocal(): LocalState {
     added: [],
     done: {},
     pools: {},
+    bonuses: [],
   }
 }
 
@@ -152,6 +162,7 @@ export function readLocal(): LocalState {
       added: Array.isArray(parsed.added) ? parsed.added : [],
       done: parsed.done && typeof parsed.done === 'object' ? parsed.done : {},
       pools: parsed.pools && typeof parsed.pools === 'object' ? parsed.pools : {},
+      bonuses: Array.isArray(parsed.bonuses) ? parsed.bonuses : [],
     }
   } catch {
     return emptyLocal()
@@ -191,6 +202,7 @@ export function localPredictions(state: LocalState): Prediction[] {
         ...prediction,
         status: done ? done.status : prediction.status,
         outcome: done ? done.outcome : prediction.outcome,
+        resolvesAt: done ? done.at ?? prediction.resolvesAt : prediction.resolvesAt,
         yesPool: pools ? pools.yes : prediction.yesPool,
         noPool: pools ? pools.no : prediction.noPool,
       }
@@ -224,6 +236,8 @@ export function localFeed(reason: LocalReason): PredictionFeed {
       })
       .sort((a, b) => b.createdAt - a.createdAt),
     payouts: state.payouts,
+    streakBonuses: state.bonuses,
+    config: LOCAL_CONFIG,
   }
 }
 
@@ -231,13 +245,42 @@ function settleLocally(state: LocalState, prediction: Prediction, outcome: Side)
   const total = prediction.yesPool + prediction.noPool
   const winning = outcome === 'yes' ? prediction.yesPool : prediction.noPool
   const fee = feeRateOf(prediction.feeBps)
+  // 한쪽 풀만 있으면 반대편에 하우스 시드 25% — 서버 resolve_prediction 과 같은 수식.
+  const seed = total > 0 && (winning <= 0 || winning === total) ? Math.floor((total * HOUSE_SEED_BPS) / 10_000) : 0
+  const pot = total + seed
+  const dist = pot - Math.floor((pot * Math.max(0, prediction.feeBps || 0)) / 10_000)
+  const winPool = winning > 0 ? winning : seed
   state.bets = state.bets.map((bet) => {
     if (bet.predictionId !== prediction.id || bet.settled) return bet
-    if (bet.side !== outcome || winning <= 0) return { ...bet, settled: true, payout: 0 }
-    const payout = Math.floor((bet.amount * total) / winning * (1 - fee))
+    if (winning <= 0 || bet.side !== outcome) return { ...bet, settled: true, payout: 0 }
+    const payout =
+      seed === 0
+        ? Math.floor((bet.amount * total) / winning * (1 - fee))
+        : Math.floor((bet.amount * dist) / winPool)
     state.points += payout
     return { ...bet, settled: true, payout }
   })
+  // 연승 잭팟 — 이 마켓이 3연승·5연승을 채웠으면 보너스 포인트를 넣는다.
+  const settledBets = state.bets.map((bet) => ({
+    ...bet,
+    resolvedAt: state.done[bet.predictionId]?.at ?? bet.createdAt,
+  }))
+  const milestone = streakMilestoneAt(settledBets, prediction.id)
+  if (milestone) {
+    const exists = state.bonuses.some((b) => b.predictionId === prediction.id && b.streak === milestone.streak)
+    if (!exists) {
+      const bonus: StreakBonus = {
+        id: `local-bonus-${Date.now()}-${milestone.streak}`,
+        discordId: 'local',
+        predictionId: prediction.id,
+        streak: milestone.streak,
+        points: milestone.points,
+        createdAt: Date.now(),
+      }
+      state.points += milestone.points
+      state.bonuses = [bonus, ...state.bonuses]
+    }
+  }
 }
 
 export function placeLocalBet(
@@ -343,8 +386,11 @@ export function resolveLocalPrediction(
     })
     state.done[prediction.id] = { status: 'canceled', outcome: null }
   } else {
+    // 정산 시각은 단조 증가 — 같은 밀리초에 여러 판이 정산돼도 순서가 뒤섞이지 않게.
+    const prevMax = Object.values(state.done).reduce((max, item) => Math.max(max, item.at ?? 0), 0)
+    const at = Math.max(Date.now(), prevMax + 1)
+    state.done[prediction.id] = { status: 'resolved', outcome, at }
     settleLocally(state, live, outcome)
-    state.done[prediction.id] = { status: 'resolved', outcome }
   }
   writeLocal(state)
   return { error: null, feed: localFeed('offline') }

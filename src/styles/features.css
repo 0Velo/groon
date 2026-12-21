@@ -1,0 +1,530 @@
+/* ================================================================ Groon v0.9.5 — features
+ *
+ * v0.9.5 3종 기능: 타점 1탭 모의 따라타기 · 예측 하우스 풀/연승 잭팟 · 1탭 인증샷.
+ * redesign/parity 뒤에 마지막으로 import 되어 새 조각만 덧붙인다.
+ * 순백 · 0.5px 헤어라인 · 잉크 #111 · 롱/숏 초록/빨강만 쓴다(파랑 없음).
+ */
+
+/* ------------------------------------------------------ 시그널 카드 액션 줄 */
+
+.sig-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.sig-actions .sig-copy-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 0;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.sig-follow-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #111111;
+  color: #ffffff !important;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.sig-follow-btn:active {
+  opacity: 0.72;
+}
+
+.sig-share-btn,
+.sig-mirror-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 32px;
+  padding: 0 4px;
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.sig-share-btn:active,
+.sig-mirror-btn:active {
+  opacity: 0.6;
+}
+
+.sig-mirror-btn {
+  color: var(--text-3);
+  font-weight: 600;
+}
+
+.sig-paper-live {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.sig-paper-live i {
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.sig-paper-live b {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.sig-paper-live.up b {
+  color: var(--green);
+}
+
+.sig-paper-live.down b {
+  color: var(--red);
+}
+
+.sig-paper-live.flat b {
+  color: var(--text);
+}
+
+.sig-paper-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.sig-paper-close:active {
+  opacity: 0.65;
+}
+
+/* 44px 터치 히트박스 — 시각 높이는 그대로 */
+.sig-follow-btn,
+.sig-share-btn,
+.sig-mirror-btn,
+.sig-paper-close,
+.paper-close-btn,
+.paper-share-btn,
+.paper-dismiss-btn,
+.sj-share {
+  position: relative;
+}
+
+.sig-follow-btn::after,
+.sig-share-btn::after,
+.sig-mirror-btn::after,
+.sig-paper-close::after,
+.paper-close-btn::after,
+.paper-share-btn::after,
+.paper-dismiss-btn::after,
+.sj-share::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 44px;
+  transform: translateY(-50%);
+  background: transparent;
+}
+
+/* ------------------------------------------------------ 피드: 내 모의 따라타기 */
+
+.paper-panel {
+  flex: none;
+  padding: 8px 16px 9px;
+  border-bottom: 0.5px solid var(--line);
+  background: #ffffff;
+}
+
+.paper-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 20px;
+  margin-bottom: 2px;
+}
+
+.paper-title {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.paper-seed {
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.paper-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.paper-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 4px 0;
+  border-top: 0.5px solid var(--line-soft);
+}
+
+.paper-row:first-child {
+  border-top: none;
+}
+
+.paper-info {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.paper-sym {
+  flex: none;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.paper-side {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.paper-side.long {
+  color: var(--green);
+}
+
+.paper-side.short {
+  color: var(--red);
+}
+
+.paper-by {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.paper-done {
+  flex: none;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.paper-nums {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.paper-pct {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.paper-pct.up {
+  color: var(--green);
+}
+
+.paper-pct.down {
+  color: var(--red);
+}
+
+.paper-pct.flat {
+  color: var(--text);
+}
+
+.paper-sub {
+  margin-top: 2px;
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.paper-close-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #111111;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.paper-close-btn:active {
+  opacity: 0.72;
+}
+
+.paper-share-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.paper-share-btn:active {
+  opacity: 0.65;
+}
+
+.paper-dismiss-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 30px;
+  color: var(--text-3);
+}
+
+.paper-row.is-closed {
+  opacity: 0.94;
+}
+
+/* ------------------------------------------------------ 예측: 하우스 풀 · 연승 잭팟 */
+
+.pred-house {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 5px 0 0;
+  color: var(--text-2);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.pred-house-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #111111;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.pred-house b {
+  color: var(--text);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.streak-jackpot {
+  margin: 12px 16px 0;
+  padding: 10px 12px 11px;
+  border: 0.5px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.sj-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sj-title {
+  flex: none;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.sj-goal {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sj-share {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 26px;
+  margin-left: auto;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sj-share:active {
+  opacity: 0.65;
+}
+
+.sj-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.sj-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sj-chip b {
+  color: var(--text);
+  font-weight: 800;
+}
+
+.sj-chip.is-hit {
+  background: #111111;
+  color: #ffffff;
+}
+
+.sj-chip.is-hit b {
+  color: #ffffff;
+}
+
+.sj-earned {
+  margin-left: auto;
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sj-earned b {
+  color: var(--green);
+  font-weight: 800;
+}
+
+.r-row.is-jackpot .r-mult {
+  color: var(--text);
+}
+
+.r-jackpot {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #111111;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+/* 내역 시트: 연승 잭팟 보너스 */
+.bet-bonus-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.bet-bonus-row b {
+  color: var(--green);
+  font-weight: 800;
+}
+
+.bet-jackpot-pill {
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #111111;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 18px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}

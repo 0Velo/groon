@@ -1,8 +1,9 @@
-import { Check, MoreHorizontal, Trash2 } from 'lucide-react'
+import { Camera, Check, MoreHorizontal, Trash2 } from 'lucide-react'
 import type { SignalItem, Ticker } from '../lib/types'
 import { cn, clamp, fmtPnl, fmtPrice, precisionFor, timeAgo } from '../lib/format'
 import { baseOf } from '../lib/symbols'
 import { copySourceOf, pnlPct } from '../lib/signal'
+import { paperPnlPct, type PaperPosition } from '../lib/paper'
 import { ProfileBadge } from './ProfileBadge'
 import { Avatar } from './Avatar'
 import { useAnimatedNumber } from '../hooks/useAnimatedNumber'
@@ -34,17 +35,25 @@ interface SignalCardProps {
   onLike?: () => void
   onComments?: () => void
   onReply?: () => void
-  /** 원클릭 따라타기 — 없으면 버튼을 숨긴다(내 타점·종료된 타점). */
+  /** 1탭 따라타기(모의 진입) — 없으면 버튼을 숨긴다(내 타점·종료된 타점). */
+  onPaper?: () => void
+  /** 이 타점을 따라타는 내 모의 포지션(진행 중) — 있으면 수익률·[종료]를 그린다. */
+  paper?: PaperPosition | null
+  /** 모의 포지션 종료. */
+  onPaperClose?: () => void
+  /** 내 타점으로 올리기(같은 타점 사본 게시) — 없으면 버튼을 숨긴다. */
   onCopy?: () => void
-  /** 이 타점을 이미 따라탔는가 (내 진행 중 사본이 있다). */
+  /** 이 타점을 이미 내 타점으로 올렸는가. */
   copied?: boolean
-  /** 이 타점을 따라탄 사람 수 — 0이면 표시하지 않는다. */
+  /** 이 타점을 내 타점으로 올린 사람 수 — 0이면 표시하지 않는다. */
   copyCount?: number
+  /** 인증샷 저장 — 종료된 타점·수익 중인 타점에만 넘긴다. */
+  onShare?: () => void
   /** 피드 탭이 보일 때만 스파크라인을 불러온다. */
   active?: boolean
 }
 
-export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdmin = false, authorIsMember, onOpenProfile, onManage, onOpen, onOpenSource, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onCopy, copied = false, copyCount = 0, active = true }: SignalCardProps) {
+export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdmin = false, authorIsMember, onOpenProfile, onManage, onOpen, onOpenSource, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onPaper, paper = null, onPaperClose, onCopy, copied = false, copyCount = 0, onShare, active = true }: SignalCardProps) {
   const closed = signal.status === 'closed'
   const sourceAuthor = copySourceOf(signal)
   const live = price?.last
@@ -92,6 +101,11 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
     { key: 'current', label: '현재', value: current },
     { key: 'target', label: '목표', value: signal.tp },
   ]
+
+  // 내 모의 따라타기 — 실시간 OKX 시세로 계산한 모의 수익률.
+  const paperPct = paper ? paperPnlPct(paper, live ?? paper.entry) : null
+  const paperPctTone = paperPct === null ? 'flat' : paperPct > 0.05 ? 'up' : paperPct < -0.05 ? 'down' : 'flat'
+  const showShare = !!onShare && (closed || (pnl !== null && pnl >= 5))
 
   return (
     // Card is an <article> acting as a button (same pattern as CloseCard), so
@@ -264,36 +278,80 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
             className="social-bar--card"
           />
         ) : null}
-        {onCopy ? (
-          <button
-            type="button"
-            className={cn('sig-copy-btn follow-btn', copied && 'is-copied on')}
-            aria-label={
-              copied
-                ? `${signal.author} 님 타점을 이미 따라탔어요`
-                : `${signal.author} 님 타점 따라타기${copyCount > 0 ? ` · ${copyCount}명 따라탐` : ''}`
-            }
-            aria-pressed={copied}
-            disabled={copied}
-            onClick={(event) => {
-              event.stopPropagation()
-              if (!copied) onCopy()
-            }}
-          >
-            {copied ? (
-              <>
-                따라타는 중
-                <Check size={12} strokeWidth={3} aria-hidden="true" />
-              </>
-            ) : (
-              '따라타기'
-            )}
-          </button>
-        ) : copyCount > 0 ? (
-          <span className="sig-copy-count">
-            따라탄 사람 <b className="num">{copyCount}</b>명
-          </span>
-        ) : null}
+        <div className="sig-actions">
+          {showShare ? (
+            <button
+              type="button"
+              className="sig-share-btn"
+              aria-label={`${baseOf(signal.instId)} 타점 인증샷 저장`}
+              onClick={(event) => {
+                event.stopPropagation()
+                onShare?.()
+              }}
+            >
+              <Camera size={13} strokeWidth={2.2} aria-hidden="true" />
+              인증샷
+            </button>
+          ) : null}
+          {paper ? (
+            <>
+              <span
+                className={cn('sig-paper-live', paperPctTone)}
+                aria-label={`내 모의 수익률 ${fmtPnl(paperPct)}`}
+              >
+                <i>내 모의</i>
+                <b className="num">{fmtPnl(paperPct)}</b>
+              </span>
+              {onPaperClose ? (
+                <button
+                  type="button"
+                  className="sig-paper-close"
+                  aria-label="모의 포지션 종료"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    onPaperClose()
+                  }}
+                >
+                  종료
+                </button>
+              ) : null}
+            </>
+          ) : onPaper ? (
+            <button
+              type="button"
+              className="sig-copy-btn follow-btn sig-follow-btn"
+              aria-label={`${signal.author} 님 타점 1탭 따라타기(모의 진입)`}
+              onClick={(event) => {
+                event.stopPropagation()
+                onPaper()
+              }}
+            >
+              따라타기
+            </button>
+          ) : null}
+          {onCopy && !copied ? (
+            <button
+              type="button"
+              className="sig-mirror-btn"
+              aria-label={`${signal.author} 님 타점을 내 타점으로 올리기${copyCount > 0 ? ` · ${copyCount}명 올림` : ''}`}
+              onClick={(event) => {
+                event.stopPropagation()
+                onCopy()
+              }}
+            >
+              타점 올리기
+            </button>
+          ) : copied ? (
+            <span className="sig-copy-count">
+              <Check size={12} strokeWidth={3} aria-hidden="true" />
+              올림
+            </span>
+          ) : copyCount > 0 ? (
+            <span className="sig-copy-count">
+              올린 사람 <b className="num">{copyCount}</b>명
+            </span>
+          ) : null}
+        </div>
       </div>
       </div>
     </article>

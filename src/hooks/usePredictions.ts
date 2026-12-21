@@ -2,12 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   createPrediction as createPredictionRequest,
   fmtPoints,
+  isStreakMilestone,
   loadPredictionFeed,
   placeBet as placeBetRequest,
   requestPayout as requestPayoutRequest,
   resolvePrediction as resolvePredictionRequest,
+  streakBonusOf,
   watchMyBets,
   watchPredictions,
+  winStreak,
   type BetError,
   type CreateDraftLike,
   type MyBet,
@@ -180,18 +183,22 @@ export function usePredictions(discordId: string | null, notifySettled = true): 
     const picked = won[0] ?? refunded[0] ?? fresh[0]
     const others = fresh.length > 1 ? ` 외 ${fresh.length - 1}건` : ''
     const payout = Math.max(0, picked.payout ?? 0)
+    // 연승 잭팟이 켜진 서버면 3·5연승 달성 순간을 잭팟 토스트로 알린다.
+    const streak = feed.config?.streakJackpot ? winStreak(bets) : 0
     const message =
-      payout > picked.amount
-        ? `🎉 +${fmtPoints(payout)} 적중!${others}`
-        : payout > 0
-          ? `베팅액 ${fmtPoints(payout)} 환불됐어요${others}`
-          : `미적중이에요${others}`
+      isStreakMilestone(streak)
+        ? `🎉 ${streak}연승 잭팟! +${fmtPoints(streakBonusOf(streak))}`
+        : payout > picked.amount
+          ? `🎉 +${fmtPoints(payout)} 적중!${others}`
+          : payout > 0
+            ? `베팅액 ${fmtPoints(payout)} 환불됐어요${others}`
+            : `미적중이에요${others}`
     // 앱을 보고 있으면 토스트, 백그라운드면 알림 — 둘 다 한 번씩만.
     if (typeof document !== 'undefined' && document.hidden) {
       void showLocalNotification('예측 정산', message, `predict-${picked.id}`)
       return
     }
-    pushToast(message, payout > picked.amount ? 'success' : 'info')
+    pushToast(message, payout > picked.amount || isStreakMilestone(streak) ? 'success' : 'info')
   }, [feed, notifySettled])
 
   const mode = feed?.mode ?? 'local'

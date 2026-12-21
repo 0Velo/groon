@@ -2,6 +2,7 @@
 import { supabase } from '../supabase'
 import type {
   BetError,
+  GroonConfig,
   MyBet,
   OpenAutoMarket,
   PayoutError,
@@ -12,6 +13,7 @@ import type {
   PredictionFeed,
   ResolveError,
   Side,
+  StreakBonus,
 } from './types'
 import { isSolAddress } from './payout'
 import { PAYOUT_MIN_POINTS } from './format'
@@ -21,6 +23,7 @@ import {
   mapPayout,
   mapPrediction,
   mapWallet,
+  num,
   str,
   timeOf,
   type Row,
@@ -33,6 +36,7 @@ import {
   requestLocalPayout,
   resolveLocalPrediction,
 } from './local'
+import { HOUSE_SEED_BPS } from './house'
 
 /** 백엔드 RPC 는 HTTP 200 + {ok:false, error:'...'} 로 실패를 돌려준다. */
 interface RpcBody {
@@ -49,7 +53,59 @@ function rpcCodeOf(body: unknown): string | null {
 
 /** 조인해서 가져올 마켓 컬럼 — prediction_bets 의 FK(prediction_id)로 붙는다. */
 const BET_DETAIL_COLUMNS =
-  '*, prediction:predictions(id, category, title, yes_label, no_label, status, outcome, closes_at, auto_kind)'
+  '*, prediction:predictions(id, category, title, yes_label, no_label, status, outcome, closes_at, resolves_at, auto_kind)'
+
+/** 서버 설정 groon_config — 표가 없으면(v095 SQL 전) null → 하우스 풀·잭팟 UI 를 끈다. */
+async function loadGroonConfig(): Promise<GroonConfig | null> {
+  if (!supabase) return null
+  try {
+    const { data, error } = await supabase.from('groon_config').select('key,value').limit(20)
+    if (error || !Array.isArray(data) || data.length === 0) return null
+    const map = new Map<string, string>()
+    for (const row of data as Row[]) {
+      const key = str(row.key)
+      if (key) map.set(key, String(row.value ?? ''))
+    }
+    const bps = Number(map.get('house_seed_bps'))
+    return {
+      houseSeedBps: Number.isFinite(bps) && bps >= 0 ? Math.floor(bps) : HOUSE_SEED_BPS,
+      streakJackpot: map.get('streak_jackpot') === '1' || map.get('streak_jackpot') === 'true',
+    }
+  } catch {
+    return null
+  }
+}
+
+async function loadStreakBonuses(discordId: string): Promise<StreakBonus[]> {
+  if (!supabase) return []
+  try {
+    const { data, error } = await supabase
+      .from('streak_bonuses')
+      .select('*')
+      .eq('discord_id', discordId)
+      .order('created_at', { ascending: false })
+      .limit(30)
+    if (error || !Array.isArray(data)) return []
+    const list: StreakBonus[] = []
+    for (const row of data as Row[]) {
+      const id = str(row.id)
+      const predictionId = str(row.prediction_id)
+      const createdAt = timeOf(row.created_at)
+      if (!id || !predictionId || !createdAt) continue
+      list.push({
+        id,
+        discordId,
+        predictionId,
+        streak: Math.max(0, num(row.streak)),
+        points: Math.max(0, num(row.points)),
+        createdAt,
+      })
+    }
+    return list
+  } catch {
+    return []
+  }
+}
 
 async function loadMyBets(discordId: string, predictions: Prediction[]): Promise<MyBet[]> {
   if (!supabase) return []
@@ -73,12 +129,15 @@ async function loadMyBets(discordId: string, predictions: Prediction[]): Promise
 
 export async function loadPredictionFeed(discordId: string | null): Promise<PredictionFeed> {
   if (!supabase) return localFeed('offline')
-  const { data, error } = await supabase
-    .from('predictions')
-    .select('*')
-    // 최신 마감이 먼저: 5분 마켓이 계속 생기므로 오래된 것만 200개로 잘리지 않게.
-    .order('closes_at', { ascending: false })
-    .limit(300)
+  const [{ data, error }, config] = await Promise.all([
+    supabase
+      .from('predictions')
+      .select('*')
+      // 최신 마감이 먼저: 5분 마켓이 계속 생기므로 오래된 것만 200개로 잘리지 않게.
+      .order('closes_at', { ascending: false })
+      .limit(300),
+    loadGroonConfig(),
+  ])
   if (error) return localFeed(isMissingTable(error) ? 'missing' : 'error')
 
   const predictions = ((data ?? []) as Row[])
@@ -89,8 +148,9 @@ export async function loadPredictionFeed(discordId: string | null): Promise<Pred
   let wallet: PointWallet | null = null
   let bets: MyBet[] = []
   let payouts: PayoutRequest[] = []
+  let streakBonuses: StreakBonus[] = []
   if (discordId) {
-    const [walletRes, betList, payoutRes] = await Promise.all([
+    const [walletRes, betList, payoutRes, bonusList] = await Promise.all([
       supabase.from('point_wallets').select('*').eq('discord_id', discordId).maybeSingle(),
       // 5분 마켓이 계속 쌓여 목록에서 밀려난 마켓도 제목·결과가 남도록 마켓을 조인해 읽는다.
       loadMyBets(discordId, predictions),
@@ -100,15 +160,17 @@ export async function loadPredictionFeed(discordId: string | null): Promise<Pred
         .eq('discord_id', discordId)
         .order('created_at', { ascending: false })
         .limit(20),
+      loadStreakBonuses(discordId),
     ])
     if (walletRes.data) wallet = mapWallet(walletRes.data as Row)
     bets = betList
     if (payoutRes.data) {
       payouts = (payoutRes.data as Row[]).map(mapPayout).filter((item): item is PayoutRequest => !!item)
     }
+    streakBonuses = bonusList
   }
 
-  return { mode: 'server', localReason: null, predictions, wallet, bets, payouts }
+  return { mode: 'server', localReason: null, predictions, wallet, bets, payouts, streakBonuses, config }
 }
 
 export async function placeBet(input: {

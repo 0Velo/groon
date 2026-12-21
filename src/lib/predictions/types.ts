@@ -58,8 +58,28 @@ export interface MyBet {
   predictionStatus?: PredictionStatus | null
   predictionOutcome?: Side | null
   closesAt?: number | null
+  /** 정산 시각 — 연승 잭팟 계산·최근 회차 정렬에 쓴다. */
+  resolvedAt?: number | null
   /** 자동 마켓 종류(updown5·updown15·price_*). 배지에 '코인 5분'처럼 적는다. */
   autoKind?: string | null
+}
+
+/** 연승 잭팟(3연승·5연승) 보너스 지급 기록 — 서버 streak_bonuses 행. */
+export interface StreakBonus {
+  id: string
+  discordId: string
+  predictionId: string
+  streak: number
+  points: number
+  createdAt: number
+}
+
+/** 서버 기능 설정(groon_config) — 하우스 풀·연승 잭팟이 켜진 서버인지. */
+export interface GroonConfig {
+  /** 하우스 시드 비율(bps) — 2500 = 한쪽 풀의 25% */
+  houseSeedBps: number
+  /** 연승 잭팟 사용 */
+  streakJackpot: boolean
 }
 
 export interface PointWallet {
@@ -89,6 +109,10 @@ export interface PredictionFeed {
   wallet: PointWallet | null
   bets: MyBet[]
   payouts: PayoutRequest[]
+  /** 내 연승 잭팟 보너스 기록 (없으면 빈 배열). */
+  streakBonuses: StreakBonus[]
+  /** 하우스 풀·연승 잭팟 설정. null 이면 서버에 아직 v095 SQL 이 적용되지 않은 것 — UI 를 켜지 않는다. */
+  config: GroonConfig | null
 }
 
 export interface CreateDraftLike {

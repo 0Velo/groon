@@ -1,6 +1,7 @@
 /** 내 베팅 내역 — 상태 배지·요약. */
 import type { BetState, BetSummary, MyBet } from './types'
 import { categoryLabel } from './format'
+import { marketWinStreak } from './streak'
 
 /**
  * 정산 결과 — 돌려받은 P 가 건 P 보다 많으면 당첨, 0 이면 미적중,
@@ -39,6 +40,8 @@ export function betMarketLabel(bet: MyBet): string {
 /** 최근 회차 한 줄 — 예측 탭 상단 `최근 5회` 아코디언이 쓴다. */
 export interface RecentRound {
   id: string
+  /** 마켓 id — 연승 잭팟 마커를 붙일 때 쓴다. */
+  predictionId: string
   title: string
   sideLabel: string
   state: BetState
@@ -57,6 +60,7 @@ export function recentRounds(bets: MyBet[], limit = 5): RecentRound[] {
     .slice(0, limit)
     .map((bet) => ({
       id: bet.id,
+      predictionId: bet.predictionId,
       title: bet.predictionTitle?.trim() || betMarketLabel(bet),
       sideLabel: betSideLabel(bet),
       state: betStateOf(bet),
@@ -68,19 +72,12 @@ export function recentRounds(bets: MyBet[], limit = 5): RecentRound[] {
 }
 
 /**
- * 연속 적중 횟수 — 최신 정산부터 거슬러 올라가며 당첨이 이어지는 동안 센다.
+ * 연속 적중 횟수 — 마켓 한 판 단위(정산 순손익 기준)로 최신부터 거슬러 올라가며 센다.
  * 환불(취소·단독 베팅)은 승리도 패배도 아니므로 건너뛴다.
+ * 같은 마켓에 양쪽으로 걸어 연승을 만드는 걸 막기 위해 베팅 건이 아닌 마켓으로 센다.
  */
 export function winStreak(bets: MyBet[]): number {
-  const settled = bets.filter((bet) => bet.settled).sort((a, b) => b.createdAt - a.createdAt)
-  let streak = 0
-  for (const bet of settled) {
-    const state = betStateOf(bet)
-    if (state === 'refund') continue
-    if (state === 'win') streak += 1
-    else break
-  }
-  return streak
+  return marketWinStreak(bets)
 }
 
 /** 내역 시트 상단 3칸 — 건수·적중률·순손익은 모두 정산 기준이다. */

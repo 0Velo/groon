@@ -29,6 +29,8 @@ export type {
   BetState,
   BetSummary,
   OpenAutoMarket,
+  StreakBonus,
+  GroonConfig,
 } from './predictions/types'
 
 export {
@@ -56,6 +58,32 @@ export {
   winStreak,
   type RecentRound,
 } from './predictions/bets'
+
+export {
+  HOUSE_SEED_BPS,
+  houseSeedOf,
+  housePoolOf,
+  effectivePayout,
+  effectiveMultiplier,
+  houseAppliesTo,
+  effectiveFeeRate,
+} from './predictions/house'
+
+export {
+  STREAK_MILESTONES,
+  STREAK_BONUSES,
+  isStreakMilestone,
+  streakBonusOf,
+  marketResults,
+  marketWinStreak,
+  currentStreakMarkets,
+  streakMilestoneAt,
+  milestoneHistory,
+  nextStreakGoal,
+  type StreakMilestone,
+  type MarketResult,
+  type StreakGoal,
+} from './predictions/streak'
 
 export {
   loadPredictionFeed,

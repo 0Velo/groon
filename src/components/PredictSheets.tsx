@@ -21,6 +21,7 @@ import {
   type PayoutStatus,
   type PointWallet,
   type PredictionCategory,
+  type StreakBonus,
 } from '../lib/predictions'
 
 const PAYOUT_STATUS: Record<PayoutStatus, { label: string; className: string }> = {
@@ -238,6 +239,8 @@ function betTime(ts: number): string {
 interface BetHistorySheetProps {
   open: boolean
   bets: MyBet[]
+  /** 연승 잭팟(3연승·5연승) 보너스 지급 기록 — 서버 streak_bonuses / 로컬. */
+  bonuses?: StreakBonus[]
   onClose: () => void
   /** '대기 중'과 '정산 중'을 가르는 현재 시각(마감 지남 여부). */
   now: number
@@ -247,7 +250,7 @@ interface BetHistorySheetProps {
  * 내 베팅·당첨 내역 — 지갑 카드의 `내 내역`.
  * OLED 블랙 무채색, 손익(당첨·미적중)만 초록/빨강.
  */
-export function BetHistorySheet({ open, bets, onClose, now }: BetHistorySheetProps) {
+export function BetHistorySheet({ open, bets, bonuses = [], onClose, now }: BetHistorySheetProps) {
   const [filter, setFilter] = useState<BetHistoryFilter>('all')
 
   useEffect(() => {
@@ -255,6 +258,12 @@ export function BetHistorySheet({ open, bets, onClose, now }: BetHistorySheetPro
   }, [open])
 
   const summary = useMemo(() => summarizeBets(bets), [bets])
+  const bonusTotal = useMemo(() => bonuses.reduce((sum, bonus) => sum + bonus.points, 0), [bonuses])
+  const bonusByMarket = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const bonus of bonuses) map.set(bonus.predictionId, (map.get(bonus.predictionId) ?? 0) + bonus.points)
+    return map
+  }, [bonuses])
   const list = useMemo(() => {
     if (filter === 'all') return bets
     return bets.filter((bet) => {
@@ -294,6 +303,13 @@ export function BetHistorySheet({ open, bets, onClose, now }: BetHistorySheetPro
           <span className="bet-summary-hint">정산 기준</span>
         </div>
       </div>
+
+      {bonusTotal > 0 ? (
+        <div className="bet-bonus-row" aria-label="연승 잭팟 보너스">
+          <span>연승 잭팟 보너스</span>
+          <b className="num">+{fmtPoints(bonusTotal)}</b>
+        </div>
+      ) : null}
 
       <div className="bet-history-filter">
         <Segmented
@@ -341,6 +357,9 @@ export function BetHistorySheet({ open, bets, onClose, now }: BetHistorySheetPro
                     ) : state === 'win' ? (
                       <>
                         <span className="bet-badge is-win">당첨</span>
+                        {bonusByMarket.get(bet.predictionId) ? (
+                          <span className="bet-jackpot-pill">잭팟 +{fmtPoints(bonusByMarket.get(bet.predictionId) ?? 0)}</span>
+                        ) : null}
                         <b className="bet-result-value is-win num">{fmtSignedPoints(payout)}</b>
                         <span className="bet-result-sub is-win num">순 {fmtSignedPoints(payout - bet.amount)}</span>
                       </>
