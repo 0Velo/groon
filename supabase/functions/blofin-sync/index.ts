@@ -1,8 +1,18 @@
-// Groon v0.10.4 — BloFin Read-Only API 실잔고·열린 포지션 프록시 (Edge Function).
+// Groon v0.11.0 — BloFin Read-Only API 실잔고·열린 포지션 프록시 + 실체결 1탭 공유 (Edge Function).
 //
 // Deploy: supabase functions deploy blofin-sync --use-api  (또는 Management API)
 // Secrets: PICKT_SERVICE_KEY (service_role) · BLOFIN_ENC_KEY (Base64 32바이트 AES-GCM 키)
-// Invoke:  POST { action: 'connect' | 'sync' | 'disconnect' }  + Authorization: Bearer <유저 JWT>
+// Invoke:  POST { action: 'connect' | 'sync' | 'disconnect' | 'share_verified_trade' }  + Authorization: Bearer <유저 JWT>
+//
+// v0.11.0 — share_verified_trade:
+//  · 유저 JWT → 암호화된 BloFin 키 복호화 → /api/v1/account/positions 또는
+//    /api/v1/trade/fills-history 를 서버에서 다시 조회해 실제 포지션/체결을 검증한다.
+//  · service_role 로 feed_items 에 is_verified_trade=true · verified_exchange='blofin' ·
+//    exchange_fill_id=<고유ID> 로 INSERT (일반 클라이언트 스푸핑은 DB 트리거가 차단).
+//  · 같은 exchange_fill_id 는 중복 게시 불가(부분 유니크 인덱스 + 사전 조회).
+//  · 게시 성공 시 작성자를 팔로우한 유저의 push_subscriptions 에게만 send-push 로
+//    `[실체결] {닉네임}님이 {종목} {롱/숏} 타점을 공유했어요` 를 보낸다.
+//  · 서울 리전 IP 는 BloFin 451 차단 → 클라이언트는 ?forceFunctionRegion=ap-northeast-1 로 호출한다.
 //
 // 보안:
 //  · 키 원문(API Key / Secret Key / Passphrase)은 AES-256-GCM 으로 암호화해
@@ -250,7 +260,7 @@ async function getCredentials(discordId: string): Promise<{ enc: string; exists:
 
 async function getConnection(discordId: string) {
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/exchange_connections?discord_id=eq.${encodeURIComponent(discordId)}&exchange=eq.blofin&select=exchange,status,key_label,last_sync_at,last_sync_status,updated_at`,
+    `${SUPABASE_URL}/rest/v1/exchange_connections?discord_id=eq.${encodeURIComponent(discordId)}&exchange=eq.blofin&select=exchange,status,key_label,uid,last_sync_at,last_sync_status,updated_at`,
     { headers: restHeaders() },
   )
   if (!res.ok) return null
@@ -261,6 +271,7 @@ async function getConnection(discordId: string) {
     exchange: row.exchange,
     status: row.status,
     keyLabel: row.key_label,
+    uid: row.uid ?? null,
     lastSyncAt: row.last_sync_at,
     lastSyncStatus: row.last_sync_status,
     updatedAt: row.updated_at,
@@ -303,6 +314,248 @@ async function deleteCredentials(discordId: string): Promise<void> {
     `${SUPABASE_URL}/rest/v1/exchange_credentials?discord_id=eq.${encodeURIComponent(discordId)}&exchange=eq.blofin`,
     { method: 'DELETE', headers: restHeaders() },
   )
+}
+
+/* ------------------------------------------------------------------ */
+/* v0.11.0 — 실체결 1탭 공유 (share_verified_trade)                     */
+/* ------------------------------------------------------------------ */
+
+function groonInstIdOf(rawInstId: string): string {
+  const up = rawInstId.trim().toUpperCase()
+  if (!up) return ''
+  return up.endsWith('-SWAP') ? up : `${up}-SWAP`
+}
+
+function baseOfGroonInst(instId: string): string {
+  return instId.replace(/-USDT-SWAP$/i, '').replace(/-SWAP$/i, '').replace(/-USDT$/i, '')
+}
+
+function sideOfFill(row: Record<string, unknown>): 'long' | 'short' | null {
+  const ps = String(row.positionSide ?? '').toLowerCase()
+  if (ps === 'long') return 'long'
+  if (ps === 'short') return 'short'
+  const side = String(row.side ?? '').toLowerCase()
+  if (side === 'buy') return 'long'
+  if (side === 'sell') return 'short'
+  return null
+}
+
+function optionalNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const n = typeof value === 'number' ? value : Number(String(value).replace(/,/g, '').trim())
+  return Number.isFinite(n) ? n : null
+}
+
+function roundPrice(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 0
+  return Number(value.toPrecision(12))
+}
+
+/** 목표·손절 검증 — 없으면 기본 ±2.5% / ∓1% 로 채운다. 방향이 틀리면 null. */
+function verifiedLevels(
+  entry: number,
+  side: 'long' | 'short',
+  tpRaw: unknown,
+  slRaw: unknown,
+): { tp: number; sl: number } | null {
+  const dir = side === 'long' ? 1 : -1
+  const tpIn = optionalNumber(tpRaw)
+  const slIn = optionalNumber(slRaw)
+  const tp = tpIn !== null ? tpIn : roundPrice(entry * (1 + dir * 0.025))
+  const sl = slIn !== null ? slIn : roundPrice(entry * (1 - dir * 0.01))
+  if (!(tp > 0) || !(sl > 0)) return null
+  if (side === 'long' ? !(tp > entry && sl < entry) : !(tp < entry && sl > entry)) return null
+  return { tp: roundPrice(tp), sl: roundPrice(sl) }
+}
+
+function authorFromUser(user: Record<string, unknown>, discordId: string): string {
+  const meta = (user.user_metadata ?? {}) as Record<string, unknown>
+  const claims = (meta.custom_claims ?? {}) as Record<string, unknown>
+  const raw =
+    meta.nickname ??
+    meta.full_name ??
+    meta.global_name ??
+    claims.global_name ??
+    meta.username ??
+    meta.name ??
+    `user-${discordId.slice(-4)}`
+  const name = String(raw ?? '').trim().slice(0, 12)
+  return name || '트레이더'
+}
+
+async function profileAvatarOf(userId: string): Promise<string | null> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=avatar_url&limit=1`,
+      { headers: restHeaders() },
+    )
+    if (!res.ok) return null
+    const rows = await res.json().catch(() => [])
+    const row = Array.isArray(rows) ? rows[0] : null
+    const url = row && typeof row.avatar_url === 'string' ? row.avatar_url.trim() : ''
+    return url || null
+  } catch {
+    return null
+  }
+}
+
+interface VerifiedTrade {
+  source: 'position' | 'fill'
+  instId: string
+  rawInstId: string
+  side: 'long' | 'short'
+  entry: number
+  leverage: number
+  fillId: string
+}
+
+async function resolveVerifiedTrade(
+  creds: BloFinCreds,
+  body: Record<string, unknown>,
+): Promise<{ trade: VerifiedTrade | null; error: string | null; status: number }> {
+  const source = String(body.source ?? '').trim().toLowerCase()
+  if (source !== 'position' && source !== 'fill') {
+    return { trade: null, error: 'bad_source', status: 400 }
+  }
+
+  if (source === 'position') {
+    const res = await blofinGet('/api/v1/account/positions', creds)
+    if (!apiOk(res)) return { trade: null, error: 'blofin_error', status: 502 }
+    const live = summarizePositions(res.body?.data)
+    const positionId = String(body.positionId ?? '').trim()
+    const wantInst = String(body.instId ?? '').trim().toUpperCase()
+    const wantSide = String(body.side ?? '').trim().toLowerCase()
+    const match = live.find((p) => {
+      if (positionId) return String(p.positionId ?? '') === positionId
+      return String(p.instId ?? '') === wantInst && String(p.side ?? '') === wantSide
+    })
+    if (!match) return { trade: null, error: 'not_found', status: 400 }
+    const entry = num(match.entryPrice, 0)
+    const rawInstId = String(match.instId ?? '').trim().toUpperCase()
+    const side = match.side === 'short' ? 'short' : 'long'
+    if (!(entry > 0) || !rawInstId) return { trade: null, error: 'not_found', status: 400 }
+    const pid = String(match.positionId ?? '').trim() || `${rawInstId}-${side}`
+    return {
+      trade: {
+        source: 'position',
+        instId: groonInstIdOf(rawInstId),
+        rawInstId,
+        side,
+        entry,
+        leverage: Math.max(1, Math.min(100, Math.round(num(match.leverage, 1)))),
+        fillId: `blofin:position:${pid}`,
+      },
+      error: null,
+      status: 200,
+    }
+  }
+
+  const res = await blofinGet('/api/v1/trade/fills-history?limit=100', creds)
+  if (!apiOk(res)) return { trade: null, error: 'blofin_error', status: 502 }
+  const rows = Array.isArray(res.body?.data) ? (res.body?.data as Record<string, unknown>[]) : []
+  const tradeId = String(body.tradeId ?? '').trim()
+  const orderId = String(body.orderId ?? '').trim()
+  const row = rows.find((r) => {
+    if (tradeId) return String(r.tradeId ?? '') === tradeId
+    if (orderId) return String(r.orderId ?? '') === orderId
+    return false
+  })
+  if (!row) return { trade: null, error: 'not_found', status: 400 }
+  const rawInstId = String(row.instId ?? '').trim().toUpperCase()
+  const side = sideOfFill(row)
+  const entry = num(row.fillPrice, 0)
+  const tid = String(row.tradeId ?? tradeId).trim()
+  if (!rawInstId || !side || !(entry > 0) || !tid) return { trade: null, error: 'not_found', status: 400 }
+  const levRaw = optionalNumber(row.leverage) ?? optionalNumber(body.leverage) ?? 1
+  return {
+    trade: {
+      source: 'fill',
+      instId: groonInstIdOf(rawInstId),
+      rawInstId,
+      side,
+      entry,
+      leverage: Math.max(1, Math.min(100, Math.round(levRaw))),
+      fillId: `blofin:fill:${tid}`,
+    },
+    error: null,
+    status: 200,
+  }
+}
+
+/** 작성자를 팔로우한 유저의 기기에만 실체결 푸시 — 실패해도 게시는 성공으로 둔다. */
+async function notifyFollowers(
+  author: string,
+  authorUserId: string,
+  itemId: string,
+  trade: VerifiedTrade,
+): Promise<{ followers: number; subscribers: number; sent: number }> {
+  const empty = { followers: 0, subscribers: 0, sent: 0 }
+  try {
+    const folRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/follows?following_name=eq.${encodeURIComponent(author)}&select=follower_name`,
+      { headers: restHeaders() },
+    )
+    if (!folRes.ok) return empty
+    const folRows = await folRes.json().catch(() => [])
+    const names = [
+      ...new Set(
+        (Array.isArray(folRows) ? folRows : [])
+          .map((r: Record<string, unknown>) => String(r?.follower_name ?? '').trim())
+          .filter(Boolean),
+      ),
+    ]
+    if (!names.length) return empty
+
+    // follows 는 닉네임, push_subscriptions 는 auth uid — profiles 로 이어 붙인다.
+    const profRes = await fetch(`${SUPABASE_URL}/rest/v1/profiles?select=id,nickname&limit=5000`, {
+      headers: restHeaders(),
+    })
+    if (!profRes.ok) return { followers: names.length, subscribers: 0, sent: 0 }
+    const profRows = await profRes.json().catch(() => [])
+    const wanted = new Set(names.map((n) => n.toLowerCase()))
+    const userIds = [
+      ...new Set(
+        (Array.isArray(profRows) ? profRows : [])
+          .filter((r: Record<string, unknown>) => wanted.has(String(r?.nickname ?? '').trim().toLowerCase()))
+          .map((r: Record<string, unknown>) => String(r?.id ?? '').trim())
+          .filter((id: string) => Boolean(id) && id !== authorUserId),
+      ),
+    ]
+    if (!userIds.length) return { followers: names.length, subscribers: 0, sent: 0 }
+
+    const subRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/push_subscriptions?user_id=in.(${userIds.join(',')})&select=user_id&limit=1`,
+      { headers: restHeaders() },
+    )
+    if (!subRes.ok) return { followers: names.length, subscribers: 0, sent: 0 }
+    const subRows = await subRes.json().catch(() => [])
+    if (!Array.isArray(subRows) || subRows.length === 0) {
+      return { followers: names.length, subscribers: 0, sent: 0 }
+    }
+
+    const base = baseOfGroonInst(trade.instId)
+    const sideKo = trade.side === 'long' ? '롱' : '숏'
+    const pushRes = await fetch(`${SUPABASE_URL}/functions/v1/send-push`, {
+      method: 'POST',
+      headers: restHeaders(),
+      body: JSON.stringify({
+        title: '[실체결]',
+        body: `${author}님이 ${base} ${sideKo} 타점을 공유했어요`,
+        tag: `feed-${itemId}`,
+        url: './',
+        userIds,
+        excludeUserId: authorUserId,
+      }),
+    })
+    const pushBody = await pushRes.json().catch(() => ({}) as Record<string, unknown>)
+    return {
+      followers: names.length,
+      subscribers: userIds.length,
+      sent: Number((pushBody as Record<string, unknown>)?.sent ?? 0) || 0,
+    }
+  } catch {
+    return empty
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -349,6 +602,7 @@ async function handleConnect(discordId: string, body: Record<string, unknown>): 
       permission: 'read_only',
       key_label: maskKey(apiKey),
       key_fingerprint: fingerprint,
+      uid: uid.slice(0, 64),
       last_sync_at: null,
       last_sync_status: 'pending',
       updated_at: now,
@@ -426,6 +680,7 @@ async function handleDisconnect(discordId: string): Promise<Response> {
       permission: 'read_only',
       key_label: null,
       key_fingerprint: null,
+      uid: null,
       last_sync_at: null,
       last_sync_status: null,
       updated_at: now,
@@ -434,6 +689,122 @@ async function handleDisconnect(discordId: string): Promise<Response> {
     return json({ ok: false, error: 'store_failed' }, 500)
   }
   return json({ ok: true, connection: await getConnection(discordId) })
+}
+
+async function handleShareVerifiedTrade(
+  discordId: string,
+  userId: string,
+  user: Record<string, unknown>,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  const credsRow = await getCredentials(discordId)
+  if (!credsRow.exists) return json({ ok: false, error: 'not_connected' }, 400)
+
+  let creds: BloFinCreds
+  try {
+    creds = await decryptCreds(credsRow.enc)
+  } catch (error) {
+    return json({ ok: false, error: String((error as Error).message ?? 'decrypt_failed') }, 500)
+  }
+
+  // 서버에서 BloFin 포지션/체결을 다시 조회해 실제 거래임을 검증한다.
+  const resolved = await resolveVerifiedTrade(creds, body)
+  if (!resolved.trade) {
+    return json({ ok: false, error: resolved.error ?? 'not_found' }, resolved.status)
+  }
+  const trade = resolved.trade
+
+  const levels = verifiedLevels(trade.entry, trade.side, body.tp, body.sl)
+  if (!levels) return json({ ok: false, error: 'bad_levels' }, 400)
+
+  const levRaw = optionalNumber(body.leverage)
+  const leverage = Math.max(1, Math.min(100, Math.round(levRaw ?? trade.leverage)))
+  const base = baseOfGroonInst(trade.instId)
+  const sideKo = trade.side === 'long' ? '롱' : '숏'
+  const defaultNote = `BloFin 실체결 · ${base} ${sideKo} ${leverage}x`
+  const note = (String(body.note ?? '').trim() || defaultNote).slice(0, 60)
+  const author = authorFromUser(user, discordId)
+  const avatarUrl = await profileAvatarOf(userId)
+
+  // 동일 exchange_fill_id 중복 게시 방지 (사전 조회 + 부분 유니크 인덱스).
+  const dupRes = await fetch(
+    `${SUPABASE_URL}/rest/v1/feed_items?verified_exchange=eq.blofin&exchange_fill_id=eq.${encodeURIComponent(trade.fillId)}&select=id&limit=1`,
+    { headers: restHeaders() },
+  )
+  const dupRows = dupRes.ok ? await dupRes.json().catch(() => []) : []
+  if (Array.isArray(dupRows) && dupRows.length > 0) {
+    return json({ ok: false, error: 'duplicate', existing_id: dupRows[0].id }, 409)
+  }
+
+  const insertBody: Record<string, unknown> = {
+    kind: 'signal',
+    author,
+    author_is_admin: false,
+    inst_id: trade.instId,
+    side: trade.side,
+    entry: trade.entry,
+    tp: levels.tp,
+    sl: levels.sl,
+    leverage,
+    note,
+    status: 'open',
+    is_verified_trade: true,
+    verified_exchange: 'blofin',
+    exchange_fill_id: trade.fillId,
+  }
+  if (avatarUrl) insertBody.author_avatar = avatarUrl
+
+  const insertRes = await fetch(`${SUPABASE_URL}/rest/v1/feed_items`, {
+    method: 'POST',
+    headers: restHeaders({ Prefer: 'return=representation' }),
+    body: JSON.stringify(insertBody),
+  })
+  if (!insertRes.ok) {
+    const text = await insertRes.text().catch(() => '')
+    if (insertRes.status === 409 || text.includes('23505') || text.includes('feed_items_verified_exchange_fill_uidx')) {
+      return json({ ok: false, error: 'duplicate' }, 409)
+    }
+    return json({ ok: false, error: 'insert_failed' }, 500)
+  }
+  const insertedRaw = await insertRes.json().catch(() => null)
+  const inserted = (Array.isArray(insertedRaw) ? insertedRaw[0] : insertedRaw) as Record<string, unknown> | null
+  const itemId = String(inserted?.id ?? '')
+
+  const push = await notifyFollowers(author, userId, itemId, trade)
+
+  return json({
+    ok: true,
+    item: inserted
+      ? {
+          id: inserted.id,
+          kind: inserted.kind,
+          author: inserted.author,
+          author_avatar: inserted.author_avatar ?? null,
+          author_is_admin: inserted.author_is_admin === true,
+          inst_id: inserted.inst_id,
+          side: inserted.side,
+          entry: inserted.entry,
+          tp: inserted.tp,
+          sl: inserted.sl,
+          leverage: inserted.leverage,
+          note: inserted.note,
+          status: inserted.status,
+          created_at: inserted.created_at,
+          is_verified_trade: true,
+          verified_exchange: 'blofin',
+          exchange_fill_id: inserted.exchange_fill_id,
+        }
+      : null,
+    trade: {
+      source: trade.source,
+      instId: trade.instId,
+      side: trade.side,
+      entry: trade.entry,
+      leverage,
+      exchangeFillId: trade.fillId,
+    },
+    push,
+  })
 }
 
 /* ------------------------------------------------------------------ */
@@ -482,6 +853,7 @@ Deno.serve(async (req: Request) => {
     if (action === 'connect') return await handleConnect(discordId, body)
     if (action === 'sync') return await handleSync(discordId)
     if (action === 'disconnect') return await handleDisconnect(discordId)
+    if (action === 'share_verified_trade') return await handleShareVerifiedTrade(discordId, String(user.id), user, body)
     return json({ ok: false, error: 'bad_action' }, 400)
   } catch {
     return json({ ok: false, error: 'server_error' }, 500)

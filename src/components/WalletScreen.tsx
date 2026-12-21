@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronRight, RefreshCw, ShieldCheck } from 'lucide-react'
+import { BadgeCheck, ChevronRight, RefreshCw, ShieldCheck } from 'lucide-react'
 import type { Session } from '../lib/auth'
 import { cn } from '../lib/format'
 import { pushToast } from '../lib/toast'
 import { DAILY_MISSIONS, kstDayKey, kstDayStart, missionProgressOf, readLocalMissionClaims, writeLocalMissionClaim, type MissionKey } from '../lib/missions'
 import { claimDailyMission, loadPointTransactions, loadTodayMissionClaims, type MissionClaim, type PointTransaction } from '../lib/missionsApi'
-import { ALPHAX_CODE, EXCHANGE_MISSION_TITLE } from '../lib/exchangeMission'
+import { EXCHANGE_MISSION_TITLE, liveExchanges } from '../lib/exchangeMission'
 import { fmtPoints, fmtSignedPoints, loadPredictionFeed, summarizeBets, todayNet, type MyBet, type PointWallet } from '../lib/predictions'
 import {
   formatPnlPercent,
@@ -18,15 +18,25 @@ import {
   connectionStatusLabel,
   formatSyncTime,
   loadExchangeConnections,
+  shareErrorMessage,
+  shareVerifiedTrade,
   syncBloFinAccount,
   syncErrorMessage,
   type ConnectionError,
   type ExchangeConnection,
 } from '../lib/exchanges/blofinConnection'
+import {
+  verifiedShareFromFill,
+  verifiedShareFromPosition,
+  verifiedShareRequestOf,
+  type VerifiedShareTarget,
+} from '../lib/exchanges/verifiedShare'
+import { loadMyUidVerifications, uidVerificationSummary } from '../lib/uidVerification'
 import type { FeedItem } from '../lib/types'
 import { BetHistorySheet } from './PredictSheets'
 import { ExchangeMissionSheet } from './ExchangeMissionSheet'
 import { BloFinConnectSheet } from './BloFinConnectSheet'
+import { UidVerificationSheet } from './UidVerificationSheet'
 
 interface WalletScreenProps {
   variant: 'pane' | 'sheet'
@@ -35,6 +45,10 @@ interface WalletScreenProps {
   onOpenAuth: () => void
   feedItems?: FeedItem[]
   myName?: string
+  /** 실체결 공유 성공 후 피드 다시 읽기 (v0.11.0). */
+  onFeedReload?: () => void
+  /** 내 계정 인증 뱃지 여부 (v0.11.0). */
+  isMember?: boolean | null
 }
 
 /**
@@ -52,12 +66,16 @@ export function WalletScreen({
   onOpenAuth,
   feedItems = [],
   myName = '',
+  onFeedReload,
+  isMember = null,
 }: WalletScreenProps) {
   const [wallet, setWallet] = useState<PointWallet | null>(null)
   const [bets, setBets] = useState<MyBet[]>([])
   const [historyOpen, setHistoryOpen] = useState(false)
   const [exchangeOpen, setExchangeOpen] = useState(false)
   const [blofinOpen, setBlofinOpen] = useState(false)
+  const [uidOpen, setUidOpen] = useState(false)
+  const [uidSummary, setUidSummary] = useState('미인증')
 
   // BloFin 실제 잔고 (v0.10.4)
   const [blofinConn, setBlofinConn] = useState<ExchangeConnection | null>(null)
@@ -65,6 +83,9 @@ export function WalletScreen({
   const [blofinSnapshot, setBlofinSnapshot] = useState<BloFinSyncSnapshot | null>(null)
   const [blofinSyncing, setBlofinSyncing] = useState(false)
   const [blofinError, setBlofinError] = useState<ConnectionError | null>(null)
+  // 실체결 1탭 공유 상태 (v0.11.0)
+  const [sharingKey, setSharingKey] = useState<string | null>(null)
+  const [sharedKeys, setSharedKeys] = useState<string[]>([])
 
   // 오늘의 미션 — 서버 수령 기록 · 포인트 내역 · 로컬 폴백 (v0.10.0)
   const [claims, setClaims] = useState<MissionClaim[]>([])
@@ -92,6 +113,26 @@ export function WalletScreen({
     })
     refreshMissions()
   }
+
+  // 내 UID 인증 상태 한 줄 — 지갑 탭 카드용 (v0.11.0).
+  useEffect(() => {
+    if (variant !== 'pane' || hidden) return
+    if (!discordId) {
+      setUidSummary('미인증')
+      return
+    }
+    let alive = true
+    void loadMyUidVerifications(discordId).then((list) => {
+      if (!alive) return
+      const verified = list.find((item) => item.status === 'verified')
+      const pending = list.find((item) => item.status === 'pending')
+      const picked = verified ?? pending ?? list[0] ?? null
+      setUidSummary(picked ? uidVerificationSummary(picked) : '미인증')
+    })
+    return () => {
+      alive = false
+    }
+  }, [variant, hidden, discordId, uidOpen])
 
   useEffect(() => {
     if (variant !== 'pane' || hidden) return
@@ -292,6 +333,23 @@ export function WalletScreen({
   const bloStatusLabel = bloState === 'checking' ? '확인 중' : connectedLabelOf(blofinConn)
   const pnl = blofinSnapshot?.unrealizedPnl ?? 0
 
+  /** 실체결 1탭 공유 — 서버가 BloFin 포지션/체결을 다시 조회해 검증한 뒤 피드에 올린다. */
+  const shareVerified = async (target: VerifiedShareTarget) => {
+    if (sharingKey) return
+    setSharingKey(target.key)
+    const result = await shareVerifiedTrade(verifiedShareRequestOf(target))
+    setSharingKey(null)
+    if (result.error) {
+      pushToast(shareErrorMessage(result.error), result.error === 'DUPLICATE' ? 'success' : 'error')
+      if (result.error === 'DUPLICATE') setSharedKeys((prev) => (prev.includes(target.key) ? prev : [...prev, target.key]))
+      return
+    }
+    setSharedKeys((prev) => (prev.includes(target.key) ? prev : [...prev, target.key]))
+    const sent = result.push?.sent ?? 0
+    pushToast(sent > 0 ? `실체결 타점을 공유했어요 · 팔로워 ${sent}명에게 알림` : '실체결 타점을 공유했어요', 'success')
+    onFeedReload?.()
+  }
+
   return (
     <section
       className={variant === 'pane' ? `pane wallet-pane settings-pane${hidden ? ' is-hidden' : ''}` : 'settings-sheet'}
@@ -370,32 +428,84 @@ export function WalletScreen({
                     <p className="bfb-empty">열린 포지션이 없어요</p>
                   ) : (
                     <ul className="bfb-pos-list">
-                      {blofinSnapshot.positions.map((position) => (
-                        <li
-                          className="bfb-pos"
-                          key={position.positionId || `${position.instId}-${position.side}`}
-                        >
-                          <span className="bfb-pos-inst">{position.instId}</span>
-                          <span className={cn('bfb-side', position.side)}>
-                            {position.side === 'long' ? '롱' : '숏'}
-                          </span>
-                          <span className="bfb-lev num">{position.leverage}x</span>
-                          <span
-                            className={cn(
-                              'bfb-roi num',
-                              (position.unrealizedPnlRatio ?? 0) > 0
-                                ? 'up'
-                                : (position.unrealizedPnlRatio ?? 0) < 0
-                                  ? 'down'
-                                  : '',
-                            )}
+                      {blofinSnapshot.positions.map((position) => {
+                        const target = verifiedShareFromPosition(position)
+                        const done = target ? sharedKeys.includes(target.key) : false
+                        const busy = target ? sharingKey === target.key : false
+                        return (
+                          <li
+                            className="bfb-pos"
+                            key={position.positionId || `${position.instId}-${position.side}`}
                           >
-                            {formatPnlPercent(position.unrealizedPnlRatio)}
-                          </span>
-                        </li>
-                      ))}
+                            <span className="bfb-pos-inst">{position.instId}</span>
+                            <span className={cn('bfb-side', position.side)}>
+                              {position.side === 'long' ? '롱' : '숏'}
+                            </span>
+                            <span className="bfb-lev num">{position.leverage}x</span>
+                            <span
+                              className={cn(
+                                'bfb-roi num',
+                                (position.unrealizedPnlRatio ?? 0) > 0
+                                  ? 'up'
+                                  : (position.unrealizedPnlRatio ?? 0) < 0
+                                    ? 'down'
+                                    : '',
+                              )}
+                            >
+                              {formatPnlPercent(position.unrealizedPnlRatio)}
+                            </span>
+                            {target ? (
+                              <button
+                                type="button"
+                                className={cn('bfb-share-btn', done && 'is-done')}
+                                data-bfba-share="position"
+                                disabled={busy || done}
+                                onClick={() => void shareVerified(target)}
+                              >
+                                {busy ? '공유 중…' : done ? '공유됨' : '실체결 공유'}
+                              </button>
+                            ) : null}
+                          </li>
+                        )
+                      })}
                     </ul>
                   )}
+                </div>
+              ) : null}
+
+              {blofinSnapshot && blofinSnapshot.fills.length > 0 ? (
+                <div className="bfb-positions bfb-fills" data-bfba-fills>
+                  <div className="bfb-pos-head">
+                    최근 체결 <b className="num">{blofinSnapshot.fills.length}</b>
+                  </div>
+                  <ul className="bfb-pos-list">
+                    {blofinSnapshot.fills.slice(0, 5).map((fill) => {
+                      const target = verifiedShareFromFill(fill)
+                      const done = target ? sharedKeys.includes(target.key) : false
+                      const busy = target ? sharingKey === target.key : false
+                      return (
+                        <li className="bfb-pos bfb-fill" key={String(fill.tradeId || `${fill.instId}-${fill.ts}`)}>
+                          <span className="bfb-pos-inst">{fill.instId}</span>
+                          <span className={cn('bfb-side', target?.side ?? 'long')}>
+                            {(target?.side ?? 'long') === 'long' ? '롱' : '숏'}
+                          </span>
+                          <span className="bfb-lev num">{target?.leverage ?? 1}x</span>
+                          <span className="bfb-roi num">{fill.fillPrice}</span>
+                          {target ? (
+                            <button
+                              type="button"
+                              className={cn('bfb-share-btn', done && 'is-done')}
+                              data-bfba-share="fill"
+                              disabled={busy || done}
+                              onClick={() => void shareVerified(target)}
+                            >
+                              {busy ? '공유 중…' : done ? '공유됨' : '실체결 공유'}
+                            </button>
+                          ) : null}
+                        </li>
+                      )
+                    })}
+                  </ul>
                 </div>
               ) : null}
 
@@ -431,6 +541,24 @@ export function WalletScreen({
             </>
           )}
         </section>
+
+        {/* 거래소 UID 인증 카드 (v0.11.0) */}
+        <button
+          type="button"
+          className="uid-entry-card"
+          data-wallet-uid-entry
+          onClick={() => setUidOpen(true)}
+          aria-label="거래소 UID 인증 신청·상태 보기"
+        >
+          <span className="uid-entry-icon" aria-hidden="true">
+            {isMember ? <BadgeCheck size={18} strokeWidth={2.1} /> : <ShieldCheck size={18} strokeWidth={1.9} />}
+          </span>
+          <span className="uid-entry-text">
+            <b>거래소 UID 인증</b>
+            <span data-wallet-uid-summary>{isMember ? '인증 완료 · 인증 뱃지 적용됨' : uidSummary}</span>
+          </span>
+          <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+        </button>
 
         {/* ② Groon 포인트 */}
         <div className="wallet-main" data-wallet-points>
@@ -531,7 +659,7 @@ export function WalletScreen({
           ))}
         </div>
 
-        {/* ④ 거래소 첫 거래 미션 */}
+        {/* ④ 거래소 첫 거래 미션 — BloFin 코드 공개 전까지 준비 중으로만 표시 */}
         <button
           type="button"
           className="ex-mission-card"
@@ -541,10 +669,23 @@ export function WalletScreen({
         >
           <span className="exm-copy">
             <span className="exm-kicker">거래소 미션</span>
-            <span className="exm-title">
-              첫 거래 <b>30,000P</b>
-            </span>
-            <span className="exm-sub">알파엑스 코드 {ALPHAX_CODE} · 페이백 25%</span>
+            {liveExchanges().length > 0 ? (
+              <>
+                <span className="exm-title">
+                  첫 거래 <b>30,000P</b>
+                </span>
+                <span className="exm-sub">
+                  {liveExchanges()[0].name} 코드 {liveExchanges()[0].code} · 페이백 {liveExchanges()[0].payoutPct}%
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="exm-title">
+                  블로핀 첫 거래 <b>준비 중</b>
+                </span>
+                <span className="exm-sub">30,000P · BloFin 초대코드 공개 전</span>
+              </>
+            )}
           </span>
           <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
         </button>
@@ -555,7 +696,20 @@ export function WalletScreen({
       </div>
 
       <BetHistorySheet open={historyOpen} bets={bets} onClose={() => setHistoryOpen(false)} now={Date.now()} />
-      <ExchangeMissionSheet open={exchangeOpen} onClose={() => setExchangeOpen(false)} />
+      <ExchangeMissionSheet
+        open={exchangeOpen}
+        onClose={() => setExchangeOpen(false)}
+        session={session}
+        isMember={isMember}
+        onRequireLogin={onOpenAuth}
+      />
+      <UidVerificationSheet
+        open={uidOpen}
+        onClose={() => setUidOpen(false)}
+        session={session}
+        isMember={isMember}
+        onRequireLogin={onOpenAuth}
+      />
       <BloFinConnectSheet
         open={blofinOpen}
         onClose={() => setBlofinOpen(false)}

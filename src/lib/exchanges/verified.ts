@@ -7,7 +7,6 @@ import type { SignalItem } from '../types'
 
 export const EXCHANGE_DISPLAY_NAMES: Record<string, string> = {
   blofin: 'BloFin',
-  alphax: 'AlphaX',
 }
 
 export interface VerifiedBadge {

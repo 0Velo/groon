@@ -1,0 +1,620 @@
+/* ================================================================ Groon v0.11.0
+ *   ① 피드 실체결 필터 (전체 · 타점 · 실체결 · 투표 · 채팅 · 팔로잉 — 390px 한 줄)
+ *   ② 지갑 BloFin 카드 [실체결 공유] 1탭 버튼 · 최근 체결 목록
+ *   ③ 실체결 랭킹 탭(.rank-tabs · .rank-tab) · 빈 상태 CTA
+ *   ④ 거래소 UID 인증 — 지갑/설정 진입 카드 · 인증 시트(.uid-*) · 어드민 심사(.admin-uid-*)
+ *   ⑤ 실체결 포지션 불러오기 시트(.vshare-*) · 거래소 미션 UID 카드(.exm-uid)
+ * 화이트 iOS · 잉크블랙 · 0.5px 헤어라인. 외부 리소스 없음.
+ */
+
+/* ---------------------------------------------------------------- ① 실체결 필터 */
+
+.filter-row.filter-row--six {
+  gap: 2px;
+  padding: 0 8px;
+  overflow-x: hidden;
+}
+
+.filter-row--six .ftab {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 6px;
+  font-size: 14px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.filter-row--six .ftab.active::after {
+  left: 6px;
+  right: 6px;
+}
+
+/* ---------------------------------------------------------------- ② BloFin 실체결 공유 */
+
+.bfb-pos {
+  flex-wrap: wrap;
+  row-gap: 5px;
+}
+
+.bfb-fills {
+  margin-top: 10px;
+}
+
+.bfb-share-btn {
+  flex: none;
+  margin-left: auto;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #09090b;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: opacity 0.15s ease;
+}
+
+.bfb-share-btn:active:not(:disabled) {
+  opacity: 0.8;
+}
+
+.bfb-share-btn:disabled {
+  opacity: 0.55;
+}
+
+.bfb-share-btn.is-done {
+  background: rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.bfb-fill .bfb-roi {
+  color: rgba(255, 255, 255, 0.72);
+  font-weight: 700;
+  min-width: 48px;
+}
+
+/* ---------------------------------------------------------------- ③ 실체결 랭킹 */
+
+.rank-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #f5f6f8;
+}
+
+.rank-tab {
+  flex: 1 1 0;
+  height: 34px;
+  border-radius: 9px;
+  color: var(--text-3, #6b7684);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.rank-tab.is-active {
+  background: #ffffff;
+  color: var(--text, #111111);
+  box-shadow: 0 1px 3px rgba(16, 18, 22, 0.14), 0 0 0 0.5px rgba(16, 18, 22, 0.06);
+}
+
+.verified-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(10, 112, 64, 0.1);
+  color: var(--green, #0a7040);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.rank-verified-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 34px 18px 26px;
+  text-align: center;
+}
+
+.rank-verified-empty b {
+  color: var(--text, #111111);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.rank-verified-empty span {
+  max-width: 260px;
+  color: var(--text-3, #6b7684);
+  font-size: 12.5px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.rank-cta {
+  margin-top: 10px;
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: #111111;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.rank-cta:active {
+  background: #2a2a2e;
+}
+
+.rank-row--verified {
+  flex-wrap: wrap;
+}
+
+/* ---------------------------------------------------------------- ④ 거래소 UID 인증 */
+
+.uid-entry-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 10px 0 2px;
+  padding: 13px 15px;
+  border: 0.5px solid var(--line, #ececef);
+  border-radius: 14px;
+  background: #ffffff;
+  text-align: left;
+}
+
+.uid-entry-card:active {
+  background: #f7f8fa;
+}
+
+.uid-entry-card > svg {
+  flex: none;
+  color: var(--faint, #9aa3af);
+}
+
+.uid-entry-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #111111;
+  color: #ffffff;
+}
+
+.uid-entry-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.uid-entry-text b {
+  color: var(--text, #111111);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.uid-entry-text span {
+  overflow: hidden;
+  color: var(--text-3, #6b7684);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.uid-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.uid-status-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: #f5f6f8;
+}
+
+.uid-status-card[data-uid-status='verified'] {
+  background: rgba(10, 112, 64, 0.09);
+}
+
+.uid-status-card[data-uid-status='pending'] {
+  background: rgba(17, 17, 17, 0.06);
+}
+
+.uid-status-card[data-uid-status='rejected'] {
+  background: rgba(179, 39, 37, 0.08);
+}
+
+.uid-status-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #111111;
+}
+
+.uid-status-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.uid-status-kicker {
+  color: var(--text-3, #6b7684);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.uid-status-value {
+  color: var(--text, #111111);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+.uid-status-chip {
+  flex: none;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--text-2, #4e5968);
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.uid-status-chip.is-verified {
+  color: var(--green, #0a7040);
+}
+
+.uid-status-chip.is-pending {
+  color: var(--text, #111111);
+}
+
+.uid-status-chip.is-rejected {
+  color: var(--red, #b32725);
+}
+
+.uid-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.uid-exchange-tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.uid-exchange-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 42px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: #f5f6f8;
+  color: var(--text-2, #4e5968);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.uid-exchange-tab.is-active {
+  border-color: #111111;
+  background: #111111;
+  color: #ffffff;
+}
+
+.uid-hint,
+.uid-suggest,
+.uid-loading {
+  margin: 0;
+  color: var(--text-3, #6b7684);
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.uid-suggest {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #f5f6f8;
+}
+
+.uid-suggest b {
+  color: var(--text, #111111);
+  font-weight: 700;
+}
+
+.uid-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 0.5px solid var(--line, #ececef);
+}
+
+.uid-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 2px 0;
+  min-width: 0;
+}
+
+.uid-list-name {
+  flex: none;
+  color: var(--text, #111111);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.uid-list-status {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-3, #6b7684);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.admin-uid-row {
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-uid-actions {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+}
+
+.admin-uid-btn {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.admin-uid-btn.is-approve {
+  background: #111111;
+  color: #ffffff;
+}
+
+.admin-uid-btn.is-reject {
+  background: #f5f6f8;
+  color: var(--red, #b32725);
+}
+
+.admin-uid-btn:disabled {
+  opacity: 0.5;
+}
+
+/* ---------------------------------------------------------------- ⑤ 실체결 포지션 불러오기 */
+
+.vshare-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vshare-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 26px 18px 18px;
+  text-align: center;
+}
+
+.vshare-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
+  border-radius: 14px;
+  background: #111111;
+  color: #ffffff;
+}
+
+.vshare-empty b {
+  color: var(--text, #111111);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.vshare-empty span {
+  max-width: 260px;
+  color: var(--text-3, #6b7684);
+  font-size: 12.5px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.vshare-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.vshare-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: #f5f6f8;
+  min-width: 0;
+}
+
+.vshare-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: #111111;
+  color: #ffffff;
+}
+
+.vshare-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.vshare-label {
+  overflow: hidden;
+  color: var(--text, #111111);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.vshare-sub {
+  overflow: hidden;
+  color: var(--text-3, #6b7684);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.vshare-share-btn {
+  flex: none;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: #111111;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.vshare-share-btn.is-done,
+.vshare-share-btn:disabled {
+  background: #e5e7eb;
+  color: #6b7684;
+}
+
+.vshare-refresh {
+  align-self: center;
+  background: #f5f6f8;
+}
+
+/* 거래소 미션 시트 — 앱 내 UID 인증 카드 */
+
+.exm-uid {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 13px;
+  background: #f5f6f8;
+  min-width: 0;
+}
+
+.exm-uid-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: #111111;
+  color: #ffffff;
+}
+
+.exm-uid-copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.exm-uid-copy b {
+  color: var(--text, #111111);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.exm-uid-copy span {
+  color: var(--text-3, #6b7684);
+  font-size: 11px;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+.exm-uid-copy em {
+  font-style: normal;
+  font-weight: 800;
+  color: var(--text, #111111);
+}
+
+.exm-uid-btn {
+  flex: none;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 9px;
+  background: #111111;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.compose-choice--verified .compose-choice-icon {
+  background: #111111;
+  color: #ffffff;
+}

@@ -7,6 +7,13 @@ import type { FeedItem } from '../lib/types'
 import { AdminBadge } from './AdminBadge'
 import { ClientModeBadge } from './ClientModeBadge'
 import { summarizeClientModes } from '../lib/clientMode'
+import {
+  exchangeLabelOf,
+  loadPendingUidVerifications,
+  reviewUidVerification,
+  uidErrorMessage,
+  type UidVerification,
+} from '../lib/uidVerification'
 import { Sheet } from './Sheet'
 
 interface AdminPanelProps {
@@ -46,6 +53,10 @@ export function AdminPanel({ open, items, onClose, onDeleteItem }: AdminPanelPro
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<FeedItem | null>(null)
+  // v0.11.0 — 운영자 UID 인증 심사 대기 목록
+  const [uidRows, setUidRows] = useState<UidVerification[]>([])
+  const [uidBusy, setUidBusy] = useState<string | null>(null)
+  const [uidError, setUidError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
     if (!isSupabaseConfigured) {
@@ -60,20 +71,40 @@ export function AdminPanel({ open, items, onClose, onDeleteItem }: AdminPanelPro
       )
       setCounts(null)
       setError(null)
+      setUidRows([])
       return
     }
     setLoading(true)
     setError(null)
     try {
-      const [memberRows, feedCounts] = await Promise.all([fetchMembers(), fetchFeedCounts()])
+      const [memberRows, feedCounts, uidPending] = await Promise.all([
+        fetchMembers(),
+        fetchFeedCounts(),
+        loadPendingUidVerifications(),
+      ])
       setMembers(memberRows)
       setCounts(feedCounts)
+      setUidRows(uidPending)
     } catch (err) {
       setError(err instanceof Error ? err.message : '회원 목록을 불러오지 못했어요')
     } finally {
       setLoading(false)
     }
   }, [])
+
+  const reviewUid = async (row: UidVerification, approve: boolean) => {
+    const key = `${row.discordId}:${row.exchange}`
+    if (uidBusy) return
+    setUidBusy(key)
+    setUidError(null)
+    const result = await reviewUidVerification(row.discordId, approve)
+    setUidBusy(null)
+    if (!result.ok) {
+      setUidError(uidErrorMessage(result.error))
+      return
+    }
+    setUidRows((prev) => prev.filter((item) => !(item.discordId === row.discordId && item.exchange === row.exchange)))
+  }
 
   useEffect(() => {
     if (open) void refresh()
@@ -123,6 +154,61 @@ export function AdminPanel({ open, items, onClose, onDeleteItem }: AdminPanelPro
           <p className="sheet-hint">로컬 모드라 이 기기에 가입한 계정만 보입니다. Supabase를 연결하면 전체 회원이 보입니다.</p>
         ) : null}
         {error ? <p className="sheet-hint">회원 목록 오류: {error} (schema.sql을 다시 실행했는지 확인)</p> : null}
+      </div>
+
+      {/* v0.11.0 — 거래소 UID 인증 대기 목록 · 1탭 승인/거절 */}
+      <div className="settings-section" data-admin-uid-section>
+        <h2 className="settings-section-title">UID 인증 대기 {uidRows.length}건</h2>
+        <div className="settings-group">
+          {uidRows.length === 0 ? (
+            <div className="settings-row">
+              <span className="settings-row-label">대기 중인 UID 인증 신청이 없어요</span>
+            </div>
+          ) : (
+            uidRows.map((row) => {
+              const busyKey = `${row.discordId}:${row.exchange}`
+              const busy = uidBusy === busyKey
+              return (
+                <div className="settings-row admin-uid-row" key={busyKey} data-admin-uid-row data-exchange={row.exchange}>
+                  <span className="settings-row-text">
+                    <span className="settings-row-label settings-row-label--inline">
+                      {row.nickname || `user-${row.discordId.slice(-4)}`} · {exchangeLabelOf(row.exchange)}
+                    </span>
+                    <span className="settings-row-hint num">UID {row.uid}</span>
+                    <span className="settings-row-hint">신청 {fmtDate(row.updatedAt)} · 디스코드 ID {row.discordId}</span>
+                  </span>
+                  <span className="admin-uid-actions">
+                    <button
+                      type="button"
+                      className="admin-uid-btn is-approve"
+                      data-admin-uid-approve
+                      disabled={busy}
+                      onClick={() => void reviewUid(row, true)}
+                    >
+                      승인
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-uid-btn is-reject"
+                      data-admin-uid-reject
+                      disabled={busy}
+                      onClick={() => void reviewUid(row, false)}
+                    >
+                      거절
+                    </button>
+                  </span>
+                </div>
+              )
+            })
+          )}
+        </div>
+        {uidError ? (
+          <p className="sheet-hint" role="alert" data-admin-uid-error>
+            {uidError}
+          </p>
+        ) : (
+          <p className="sheet-hint">승인하면 <b>인증</b> 뱃지(point_wallets.is_member)가 즉시 붙어요.</p>
+        )}
       </div>
 
       <div className="settings-section">

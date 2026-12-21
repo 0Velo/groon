@@ -3,7 +3,9 @@
 // Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:...),
 //          PICKT_SERVICE_KEY (service_role 키). SUPABASE_URL is injected.
 // Trigger: public.notify_feed_push() on feed_items INSERT (pg_net)
-// Manual:  POST { title, body, tag, excludeUserId } with the service role key.
+// Manual:  POST { title, body, tag, url, excludeUserId, userIds } with the service role key.
+//          · userIds (auth uid 배열) — 있으면 그 유저의 기기에만 보낸다(v0.11.0 실체결 팔로워 푸시).
+//          · tag · url — 알림 묶음·이동 주소 덮어쓰기.
 // The caller must present the service role key: the anon key ships inside the
 // public bundle, so accepting it here would let anyone push a fake "새 타점"
 // to every subscriber.
@@ -51,19 +53,25 @@ Deno.serve(async (req: Request) => {
     headers: restHeaders(key),
   })
   const subs = subsRes.ok ? await subsRes.json() : []
+  const targetIds = Array.isArray(payload.userIds)
+    ? new Set(payload.userIds.map((id: unknown) => String(id)))
+    : null
   const title = payload.title ?? (record.kind === 'signal' ? '새 타점' : 'Groon')
   const body =
     payload.body ??
     (record.kind === 'signal'
       ? `${record.author} 님이 ${String(record.inst_id ?? '').replace('-USDT-SWAP', '')} 타점을 공유했어요`
       : `${record.author ?? ''} 님의 새 메시지`)
+  const tag = payload.tag ?? `feed-${record.id ?? 'push'}`
+  const url = payload.url ?? './'
   let sent = 0
   for (const sub of subs ?? []) {
     if (payload.excludeUserId && sub.user_id === payload.excludeUserId) continue
+    if (targetIds && !targetIds.has(String(sub.user_id))) continue
     try {
       await webpush.sendNotification(
         { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-        JSON.stringify({ title, body, tag: `feed-${record.id ?? 'push'}`, url: './' }),
+        JSON.stringify({ title, body, tag, url }),
       )
       sent++
     } catch (error) {

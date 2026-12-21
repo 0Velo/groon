@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, ExternalLink } from 'lucide-react'
+import { Check, Copy, ExternalLink, ShieldCheck } from 'lucide-react'
 import { Sheet } from './Sheet'
+import { UidVerificationSheet } from './UidVerificationSheet'
 import { cn } from '../lib/format'
 import { pushToast } from '../lib/toast'
+import type { Session } from '../lib/auth'
 import {
   EXCHANGES,
   EXCHANGE_MISSION_TITLE,
@@ -18,6 +20,12 @@ interface ExchangeMissionSheetProps {
   onClose: () => void
   /** 기본은 라이브 거래소만. 테스트·미리보기에서 목록을 직접 넘길 수 있다. */
   exchanges?: ExchangeConfig[]
+  /** 로그인 세션 — 거래소 UID 인증 시트 연결용 (v0.11.0). */
+  session?: Session | null
+  discordId?: string | null
+  nickname?: string
+  isMember?: boolean | null
+  onRequireLogin?: () => void
 }
 
 async function copyText(value: string): Promise<boolean> {
@@ -50,10 +58,11 @@ async function copyText(value: string): Promise<boolean> {
  * 라이브 거래소가 2곳 이상이면 상단 탭으로 병행 노출하고,
  * 빈 슬롯(미라이브)은 목록에서 걸러 빈 복사 버튼·깨진 링크가 보이지 않게 한다.
  */
-export function ExchangeMissionSheet({ open, onClose, exchanges = EXCHANGES }: ExchangeMissionSheetProps) {
+export function ExchangeMissionSheet({ open, onClose, exchanges = EXCHANGES, session = null, discordId = null, nickname = '', isMember = null, onRequireLogin }: ExchangeMissionSheetProps) {
   const available = liveExchanges(Array.isArray(exchanges) ? exchanges : [])
   const [activeId, setActiveId] = useState<string>(available[0]?.id ?? '')
   const [copied, setCopied] = useState(false)
+  const [uidOpen, setUidOpen] = useState(false)
   const timerRef = useRef<number | null>(null)
 
   useEffect(() => {
@@ -93,10 +102,33 @@ export function ExchangeMissionSheet({ open, onClose, exchanges = EXCHANGES }: E
   if (!active || !live) {
     return (
       <Sheet open={open} title={EXCHANGE_MISSION_TITLE} onClose={onClose} layer={70}>
-        <div className="exm-empty">
-          <b>진행 중인 거래소 미션이 없어요</b>
-          <span>새 미션이 준비되면 여기에 표시됩니다.</span>
+        <div className="exm-empty" data-exm-coming-soon>
+          <b>블로핀 첫 거래 미션 준비 중</b>
+          <span>BloFin 초대코드와 페이백이 확정되면 여기에 바로 열려요. 그 전에도 BloFin UID 인증은 지금 신청할 수 있어요.</span>
         </div>
+        <div className="exm-uid" data-exm-uid-card>
+          <span className="exm-uid-icon" aria-hidden="true">
+            <ShieldCheck size={17} strokeWidth={2} />
+          </span>
+          <span className="exm-uid-copy">
+            <b>거래소 UID 인증</b>
+            <span>BloFin UID를 입력하면 운영자 확인 후 <em>인증</em> 뱃지가 붙어요</span>
+          </span>
+          <button type="button" className="exm-uid-btn" data-exm-uid onClick={() => setUidOpen(true)}>
+            UID 인증 신청
+          </button>
+        </div>
+        <UidVerificationSheet
+          open={uidOpen}
+          onClose={() => setUidOpen(false)}
+          session={session}
+          discordId={discordId}
+          nickname={nickname}
+          isMember={isMember}
+          initialExchange="blofin"
+          onRequireLogin={onRequireLogin}
+          layer={80}
+        />
       </Sheet>
     )
   }
@@ -178,10 +210,36 @@ export function ExchangeMissionSheet({ open, onClose, exchanges = EXCHANGES }: E
         ))}
       </ol>
 
+      {/* v0.11.0 — 앱에서 바로 거래소 UID 인증 신청 */}
+      <div className="exm-uid" data-exm-uid-card>
+        <span className="exm-uid-icon" aria-hidden="true">
+          <ShieldCheck size={17} strokeWidth={2} />
+        </span>
+        <span className="exm-uid-copy">
+          <b>거래소 UID 인증</b>
+          <span>{active.name} UID를 입력하면 운영자 확인 후 <em>인증</em> 뱃지가 붙어요</span>
+        </span>
+        <button type="button" className="exm-uid-btn" data-exm-uid onClick={() => setUidOpen(true)}>
+          UID 인증 신청
+        </button>
+      </div>
+
       <p className="exm-note">
-        초대코드 <b>{active.code}</b>를 꼭 입력해야 Groon 포인트와 페이백이 적용돼요. {active.verifyChannel}에 UID를 남기면
-        확인 뒤 지급됩니다.
+        초대코드 <b>{active.code}</b>를 꼭 입력해야 Groon 포인트와 페이백이 적용돼요. {active.verifyChannel}에 UID를 남기거나 앱에서
+        UID 인증을 신청하면 확인 뒤 지급됩니다.
       </p>
+
+      <UidVerificationSheet
+        open={uidOpen}
+        onClose={() => setUidOpen(false)}
+        session={session}
+        discordId={discordId}
+        nickname={nickname}
+        isMember={isMember}
+        initialExchange="blofin"
+        onRequireLogin={onRequireLogin}
+        layer={80}
+      />
     </Sheet>
   )
 }

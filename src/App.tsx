@@ -691,6 +691,8 @@ export default function App() {
       onOpenAuth={openAuth}
       feedItems={feed.items}
       myName={feed.name}
+      onFeedReload={feed.reload}
+      isMember={isMember}
     />
   )
 

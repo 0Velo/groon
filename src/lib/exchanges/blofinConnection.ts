@@ -14,6 +14,8 @@ export interface ExchangeConnection {
   exchange: string
   status: 'connected' | 'disconnected' | 'error'
   keyLabel: string | null
+  /** BloFin query-apikey 로 확인된 UID — UID 인증 입력란 프리필용 (v0.11.0). */
+  uid?: string | null
   lastSyncAt: number | null
   lastSyncStatus: 'pending' | 'ok' | 'error' | null
   updatedAt: number
@@ -65,10 +67,13 @@ export function parseExchangeConnection(raw: unknown): ExchangeConnection | null
   const syncStatus: ExchangeConnection['lastSyncStatus'] =
     rawSync === 'ok' || rawSync === 'error' || rawSync === 'pending' ? rawSync : null
   const label = row.keyLabel ?? row.key_label
+  const uidRaw = row.uid
+  const uid = typeof uidRaw === 'string' && uidRaw.trim() ? uidRaw.trim() : typeof uidRaw === 'number' ? String(uidRaw) : null
   return {
     exchange,
     status,
     keyLabel: typeof label === 'string' && label.trim() ? label.trim() : null,
+    ...(uid ? { uid } : {}),
     lastSyncAt: timeOf(row.lastSyncAt ?? row.last_sync_at),
     lastSyncStatus: syncStatus,
     updatedAt: timeOf(row.updatedAt ?? row.updated_at) ?? 0,
@@ -131,11 +136,21 @@ export function validateBloFinCredentials(input: {
   return { ok: true, error: null }
 }
 
-export type ConnectionError = 'GUEST' | 'INVALID' | 'READ_ONLY' | 'NOT_CONNECTED' | 'MISSING' | 'NETWORK'
+export type ConnectionError =
+  | 'GUEST'
+  | 'INVALID'
+  | 'READ_ONLY'
+  | 'NOT_CONNECTED'
+  | 'MISSING'
+  | 'DUPLICATE'
+  | 'NOT_FOUND'
+  | 'BAD_LEVELS'
+  | 'NETWORK'
 
 function edgeErrorOf(payload: Record<string, unknown> | null | undefined, status: number): ConnectionError {
   if (status === 401) return 'GUEST'
   if (status === 404) return 'MISSING'
+  if (status === 409) return 'DUPLICATE'
   switch (payload?.error) {
     case 'unauthorized':
       return 'GUEST'
@@ -143,6 +158,13 @@ function edgeErrorOf(payload: Record<string, unknown> | null | undefined, status
       return 'READ_ONLY'
     case 'not_connected':
       return 'NOT_CONNECTED'
+    case 'duplicate':
+      return 'DUPLICATE'
+    case 'not_found':
+    case 'bad_source':
+      return 'NOT_FOUND'
+    case 'bad_levels':
+      return 'BAD_LEVELS'
     case 'bad_key':
     case 'bad_secret':
     case 'bad_passphrase':
@@ -267,6 +289,66 @@ export async function syncBloFinAccount(): Promise<SyncResult> {
   const snapshot = parseBloFinSyncSnapshot(payload?.snapshot ?? payload)
   if (!snapshot) return { error: 'NETWORK' }
   return { error: null, snapshot }
+}
+
+export interface ShareVerifiedTradeResult {
+  error: ConnectionError | null
+  itemId?: string
+  push?: { followers: number; subscribers: number; sent: number }
+}
+
+/**
+ * 실체결 1탭 공유 — bloFin-sync `share_verified_trade` (v0.11.0).
+ * 진입가·방향·종목은 서버가 BloFin 포지션/체결을 다시 조회해 검증한다.
+ * 같은 체결을 두 번 올리면 DUPLICATE.
+ */
+export async function shareVerifiedTrade(input: {
+  source: 'position' | 'fill'
+  positionId?: string
+  tradeId?: string
+  orderId?: string
+  instId: string
+  side: 'long' | 'short'
+  tp: number
+  sl: number
+  leverage: number
+  note?: string
+}): Promise<ShareVerifiedTradeResult> {
+  const { error, payload } = await invokeBloFinSync({ action: 'share_verified_trade', ...input })
+  if (error) return { error }
+  const item = (payload?.item && typeof payload.item === 'object' ? payload.item : null) as Record<string, unknown> | null
+  const pushRaw = payload?.push && typeof payload.push === 'object' ? (payload.push as Record<string, unknown>) : null
+  return {
+    error: null,
+    itemId: item ? String(item.id ?? '') || undefined : undefined,
+    push: pushRaw
+      ? {
+          followers: Number(pushRaw.followers ?? 0) || 0,
+          subscribers: Number(pushRaw.subscribers ?? 0) || 0,
+          sent: Number(pushRaw.sent ?? 0) || 0,
+        }
+      : undefined,
+  }
+}
+
+/** 실체결 공유 에러 코드 → 토스트 문구. */
+export function shareErrorMessage(error: ConnectionError): string {
+  switch (error) {
+    case 'DUPLICATE':
+      return '이미 공유한 실체결이에요'
+    case 'NOT_FOUND':
+      return '블로핀에서 해당 포지션·체결을 찾지 못했어요'
+    case 'NOT_CONNECTED':
+      return '블로핀 연동이 해제돼 있어요 · 다시 연동해 주세요'
+    case 'GUEST':
+      return '디스코드 로그인 후 실체결을 공유할 수 있어요'
+    case 'MISSING':
+      return '실체결 공유 서버를 준비 중이에요 · 잠시 뒤 다시 시도해 주세요'
+    case 'BAD_LEVELS':
+      return '목표가·손절가 방향을 확인해 주세요'
+    default:
+      return '실체결 타점을 공유하지 못했어요 · 잠시 뒤 다시 시도해 주세요'
+  }
 }
 
 /** 에러 코드 → 토스트 문구. */

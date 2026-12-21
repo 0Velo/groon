@@ -10,12 +10,14 @@ interface ComposeSheetProps {
   onPoll: () => void
   /** 사진 첨부 — 파일 선택기를 연다. */
   onAttach?: () => void
+  /** 실체결 포지션 불러오기 — BloFin 포지션·최근 체결에서 1탭 실체결 공유 (v0.11.0). */
+  onVerifiedShare?: () => void
   /** 블로핀 API 연동 — 실체결 타점 배지 안내 시트 (v0.10.1). */
   onBloFin?: () => void
 }
 
-/** 피드 `＋` 버튼이 여는 올리기 시트 — 타점 올리기 / 투표 만들기 (v0.9.0). */
-export function ComposeSheet({ open, onClose, onSignal, onPoll, onAttach, onBloFin }: ComposeSheetProps) {
+/** 피드 `＋` 버튼이 여는 올리기 시트 — 타점 올리기 / 실체결 포지션 불러오기 / 투표 만들기 (v0.9.0 → v0.11.0). */
+export function ComposeSheet({ open, onClose, onSignal, onPoll, onAttach, onVerifiedShare, onBloFin }: ComposeSheetProps) {
   const pick = (next: () => void) => {
     onClose()
     next()
@@ -49,6 +51,23 @@ export function ComposeSheet({ open, onClose, onSignal, onPoll, onAttach, onBloF
             <span className="compose-choice-text">
               <b>사진 올리기</b>
               <span>차트 캡처나 사진을 피드에 올려요</span>
+            </span>
+          </button>
+        ) : null}
+        {onVerifiedShare ? (
+          <button
+            type="button"
+            className="compose-choice compose-choice--verified"
+            onClick={() => pick(onVerifiedShare)}
+            aria-label="실체결 포지션 불러오기"
+            data-compose-verified
+          >
+            <span className="compose-choice-icon" aria-hidden="true">
+              <ShieldCheck size={20} strokeWidth={1.9} />
+            </span>
+            <span className="compose-choice-text">
+              <b>실체결 포지션 불러오기</b>
+              <span>블로핀 실제 포지션·체결을 1탭으로 공유해요</span>
             </span>
           </button>
         ) : null}

@@ -46,14 +46,14 @@ import {
   signalScoreWithFollows,
 } from '../src/lib/follows'
 import {
-  ALPHAX_CODE,
-  ALPHAX_SIGNUP_URL,
+  BLOFIN,
   EXCHANGE_MIN_DEPOSIT_USDT,
+  EXCHANGE_MISSION_COMING_SOON,
   EXCHANGE_MISSION_POINTS,
   EXCHANGE_MISSION_STEPS,
-  EXCHANGE_PAYBACK_PCT,
   EXCHANGE_VERIFY_CHANNEL,
   GROON_DISCORD_URL,
+  liveExchanges,
 } from '../src/lib/exchangeMission'
 
 let failures = 0
@@ -286,18 +286,20 @@ class MemStorage {
   check('랭킹 — 따라탄 인원 점수가 순위를 바꾼다', a > b && a === 30 && b === 20, { a, b })
 }
 
-/* ------------------------------------------------------------ 4. 거래소 미션 */
+/* ------------------------------------------------------------ 4. 거래소 미션 (v0.11.0 BloFin 단독) */
 
 {
-  eq('알파엑스 초대코드', ALPHAX_CODE, 'A97KvA')
-  eq('가입 링크에 초대코드', [ALPHAX_SIGNUP_URL.includes('A97KvA'), ALPHAX_SIGNUP_URL.startsWith('https://')], [true, true])
+  eq('거래소 미션 — BloFin 단독 설정', BLOFIN.name, 'BloFin')
+  eq('BloFin 어필리에이트 UID', BLOFIN.uid, '61143752015')
   eq('Groon 디스코드 링크', GROON_DISCORD_URL, 'https://discord.gg/groon')
   eq('첫 거래 미션 포인트', EXCHANGE_MISSION_POINTS, 30_000)
-  eq('최소 입금 10 USDT · 페이백 25%', [EXCHANGE_MIN_DEPOSIT_USDT, EXCHANGE_PAYBACK_PCT], [10, 25])
+  eq('최소 입금 10 USDT', EXCHANGE_MIN_DEPOSIT_USDT, 10)
   eq('#가입인증 채널', EXCHANGE_VERIFY_CHANNEL, '#가입인증')
+  eq('초대코드 공개 전 — 라이브 거래소 없음', liveExchanges().length, 0)
+  check('준비 중 문구 — 블로핀', EXCHANGE_MISSION_COMING_SOON.includes('블로핀') && EXCHANGE_MISSION_COMING_SOON.includes('준비 중'))
   eq('미션 단계 4개', EXCHANGE_MISSION_STEPS.map((step) => step.id), ['signup', 'deposit', 'trade', 'verify'])
-  check('가입 단계에 초대코드 안내', EXCHANGE_MISSION_STEPS[0].body.includes('A97KvA'))
-  check('마지막 단계가 디스코드 #가입인증', EXCHANGE_MISSION_STEPS[3].title.includes('#가입인증'))
+  check('가입 단계 제목 — BloFin 가입', EXCHANGE_MISSION_STEPS[0].title === 'BloFin 가입')
+  check('마지막 단계가 UID 인증', EXCHANGE_MISSION_STEPS[3].title.includes('#가입인증') && EXCHANGE_MISSION_STEPS[3].body.includes('UID 인증'))
 }
 
 if (failures > 0) {

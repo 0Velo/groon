@@ -3,6 +3,7 @@ import trophyIcon from '../assets/icons/trophy.png'
 import type { FeedItem, SignalItem } from '../lib/types'
 import { cn, fmtPnl } from '../lib/format'
 import { pnlPct } from '../lib/signal'
+import { buildVerifiedRanking, isVerifiedSignal, verifiedRankSub, type VerifiedRankRow } from '../lib/exchanges/verifiedRank'
 import { supabase } from '../lib/supabase'
 import { mergeFollowCount, readLocalFollows, signalScoreWithFollows } from '../lib/follows'
 import { loadFollowCounts, watchSignalFollows } from '../lib/followsApi'
@@ -17,6 +18,7 @@ import type { FollowsState } from '../hooks/useFollows'
 
 type Period = 'all' | 'week' | 'month'
 type Mode = 'all' | 'closed'
+type RankKind = 'signals' | 'verified'
 
 interface RankRow {
   author: string
@@ -40,10 +42,13 @@ interface RankingSheetProps {
   onToggleFollow: (author: string) => void
   onClose: () => void
   onOpenProfile?: (target: ProfileTarget) => void
+  /** 실체결 랭킹 빈 상태 CTA — 블로핀 연동 시트 열기 (v0.11.0). */
+  onOpenBloFin?: () => void
 }
 
-export function RankingSheet({ open, items, name, follows, onToggleFollow, onClose, onOpenProfile }: RankingSheetProps) {
+export function RankingSheet({ open, items, name, follows, onToggleFollow, onClose, onOpenProfile, onOpenBloFin }: RankingSheetProps) {
   const { prices, ensureTicker } = useMarket()
+  const [rankKind, setRankKind] = useState<RankKind>('signals')
   const [period, setPeriod] = useState<Period>('all')
   const [mode, setMode] = useState<Mode>('all')
   const [remote, setRemote] = useState<SignalItem[] | null>(null)
@@ -59,7 +64,7 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
     setLoading(true)
     void supabase
       .from('feed_items')
-      .select('id, author, author_avatar, author_is_admin, inst_id, side, entry, tp, sl, leverage, note, status, close_price, close_reason, closed_at, created_at')
+      .select('id, author, author_avatar, author_is_admin, inst_id, side, entry, tp, sl, leverage, note, status, close_price, close_reason, closed_at, created_at, is_verified_trade, verified_exchange, exchange_fill_id')
       .eq('kind', 'signal')
       .order('created_at', { ascending: false })
       .limit(1000)
@@ -79,6 +84,9 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
           closePrice: r.close_price == null ? undefined : Number(r.close_price),
           closeReason: r.close_reason === 'tp' || r.close_reason === 'sl' || r.close_reason === 'manual' ? r.close_reason : undefined,
           closedAt: r.closed_at ? new Date(String(r.closed_at)).getTime() : undefined,
+          ...(r.is_verified_trade === true && typeof r.verified_exchange === 'string' && r.verified_exchange.trim()
+            ? { isVerifiedTrade: true, verifiedExchange: r.verified_exchange.trim().toLowerCase(), exchangeFillId: (r.exchange_fill_id as string | null) ?? null }
+            : {}),
         })))
       })
     return () => { alive = false }
@@ -169,8 +177,16 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
 
   // Podium only when there are at least three ranked authors; the list below
   // then starts at 4th place, so nobody is shown twice.
+  // 실체결 랭킹 — is_verified_trade === true (BloFin 서버 검증) 만 집계 (v0.11.0).
+  const verifiedSignals = useMemo<SignalItem[]>(() => signals.filter(isVerifiedSignal), [signals])
+  const verifiedRows = useMemo<VerifiedRankRow[]>(() => {
+    const since = period === 'week' ? Date.now() - 7 * 864e5 : period === 'month' ? Date.now() - 30 * 864e5 : 0
+    return buildVerifiedRanking(verifiedSignals.filter((s) => s.createdAt >= since), prices)
+  }, [verifiedSignals, period, prices])
+
   // 랭킹에 오른 작성자들의 가입회원 여부 (public_profiles 뷰).
-  const profiles = useProfiles(rows.map((row) => row.author))
+  const allAuthors = [...new Set([...rows.map((row) => row.author), ...verifiedRows.map((row) => row.author)])]
+  const profiles = useProfiles(allAuthors)
 
   const podiumSlots = rows.length >= 3
     ? [{ row: rows[1], rank: 2 }, { row: rows[0], rank: 1 }, { row: rows[2], rank: 3 }]
@@ -234,6 +250,112 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
 
   return (
     <Sheet open={open} title="랭킹" onClose={onClose} layer={60}>
+      <div className="rank-tabs" role="tablist" aria-label="랭킹 종류">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={rankKind === 'signals'}
+          className={cn('rank-tab', rankKind === 'signals' && 'is-active')}
+          data-rank-tab="signals"
+          onClick={() => setRankKind('signals')}
+        >
+          타점
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={rankKind === 'verified'}
+          className={cn('rank-tab', rankKind === 'verified' && 'is-active')}
+          data-rank-tab="verified"
+          onClick={() => setRankKind('verified')}
+        >
+          실체결
+        </button>
+      </div>
+      {rankKind === 'verified' ? (
+        <>
+          <div className="rank-controls">
+            <Segmented
+              label="실체결 랭킹 기간" size="sm" value={period} onChange={setPeriod}
+              options={[{ value: 'all', label: '전체' }, { value: 'week', label: '주간' }, { value: 'month', label: '월간' }]}
+            />
+          </div>
+          {loading && verifiedRows.length === 0 ? (
+            <p className="comments-empty">불러오는 중…</p>
+          ) : verifiedRows.length === 0 ? (
+            <div className="rank-verified-empty" data-rank-verified-empty>
+              <img className="comments-empty-icon" src={trophyIcon} alt="" aria-hidden="true" width={18} height={18} draggable={false} />
+              <b>아직 실체결 기록이 없어요</b>
+              <span>블로핀 실제 포지션·체결을 1탭으로 공유하면 여기에 진짜 수익률 랭킹이 쌓여요.</span>
+              <button type="button" className="rank-cta" data-rank-verified-cta onClick={() => onOpenBloFin?.()}>
+                블로핀 연동하고 실체결 랭킹 도전
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="rank-list" data-rank-verified-list>
+                {verifiedRows.map((row, index) => {
+                  const rank = index + 1
+                  const mine = row.author === name
+                  const member = profiles[row.author]?.isMember
+                  const following = follows.isFollowing(row.author)
+                  const open = () =>
+                    onOpenProfile?.({
+                      author: row.author, avatarUrl: row.avatarUrl, isAdmin: row.isAdmin,
+                      isMember: member, mine,
+                    })
+                  return (
+                    <div
+                      key={row.author}
+                      className={cn('rank-row rank-row--verified', mine && 'is-mine')}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`${row.author} 실체결 프로필 보기`}
+                      onClick={open}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault()
+                          open()
+                        }
+                      }}
+                    >
+                      <span className={cn('rank-num num', rank <= 3 && `rank-num--${rank}`)}>{rank}</span>
+                      <Avatar name={row.author} size={32} mine={mine} photo={row.avatarUrl} />
+                      <span className="rank-main">
+                        <span className="rank-name">
+                          {row.author}
+                          {mine ? <span className="me-suffix">(나)</span> : null}
+                          <ProfileBadge isAdmin={row.isAdmin} isMember={member} />
+                          <span className="verified-tag">실체결</span>
+                        </span>
+                        <span className="rank-sub num">{verifiedRankSub(row)}</span>
+                      </span>
+                      <span className={cn('rank-total num', row.roiTotal > 0 ? 'up' : row.roiTotal < 0 ? 'down' : '')}>{fmtPnl(row.roiTotal)}</span>
+                      {!mine ? (
+                        <button
+                          type="button"
+                          className={cn('follow-pill', following ? 'is-following' : 'is-follow')}
+                          aria-pressed={following}
+                          aria-label={following ? `${row.author} 팔로우 취소` : `${row.author} 팔로우`}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            onToggleFollow(row.author)
+                          }}
+                        >
+                          {following ? '팔로잉' : '팔로우'}
+                        </button>
+                      ) : null}
+                    </div>
+                  )
+                })}
+              </div>
+              <p className="rank-note">실체결 랭킹은 블로핀에서 서버로 검증된 실제 체결 타점만 집계해요. 점수는 타점별 실거래 수익률(ROI) 합산이고 진행 중 타점은 현재가 기준입니다.</p>
+            </>
+          )}
+        </>
+      ) : (
+      <>
       <div className="rank-controls">
         <Segmented
           label="랭킹 기간" size="sm" value={period} onChange={setPeriod}
@@ -285,6 +407,8 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
           </div>
           <p className="rank-note">총 수익률은 타점별 레버리지 반영 수익률 합산에 따라타기 인원의 수익률(인원 × 수익률)을 더한 점수예요. 진행 포함은 현재가 기준입니다.</p>
         </>
+      )}
+      </>
       )}
     </Sheet>
   )

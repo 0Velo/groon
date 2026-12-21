@@ -44,10 +44,10 @@ import {
   type ExchangeConnection,
 } from '../src/lib/exchanges/blofinConnection'
 import {
-  ALPHAX,
   BLOFIN,
   EXCHANGES,
   EXCHANGE_MAP,
+  EXCHANGE_MISSION_COMING_SOON,
   EXCHANGE_MISSION_STEPS,
   EXCHANGE_MISSION_SUMMARY,
   isExchangeLive,
@@ -288,20 +288,19 @@ const longFill: BloFinFill = {
   eq('row 매핑 — 거래소 없는 true 는 무시', [spoofed.isVerifiedTrade, spoofed.verifiedExchange, verifiedBadgeOf(spoofed)], [undefined, undefined, null])
 }
 
-/* ------------------------------------------------------------ 4. 멀티 거래소 미션 */
+/* ------------------------------------------------------------ 4. 거래소 미션 — v0.11.0 BloFin 단독 */
 
 {
-  eq('거래소 목록 순서', EXCHANGES.map((exchange) => exchange.id), ['alphax', 'blofin'])
-  eq('거래소 맵', [EXCHANGE_MAP.alphax.name, EXCHANGE_MAP.blofin.name], ['알파엑스', 'BloFin'])
-  eq('라이브 거래소 — 현재 AlphaX 만', liveExchanges().map((exchange) => exchange.id), ['alphax'])
-  eq('AlphaX 설정 유지', [ALPHAX.code, ALPHAX.payoutPct, ALPHAX.points, isExchangeLive(ALPHAX)], ['A97KvA', 25, 30_000, true])
+  eq('거래소 목록 — BloFin 단독', EXCHANGES.map((exchange) => exchange.id), ['blofin'])
+  eq('거래소 맵 — BloFin', EXCHANGE_MAP.blofin.name, 'BloFin')
+  eq('라이브 거래소 — 아직 없음(코드 공개 전)', liveExchanges().map((exchange) => exchange.id), [])
 
   eq('BloFin 슬롯 — UID·커미션·승인 상태', [BLOFIN.uid, BLOFIN.affiliatePct, BLOFIN.affiliateStatus], ['61143752015', 70, 'approved'])
   eq('BloFin 슬롯 — 아직 빈 코드/링크/페이백', [BLOFIN.code, BLOFIN.signupUrl, BLOFIN.payoutPct, isExchangeLive(BLOFIN)], ['', '', null, false])
 
   const filled = { ...BLOFIN, code: 'BLO123', signupUrl: 'https://blofin.com/register?code=BLO123', payoutPct: 10 }
   eq('BloFin — 세 값 채우면 라이브', isExchangeLive(filled), true)
-  eq('라이브 목록 — 채우면 병행 노출', liveExchanges([...EXCHANGES.slice(0, 1), filled]).map((exchange) => exchange.id), ['alphax', 'blofin'])
+  eq('라이브 목록 — 채우면 BloFin 노출', liveExchanges([...EXCHANGES, filled]).map((exchange) => exchange.id), ['blofin'])
   eq('라이브 아님 — 링크가 http', isExchangeLive({ ...filled, signupUrl: 'http://blofin.com/x' }), false)
   eq('라이브 아님 — 링크 빈 값', isExchangeLive({ ...filled, signupUrl: '' }), false)
   eq('라이브 아님 — 페이백 0', isExchangeLive({ ...filled, payoutPct: 0 }), false)
@@ -311,9 +310,11 @@ const longFill: BloFinFill = {
   const steps = missionStepsFor(filled)
   eq('BloFin 단계 4개', steps.map((step) => step.id), ['signup', 'deposit', 'trade', 'verify'])
   eq('BloFin 가입 단계 문구', [steps[0].title, steps[0].body.includes('BLO123')], ['BloFin 가입', true])
-  eq('AlphaX 단계는 기존 상수와 동일', EXCHANGE_MISSION_STEPS, missionStepsFor(ALPHAX))
-  eq('AlphaX 요약 유지', EXCHANGE_MISSION_SUMMARY, missionSummaryFor(ALPHAX))
-  check('요약에 코드·페이백 포함', EXCHANGE_MISSION_SUMMARY.includes('A97KvA') && EXCHANGE_MISSION_SUMMARY.includes('25%'))
+  eq('기본 미션 단계는 BloFin 기준', EXCHANGE_MISSION_STEPS, missionStepsFor(BLOFIN))
+  eq('기본 요약은 준비 중 문구', EXCHANGE_MISSION_SUMMARY, missionSummaryFor(BLOFIN))
+  eq('준비 중 요약', EXCHANGE_MISSION_SUMMARY, EXCHANGE_MISSION_COMING_SOON)
+  const liveSummary = missionSummaryFor(filled)
+  check('라이브 요약에 코드·페이백 포함', liveSummary.includes('BLO123') && liveSummary.includes('10%'))
 }
 
 /* ------------------------------------------------------------ 5. 연동 상태 모델 */

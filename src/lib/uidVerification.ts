@@ -1,0 +1,239 @@
+/**
+ * Groon v0.11.0 — 거래소 UID 인증 신청·심사 모델 (BloFin 단독).
+ *
+ * `인증` 뱃지는 public_profiles.is_member → point_wallets.is_member 에서 온다.
+ * 유저가 BloFin UID 를 입력해 신청하면 uid_verifications 에 pending 행이 생기고,
+ * 운영자가 어드민 패널에서 1탭 승인하면 RPC 가 point_wallets.is_member = true 로
+ * 바꿔 인증 뱃지를 즉시 부여한다.
+ */
+import { supabase } from './supabase'
+
+export type UidExchange = 'blofin'
+export type UidVerificationStatus = 'pending' | 'verified' | 'rejected'
+
+export const UID_EXCHANGES: { id: UidExchange; label: string; placeholder: string }[] = [
+  { id: 'blofin', label: '블로핀(BloFin)', placeholder: 'BloFin UID (예: 61143752015)' },
+]
+
+export interface UidVerification {
+  discordId: string
+  exchange: UidExchange
+  uid: string
+  status: UidVerificationStatus
+  nickname: string | null
+  reviewedAt: number | null
+  createdAt: number
+  updatedAt: number
+}
+
+export function exchangeLabelOf(exchange: string | null | undefined): string {
+  const id = String(exchange ?? '').trim().toLowerCase()
+  if (id === 'blofin') return '블로핀'
+  return '거래소'
+}
+
+export function asUidExchange(_value: unknown): UidExchange {
+  return 'blofin'
+}
+
+export function normalizeUid(value: unknown): string {
+  return String(value ?? '').replace(/\s+/g, '').trim()
+}
+
+/** 서버 RPC 와 같은 규칙 — 영문·숫자·_·- 3~64자. */
+export function isValidUid(value: unknown): boolean {
+  return /^[A-Za-z0-9_-]{3,64}$/.test(normalizeUid(value))
+}
+
+export function uidInputError(value: unknown): string | null {
+  const uid = normalizeUid(value)
+  if (!uid) return '거래소 UID를 입력해 주세요'
+  if (!isValidUid(uid)) return 'UID는 영문·숫자·_·- 3~64자로 입력해 주세요'
+  return null
+}
+
+export function uidStatusLabel(status: UidVerificationStatus | null | undefined): string {
+  switch (status) {
+    case 'pending':
+      return '심사 중'
+    case 'verified':
+      return '인증 완료'
+    case 'rejected':
+      return '거절됨'
+    default:
+      return '미인증'
+  }
+}
+
+/** 시트에 그대로 보여 주는 한 줄 상태 문구. */
+export function uidVerificationSummary(v: Pick<UidVerification, 'status' | 'uid'> | null | undefined): string {
+  if (!v) return '미인증'
+  if (v.status === 'pending') return `심사 중 (UID ${v.uid})`
+  if (v.status === 'verified') return `인증 완료 · 인증 뱃지 적용됨 (UID ${v.uid})`
+  return `거절됨 · 다시 신청할 수 있어요 (UID ${v.uid})`
+}
+
+function timeOf(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  const parsed = new Date(String(value)).getTime()
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+function statusOf(value: unknown): UidVerificationStatus {
+  return value === 'verified' || value === 'rejected' ? value : 'pending'
+}
+
+/** uid_verifications row (camel/snake) → 화면 모델. BloFin 외 행은 무시한다. */
+export function parseUidVerification(raw: unknown): UidVerification | null {
+  if (!raw || typeof raw !== 'object') return null
+  const row = raw as Record<string, unknown>
+  const discordId = String(row.discordId ?? row.discord_id ?? '').trim()
+  const uid = normalizeUid(row.uid)
+  const exchange = String(row.exchange ?? '').trim().toLowerCase()
+  if (!discordId || !uid || (exchange && exchange !== 'blofin')) return null
+  const nicknameRaw = row.requested_nickname ?? row.requestedNickname ?? row.nickname
+  return {
+    discordId,
+    exchange: 'blofin',
+    uid,
+    status: statusOf(row.status),
+    nickname: nicknameRaw ? String(nicknameRaw) : null,
+    reviewedAt: timeOf(row.reviewed_at ?? row.reviewedAt),
+    createdAt: timeOf(row.created_at ?? row.createdAt) ?? 0,
+    updatedAt: timeOf(row.updated_at ?? row.updatedAt) ?? 0,
+  }
+}
+
+export function parseUidVerificationList(data: unknown): UidVerification[] {
+  if (!Array.isArray(data)) return []
+  const out: UidVerification[] = []
+  for (const item of data) {
+    const parsed = parseUidVerification(item)
+    if (parsed) out.push(parsed)
+  }
+  return out
+}
+
+export function pickVerification(list: UidVerification[], exchange: UidExchange = 'blofin'): UidVerification | null {
+  return list.find((item) => item.exchange === exchange) ?? null
+}
+
+export function pendingCount(list: UidVerification[]): number {
+  return list.filter((item) => item.status === 'pending').length
+}
+
+export function uidErrorMessage(code: string | null | undefined): string {
+  switch (String(code ?? '')) {
+    case 'not_logged_in':
+      return '디스코드 로그인 후 신청할 수 있어요'
+    case 'bad_exchange':
+      return '거래소를 다시 선택해 주세요'
+    case 'bad_uid':
+      return 'UID는 영문·숫자·_·- 3~64자로 입력해 주세요'
+    case 'forbidden':
+      return '운영자만 승인·거절할 수 있어요'
+    case 'not_found':
+      return '신청 기록을 찾을 수 없어요'
+    case 'not_pending':
+      return '이미 처리된 신청이에요'
+    default:
+      return '처리하지 못했어요 · 잠시 뒤 다시 시도해 주세요'
+  }
+}
+
+export interface UidSubmitResult {
+  ok: boolean
+  error: string | null
+  status?: UidVerificationStatus
+  uid?: string
+  already?: boolean
+}
+
+export interface UidReviewResult {
+  ok: boolean
+  error: string | null
+  status?: UidVerificationStatus
+  isMember?: boolean
+}
+
+/** 유저 본인 — BloFin UID 인증 신청/갱신. */
+export async function submitUidVerification(exchange: UidExchange, uidInput: string): Promise<UidSubmitResult> {
+  const uid = normalizeUid(uidInput)
+  const localError = uidInputError(uid)
+  if (localError) return { ok: false, error: 'bad_uid' }
+  if (!supabase) return { ok: false, error: 'network' }
+  try {
+    const { data, error } = await supabase.rpc('submit_uid_verification', {
+      p_exchange: exchange,
+      p_uid: uid,
+    })
+    if (error || !data) return { ok: false, error: 'network' }
+    const res = data as Record<string, unknown>
+    if (res.ok !== true) return { ok: false, error: String(res.error ?? 'unknown') }
+    return {
+      ok: true,
+      error: null,
+      status: statusOf(res.status),
+      uid: normalizeUid(res.uid ?? uid),
+      already: res.already === true,
+    }
+  } catch {
+    return { ok: false, error: 'network' }
+  }
+}
+
+/** 내 UID 인증 신청 목록 (RLS: 본인 행만). */
+export async function loadMyUidVerifications(discordId: string | null | undefined): Promise<UidVerification[]> {
+  if (!supabase || !discordId) return []
+  try {
+    const { data, error } = await supabase
+      .from('uid_verifications')
+      .select('*')
+      .eq('discord_id', discordId)
+      .order('updated_at', { ascending: false })
+    if (error || !data) return []
+    return parseUidVerificationList(data)
+  } catch {
+    return []
+  }
+}
+
+/** 운영자 — 대기 중인 UID 인증 신청 목록 (RLS: 운영자 전체 SELECT). */
+export async function loadPendingUidVerifications(): Promise<UidVerification[]> {
+  if (!supabase) return []
+  try {
+    const { data, error } = await supabase
+      .from('uid_verifications')
+      .select('*')
+      .eq('status', 'pending')
+      .order('updated_at', { ascending: true })
+      .limit(200)
+    if (error || !data) return []
+    return parseUidVerificationList(data)
+  } catch {
+    return []
+  }
+}
+
+/** 운영자 — 대기 중인 신청 1탭 승인(인증 뱃지 즉시 부여) / 거절. */
+export async function reviewUidVerification(discordId: string, approve: boolean): Promise<UidReviewResult> {
+  if (!supabase) return { ok: false, error: 'network' }
+  try {
+    const { data, error } = await supabase.rpc('review_uid_verification', {
+      p_discord_id: discordId,
+      p_approve: approve,
+    })
+    if (error || !data) return { ok: false, error: 'network' }
+    const res = data as Record<string, unknown>
+    if (res.ok !== true) return { ok: false, error: String(res.error ?? 'unknown') }
+    return {
+      ok: true,
+      error: null,
+      status: statusOf(res.status),
+      isMember: res.is_member === true,
+    }
+  } catch {
+    return { ok: false, error: 'network' }
+  }
+}

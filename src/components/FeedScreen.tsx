@@ -50,6 +50,7 @@ import { useReactions } from '../hooks/useReactions'
 import { computeGrades } from '../lib/grade'
 import { EventSheet } from './EventSheet'
 import { ComposeSheet } from './ComposeSheet'
+import { VerifiedShareSheet } from './VerifiedShareSheet'
 import { ExchangeMissionSheet } from './ExchangeMissionSheet'
 import { BloFinConnectSheet } from './BloFinConnectSheet'
 import { TopBar } from './TopBar'
@@ -66,13 +67,14 @@ import {
   suggestSlash,
   type SlashSuggestion,
 } from '../lib/commands'
-import { EXCHANGE_MISSION_TITLE } from '../lib/exchangeMission'
+import { EXCHANGE_MISSION_TITLE, liveExchanges } from '../lib/exchangeMission'
 
-type Filter = 'all' | 'following' | 'signal' | 'chat' | 'poll'
+type Filter = 'all' | 'following' | 'signal' | 'verified' | 'chat' | 'poll'
 
 const FILTER_TABS: { value: Filter; label: string }[] = [
   { value: 'all', label: '전체' },
   { value: 'signal', label: '타점' },
+  { value: 'verified', label: '실체결' },
   { value: 'poll', label: '투표' },
   { value: 'chat', label: '채팅' },
   { value: 'following', label: '팔로잉' },
@@ -273,6 +275,7 @@ export function FeedScreen({
   const [eventOpen, setEventOpen] = useState(false)
   const [exchangeOpen, setExchangeOpen] = useState(false)
   const [blofinOpen, setBlofinOpen] = useState(false)
+  const [verifiedShareOpen, setVerifiedShareOpen] = useState(false)
   const [composeOpen, setComposeOpen] = useState(false)
   // `/` 슬래시 커맨드 자동완성 (v0.10.0)
   const [slashIndex, setSlashIndex] = useState(0)
@@ -331,6 +334,9 @@ export function FeedScreen({
     if (filter === 'following') return items.filter(mineOrFollowed)
     // '전체'는 항상 전부 보여 준다 — 팔로우 필터는 '팔로잉' 탭에서만.
     if (filter === 'all') return items
+    // v0.11.0 — 실체결 서버 검증 타점만 모아 본다.
+    if (filter === 'verified')
+      return items.filter((item): item is SignalItem => item.kind === 'signal' && item.isVerifiedTrade === true)
     return items.filter((item) => item.kind === filter)
   }, [items, filter, name, follows.followingList])
 
@@ -360,17 +366,21 @@ export function FeedScreen({
       ? '팔로우한 트레이더의 글이 없습니다'
       : filter === 'signal'
         ? '아직 공유된 타점이 없습니다'
-        : filter === 'poll'
-          ? '아직 올라온 투표가 없습니다'
-          : '아직 글이 없습니다'
+        : filter === 'verified'
+          ? '아직 실체결 타점이 없습니다'
+          : filter === 'poll'
+            ? '아직 올라온 투표가 없습니다'
+            : '아직 글이 없습니다'
   const emptyHint =
     filter === 'following'
       ? '프로필이나 랭킹에서 팔로우를 눌러 모아 보세요'
       : filter === 'signal'
         ? '＋ 버튼으로 첫 진입 구간을 공유해보세요'
-        : filter === 'poll'
-          ? '＋ 버튼으로 첫 투표를 만들어 보세요'
-          : '첫 메시지를 남겨 대화를 시작해보세요'
+        : filter === 'verified'
+          ? '지갑 탭에서 블로핀을 연동하고 실제 포지션·체결을 1탭으로 공유해보세요'
+          : filter === 'poll'
+            ? '＋ 버튼으로 첫 투표를 만들어 보세요'
+            : '첫 메시지를 남겨 대화를 시작해보세요'
 
   // Other users' profile photos (guests included) + 운영자/가입회원 배지,
   // 모두 public_profiles 뷰 하나에서 온다.
@@ -436,7 +446,11 @@ export function FeedScreen({
     if (ownFresh) {
       // Sharing a signal while on the 채팅 filter hid the new card entirely.
       const hiddenByFilter =
-        filter === 'chat' || filter === 'signal' ? fresh.some((item) => item.kind !== filter) : false
+        filter === 'chat' || filter === 'signal'
+          ? fresh.some((item) => item.kind !== filter)
+          : filter === 'verified'
+            ? fresh.some((item) => !(item.kind === 'signal' && item.isVerifiedTrade === true))
+            : false
       if (hiddenByFilter) setFilter('all')
     }
     pinAfterLayout()
@@ -728,7 +742,7 @@ export function FeedScreen({
           onSettings={desktop ? onSettings : undefined}
           onPredict={desktop ? onPredict : undefined}
         />
-        <div className="filter-row" role="tablist" aria-label="피드 필터">
+        <div className="filter-row filter-row--six" role="tablist" aria-label="피드 필터">
           {FILTER_TABS.map((tab) => (
             <button
               key={tab.value}
@@ -736,6 +750,7 @@ export function FeedScreen({
               role="tab"
               aria-selected={filter === tab.value}
               className={cn('ftab', filter === tab.value && 'active')}
+              data-filter={tab.value}
               onClick={() => setFilter(tab.value)}
             >
               {tab.label}
@@ -761,16 +776,18 @@ export function FeedScreen({
         <ChevronRight size={13} strokeWidth={2.4} aria-hidden="true" />
       </button>
 
-      <button
-        type="button"
-        className="event-banner event-banner--mission"
-        onClick={() => setExchangeOpen(true)}
-        aria-label={`${EXCHANGE_MISSION_TITLE} 거래소 미션 안내`}
-      >
-        <b>{EXCHANGE_MISSION_TITLE}</b>
-        <span>· 거래소 미션 · 페이백 25%</span>
-        <ChevronRight size={13} strokeWidth={2.4} aria-hidden="true" />
-      </button>
+      {liveExchanges().length > 0 ? (
+        <button
+          type="button"
+          className="event-banner event-banner--mission"
+          onClick={() => setExchangeOpen(true)}
+          aria-label={`${EXCHANGE_MISSION_TITLE} 거래소 미션 안내`}
+        >
+          <b>{EXCHANGE_MISSION_TITLE}</b>
+          <span>· BloFin 첫 거래 미션 · 페이백 {liveExchanges()[0].payoutPct}%</span>
+          <ChevronRight size={13} strokeWidth={2.4} aria-hidden="true" />
+        </button>
+      ) : null}
 
 
       <LoadBanner show={!online || stale} onRetry={onRetryLoad} />
@@ -1272,20 +1289,35 @@ export function FeedScreen({
         onToggleFollow={onToggleFollow}
         onClose={closeRanking}
         onOpenProfile={(target) => { closeRanking(); onOpenProfile?.(target) }}
+        onOpenBloFin={() => { closeRanking(); setBlofinOpen(true) }}
       />
       <EventSheet open={eventOpen} onClose={() => setEventOpen(false)} />
-      <ExchangeMissionSheet open={exchangeOpen} onClose={() => setExchangeOpen(false)} />
+      <ExchangeMissionSheet
+        open={exchangeOpen}
+        onClose={() => setExchangeOpen(false)}
+        discordId={authed ? discordId : null}
+        nickname={name}
+        onRequireLogin={onRequireLogin}
+      />
       <BloFinConnectSheet
         open={blofinOpen}
         onClose={() => setBlofinOpen(false)}
         authed={authed}
         onRequireLogin={onRequireLogin}
       />
+      <VerifiedShareSheet
+        open={verifiedShareOpen}
+        onClose={() => setVerifiedShareOpen(false)}
+        authed={authed}
+        onRequireLogin={onRequireLogin}
+        onOpenConnect={() => setBlofinOpen(true)}
+      />
       <ComposeSheet
         open={composeOpen}
         onClose={() => setComposeOpen(false)}
         onSignal={onShareSignal}
         onPoll={() => onOpenPoll?.()}
+        onVerifiedShare={() => setVerifiedShareOpen(true)}
         onBloFin={() => setBlofinOpen(true)}
         onAttach={() => {
           if (onRequireLogin?.()) {

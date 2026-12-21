@@ -2274,3 +2274,291 @@ revoke all on table public.exchange_credentials from authenticated;
 
 comment on table public.exchange_credentials is
   'v0.10.4 — BloFin Read-Only API 자격증명(AES-256-GCM 암호문). service_role 전용 · RLS 정책 없음.';
+
+-- =====================================================================
+-- v0.11.0 — 실체결 1탭 공유 · 실체결 랭킹 · 팔로워 전용 웹 푸시
+--   (supabase/v105_verified_trade_share.sql 병합)
+--   · feed_items 실체결 exchange_fill_id 부분 유니크 인덱스(중복 게시 방지)
+--   · notify_feed_push(): 실체결 타점은 전체 푸시에서 제외 —
+--     blofin-sync Edge Function 이 팔로워 기기에만 보낸다.
+-- =====================================================================
+create unique index if not exists feed_items_verified_exchange_fill_uidx
+  on public.feed_items (verified_exchange, exchange_fill_id)
+  where is_verified_trade = true and exchange_fill_id is not null;
+
+create or replace function public.notify_feed_push()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, extensions
+as $fn$
+declare
+  v_key text;
+  v_title text;
+  v_body text;
+  v_exclude uuid;
+  v_inst text;
+  v_side text;
+begin
+  if new.kind not in ('signal', 'chat') then
+    return new;
+  end if;
+  if coalesce(new.is_verified_trade, false) then
+    return new;
+  end if;
+  select decrypted_secret into v_key
+    from vault.decrypted_secrets
+   where name = 'send_push_service_key'
+   limit 1;
+  if v_key is null or btrim(v_key) = '' then
+    return new;
+  end if;
+  select id into v_exclude
+    from public.profiles
+   where btrim(coalesce(nickname, '')) = btrim(new.author)
+   limit 1;
+  if new.kind = 'signal' then
+    v_title := '새 타점';
+    v_inst := replace(coalesce(new.inst_id, ''), '-USDT-SWAP', '');
+    v_side := case new.side when 'long' then '롱' when 'short' then '숏' else '' end;
+    v_body := btrim(coalesce(new.author, '') || ' 님이 ' || v_inst || ' ' || v_side || ' 타점을 공유했어요');
+  else
+    v_title := case when btrim(coalesce(new.author, '')) = '' then '새 채팅' else btrim(new.author) end;
+    v_body := case
+                when new.text is not null and btrim(new.text) <> '' then left(btrim(new.text), 120)
+                when new.image_url is not null then '사진을 보냈어요'
+                else '새 메시지'
+              end;
+  end if;
+  perform net.http_post(
+    url := 'https://egvgrjrfirkoegvscohw.supabase.co/functions/v1/send-push',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || v_key
+    ),
+    body := jsonb_build_object(
+      'title', v_title,
+      'body', v_body,
+      'excludeUserId', v_exclude,
+      'record', to_jsonb(new)
+    ),
+    timeout_milliseconds := 5000
+  );
+  return new;
+end
+$fn$;
+
+-- =====================================================================
+-- v0.11.0 — 거래소 UID 인증 신청·심사 (supabase/v110_uid_verification.sql 병합)
+--   · 인증 뱃지 = point_wallets.is_member (public_profiles.is_member)
+--   · exchange_connections.uid 저장 · list_exchange_connections() 가 uid 반환
+--   · uid_verifications 테이블 + submit_uid_verification / review_uid_verification
+-- =====================================================================
+alter table public.exchange_connections add column if not exists uid text
+  check (uid is null or char_length(uid) <= 64);
+
+create or replace function public.list_exchange_connections()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_discord text := public.current_discord_id();
+  v_out jsonb;
+begin
+  if v_discord is null then
+    return jsonb_build_array();
+  end if;
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'exchange', ec.exchange,
+        'status', ec.status,
+        'keyLabel', ec.key_label,
+        'uid', ec.uid,
+        'lastSyncAt', ec.last_sync_at,
+        'lastSyncStatus', ec.last_sync_status,
+        'updatedAt', ec.updated_at
+      )
+      order by ec.updated_at desc
+    ),
+    '[]'::jsonb
+  ) into v_out
+  from public.exchange_connections ec
+  where ec.discord_id = v_discord;
+  return v_out;
+end $$;
+
+create table if not exists public.uid_verifications (
+  discord_id text not null,
+  exchange text not null check (exchange in ('blofin')),
+  uid text not null check (char_length(btrim(uid)) between 3 and 64),
+  status text not null default 'pending' check (status in ('pending', 'verified', 'rejected')),
+  requested_nickname text check (requested_nickname is null or char_length(requested_nickname) <= 40),
+  reviewed_by text,
+  reviewed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (discord_id, exchange)
+);
+
+create index if not exists uid_verifications_status_idx
+  on public.uid_verifications (status, updated_at desc);
+
+alter table public.uid_verifications enable row level security;
+
+drop policy if exists "uid_verifications_select_own_or_operator" on public.uid_verifications;
+create policy "uid_verifications_select_own_or_operator"
+  on public.uid_verifications for select
+  to authenticated
+  using (discord_id = public.current_discord_id() or public.is_operator());
+
+revoke all on table public.uid_verifications from public;
+revoke all on table public.uid_verifications from anon;
+grant select on table public.uid_verifications to authenticated;
+
+create or replace function public.submit_uid_verification(p_exchange text, p_uid text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_discord text := public.current_discord_id();
+  v_exchange text := lower(btrim(coalesce(p_exchange, '')));
+  v_uid text := btrim(coalesce(p_uid, ''));
+  v_nickname text;
+  v_row public.uid_verifications%rowtype;
+  v_now timestamptz := now();
+begin
+  if v_discord is null then
+    return jsonb_build_object('ok', false, 'error', 'not_logged_in');
+  end if;
+  if v_exchange <> 'blofin' then
+    return jsonb_build_object('ok', false, 'error', 'bad_exchange');
+  end if;
+  if v_uid !~ '^[A-Za-z0-9_-]{3,64}$' then
+    return jsonb_build_object('ok', false, 'error', 'bad_uid');
+  end if;
+
+  v_nickname := coalesce(
+    nullif(auth.jwt() -> 'user_metadata' ->> 'nickname', ''),
+    nullif(auth.jwt() -> 'user_metadata' ->> 'full_name', ''),
+    nullif(auth.jwt() -> 'user_metadata' -> 'custom_claims' ->> 'global_name', ''),
+    nullif(auth.jwt() -> 'user_metadata' ->> 'username', ''),
+    nullif(auth.jwt() -> 'user_metadata' ->> 'name', ''),
+    'user-' || v_discord
+  );
+  v_nickname := left(btrim(v_nickname), 40);
+
+  select * into v_row
+    from public.uid_verifications
+   where discord_id = v_discord and exchange = v_exchange;
+
+  if found and v_row.status = 'verified' then
+    return jsonb_build_object(
+      'ok', true,
+      'status', 'verified',
+      'exchange', v_exchange,
+      'uid', v_row.uid,
+      'already', true
+    );
+  end if;
+
+  insert into public.uid_verifications as uv (
+    discord_id, exchange, uid, status, requested_nickname,
+    reviewed_by, reviewed_at, created_at, updated_at
+  )
+  values (
+    v_discord, v_exchange, v_uid, 'pending', v_nickname,
+    null, null, v_now, v_now
+  )
+  on conflict (discord_id, exchange) do update
+    set uid = excluded.uid,
+        status = 'pending',
+        requested_nickname = excluded.requested_nickname,
+        reviewed_by = null,
+        reviewed_at = null,
+        updated_at = v_now
+  returning * into v_row;
+
+  return jsonb_build_object(
+    'ok', true,
+    'status', v_row.status,
+    'exchange', v_row.exchange,
+    'uid', v_row.uid
+  );
+end $$;
+
+create or replace function public.review_uid_verification(p_discord_id text, p_approve boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_target text := btrim(coalesce(p_discord_id, ''));
+  v_approve boolean := coalesce(p_approve, false);
+  v_row public.uid_verifications%rowtype;
+  v_actor text := coalesce(public.current_discord_id(), auth.uid()::text, 'operator');
+  v_now timestamptz := now();
+  v_username text;
+begin
+  if not public.is_operator() then
+    return jsonb_build_object('ok', false, 'error', 'forbidden');
+  end if;
+  if v_target = '' then
+    return jsonb_build_object('ok', false, 'error', 'bad_target');
+  end if;
+
+  select * into v_row
+    from public.uid_verifications
+   where discord_id = v_target
+   order by (status = 'pending') desc, updated_at desc
+   limit 1;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'not_found');
+  end if;
+  if v_row.status <> 'pending' then
+    return jsonb_build_object('ok', false, 'error', 'not_pending', 'status', v_row.status);
+  end if;
+
+  update public.uid_verifications
+     set status = case when v_approve then 'verified' else 'rejected' end,
+         reviewed_by = v_actor,
+         reviewed_at = v_now,
+         updated_at = v_now
+   where discord_id = v_row.discord_id and exchange = v_row.exchange
+  returning * into v_row;
+
+  if v_approve then
+    v_username := coalesce(nullif(btrim(coalesce(v_row.requested_nickname, '')), ''), 'user-' || v_row.discord_id);
+    insert into public.point_wallets (discord_id, username, points, is_member, updated_at)
+    values (v_row.discord_id, left(v_username, 40), 0, true, v_now)
+    on conflict (discord_id) do update
+      set is_member = true,
+          updated_at = v_now;
+  end if;
+
+  return jsonb_build_object(
+    'ok', true,
+    'discord_id', v_row.discord_id,
+    'exchange', v_row.exchange,
+    'uid', v_row.uid,
+    'status', v_row.status,
+    'is_member', v_approve
+  );
+end $$;
+
+revoke all on function public.submit_uid_verification(text, text) from public;
+revoke all on function public.submit_uid_verification(text, text) from anon;
+grant execute on function public.submit_uid_verification(text, text) to authenticated;
+
+revoke all on function public.review_uid_verification(text, boolean) from public;
+revoke all on function public.review_uid_verification(text, boolean) from anon;
+grant execute on function public.review_uid_verification(text, boolean) to authenticated;
+
+grant execute on function public.list_exchange_connections() to authenticated;

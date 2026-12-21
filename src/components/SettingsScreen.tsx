@@ -10,16 +10,16 @@ import { isSupabaseConfigured } from '../lib/supabase'
 import { MAX_VISIBLE_TIMEFRAMES, MIN_VISIBLE_TIMEFRAMES, TIMEFRAMES } from '../lib/symbols'
 import type { TimeframeKey } from '../lib/types'
 import type { ClientMode } from '../lib/clientMode'
-import { ALPHAX_CODE } from '../lib/exchangeMission'
 import { connectionStatusLabel, loadExchangeConnections, type ExchangeConnection } from '../lib/exchanges/blofinConnection'
+import { loadMyUidVerifications, uidVerificationSummary } from '../lib/uidVerification'
 import { ProfileBadge } from './ProfileBadge'
 import { Avatar } from './Avatar'
 import { Toggle } from './Toggle'
 import { BloFinConnectSheet } from './BloFinConnectSheet'
 import { InstallGuideSheet } from './InstallGuideSheet'
+import { UidVerificationSheet } from './UidVerificationSheet'
 
 const DISCORD_URL = 'https://discord.gg/groon'
-const ALPHAX_URL = 'https://www.alphax.com/partner/A97KvA'
 const APP_VERSION = `v${pkg.version}`
 
 type ToggleKey = 'showEma' | 'showRsi' | 'showLevels' | 'haptics' | 'sound'
@@ -88,6 +88,8 @@ export function SettingsScreen({
   const [blofinOpen, setBlofinOpen] = useState(false)
   const [blofinConn, setBlofinConn] = useState<ExchangeConnection | null>(null)
   const [guideOpen, setGuideOpen] = useState(false)
+  const [uidOpen, setUidOpen] = useState(false)
+  const [uidSummary, setUidSummary] = useState('미인증')
   const discordId = session?.discordId ?? null
 
   useEffect(() => {
@@ -105,6 +107,25 @@ export function SettingsScreen({
       alive = false
     }
   }, [variant, hidden, discordId])
+
+  useEffect(() => {
+    if (variant === 'pane' && hidden) return
+    if (!discordId) {
+      setUidSummary('미인증')
+      return
+    }
+    let alive = true
+    void loadMyUidVerifications(discordId).then((list) => {
+      if (!alive) return
+      const verified = list.find((item) => item.status === 'verified')
+      const pending = list.find((item) => item.status === 'pending')
+      const picked = verified ?? pending ?? list[0] ?? null
+      setUidSummary(picked ? uidVerificationSummary(picked) : '미인증')
+    })
+    return () => {
+      alive = false
+    }
+  }, [variant, hidden, discordId, uidOpen])
 
   const confirmId = useId()
 
@@ -321,6 +342,21 @@ export function SettingsScreen({
             </span>
             <ChevronRight size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
           </button>
+          <button
+            type="button"
+            className="settings-row settings-row--link"
+            data-uid-entry
+            onClick={() => setUidOpen(true)}
+            aria-label="거래소 UID 인증 신청·상태 보기"
+          >
+            <span className="settings-row-text">
+              <span className="settings-row-label">거래소 UID 인증</span>
+              <span className="settings-row-hint" data-settings-uid-hint>
+                {isMember ? '인증 완료 · 인증 뱃지 적용됨' : uidSummary}
+              </span>
+            </span>
+            <ChevronRight size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
+          </button>
         </SettingsSection>
 
         {/* ④ 홈 화면 추가 안내 — 일반 웹사이트('web') 모드에서만 */}
@@ -432,13 +468,6 @@ export function SettingsScreen({
             </span>
             <ExternalLink size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
           </a>
-          <a className="settings-row settings-row--link" href={ALPHAX_URL} target="_blank" rel="noopener noreferrer">
-            <span className="settings-row-text">
-              <span className="settings-row-label">AlphaX 가입</span>
-              <span className="settings-row-hint">Groon 파트너 링크 · 초대코드 {ALPHAX_CODE}</span>
-            </span>
-            <ExternalLink size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
-          </a>
         </SettingsSection>
 
         {/* ⑥ 앱 정보 · 버전 */}
@@ -463,6 +492,13 @@ export function SettingsScreen({
         authed={!!session}
         onRequireLogin={onOpenAuth}
         onConnectionChange={setBlofinConn}
+      />
+      <UidVerificationSheet
+        open={uidOpen}
+        onClose={() => setUidOpen(false)}
+        session={session}
+        isMember={isMember}
+        onRequireLogin={onOpenAuth}
       />
       {webMode ? <InstallGuideSheet open={guideOpen} onClose={() => setGuideOpen(false)} /> : null}
 
