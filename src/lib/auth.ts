@@ -270,21 +270,54 @@ function discordOf(user: User): { discordId: string | null; discordUsername: str
   }
 }
 
-function nicknameOf(user: User): string {
+function customClaimsOf(user: Pick<User, 'user_metadata'>): Record<string, unknown> {
   const meta = (user.user_metadata ?? {}) as Record<string, unknown>
-  const claims = (typeof meta.custom_claims === 'object' && meta.custom_claims
+  return (typeof meta.custom_claims === 'object' && meta.custom_claims
     ? meta.custom_claims
     : {}) as Record<string, unknown>
-  // In-app rename (auth.updateUser data.nickname) wins over the provider name.
-  const candidates = [
-    metaText(meta, 'nickname'),
-    metaText(claims, 'global_name'),
-    metaText(meta, 'full_name'),
-    metaText(meta, 'name'),
-    metaText(meta, 'user_name'),
-    metaText(meta, 'preferred_username'),
-    (user.email ?? '').split('@')[0],
-  ]
+}
+
+/**
+ * 디스코드 OAuth 메타데이터의 글로벌 표시 이름 (v0.11.2).
+ * custom_claims.global_name → full_name 순으로 읽어 12자 규칙으로 정규화한다.
+ * 서버 별명(서버 전용 닉네임)은 OAuth 로 오지 않으므로 글로벌 이름이 기준이고,
+ * 서버 별명까지 쓰는 경로는 봇 동기화(bot_sync_discord_nicknames)가 맡는다.
+ */
+export function discordNicknameOf(user: Pick<User, 'user_metadata'>): string {
+  const meta = (user.user_metadata ?? {}) as Record<string, unknown>
+  const claims = customClaimsOf(user)
+  const raw = metaText(claims, 'global_name') ?? metaText(meta, 'full_name') ?? ''
+  return normalizeNickname(raw)
+}
+
+/**
+ * 로그인 세션에 보여 줄 닉네임 (v0.11.2).
+ * 디스코드로 로그인한 계정은 **디스코드 글로벌 표시 이름이 우선**이다 —
+ * 디스코드에서 닉네임을 바꾸면 다음 로그인/세션 갱신 때 그룬도 따라 바뀐다.
+ * 디스코드 이름이 없을 때만(이메일 가입 등) 앱에서 정한 nickname 을 쓴다.
+ */
+export function nicknameOf(user: User): string {
+  const meta = (user.user_metadata ?? {}) as Record<string, unknown>
+  const claims = customClaimsOf(user)
+  const discordName = discordOf(user).discordId !== null ? discordNicknameOf(user) : ''
+  const candidates = discordName
+    ? [
+        discordName,
+        metaText(meta, 'nickname'),
+        metaText(meta, 'name'),
+        metaText(meta, 'user_name'),
+        metaText(meta, 'preferred_username'),
+        (user.email ?? '').split('@')[0],
+      ]
+    : [
+        metaText(meta, 'nickname'),
+        metaText(claims, 'global_name'),
+        metaText(meta, 'full_name'),
+        metaText(meta, 'name'),
+        metaText(meta, 'user_name'),
+        metaText(meta, 'preferred_username'),
+        (user.email ?? '').split('@')[0],
+      ]
   const raw = candidates.find((value) => !!value && value.trim()) ?? ''
   return normalizeNickname(raw) || '게스트'
 }
@@ -486,7 +519,13 @@ export async function renameAccount(session: Session, nickname: string): Promise
       )
       if (profileError && isUniqueViolation(profileError)) return { error: 'NICKNAME_TAKEN' }
     }
-    const { data, error } = await supabase.auth.updateUser({ data: { nickname: trimmed } })
+    // 디스코드 계정은 nicknameOf 가 custom_claims.global_name 을 먼저 보므로
+    // 둘을 함께 맞춰야 다음 세션 복원에서 예전 이름으로 되돌아가지 않는다.
+    const dataPatch: Record<string, unknown> = { nickname: trimmed }
+    if (discordOf(user).discordId !== null) {
+      dataPatch.custom_claims = { ...customClaimsOf(user), global_name: trimmed }
+    }
+    const { data, error } = await supabase.auth.updateUser({ data: dataPatch })
     if (error || !data.user) return { error: mapServerError(error?.message ?? '') }
     // RLS가 JWT의 nickname을 보므로 새 토큰을 받아둔다.
     await supabase.auth.refreshSession().catch(() => undefined)
@@ -504,7 +543,7 @@ export async function renameAccount(session: Session, nickname: string): Promise
 /* ------------------------------------------------------------------ */
 
 /** 닉네임이 겹칠 때 디스코드 ID 끝 3자리로 구분한다 (항상 12자 이하). */
-function withDiscordTag(nickname: string, discordId: string | null | undefined): string {
+export function withDiscordTag(nickname: string, discordId: string | null | undefined): string {
   const tag = (discordId ?? '').slice(-3).padStart(3, '0')
   const base = normalizeNickname(nickname).slice(0, Math.max(1, NICKNAME_MAX - 4)) || '디스코드'
   return normalizeNickname(`${base}·${tag}`)
@@ -526,12 +565,22 @@ async function adoptAccount(user: User, remember: boolean): Promise<Session> {
   adopting.add(user.id)
   try {
     const synced = await syncOwnProfile(user, session.nickname)
-    const metaNick = (user.user_metadata as { nickname?: unknown } | undefined)?.nickname
+    const meta = (user.user_metadata ?? {}) as Record<string, unknown>
+    const metaNick = meta.nickname
     // 공백만 다른 경우에도 불일치다 — JWT 를 원문으로 비교하는 RLS 가 42501 로 막는다.
-    const needsNickname = typeof metaNick !== 'string' || metaNick !== session.nickname
-    const next = synced === 'nickname_taken' ? withDiscordTag(session.nickname, session.discordId) : null
-    if (!next && !needsNickname) return session
-    const { data } = await supabase.auth.updateUser({ data: { nickname: next ?? session.nickname } })
+    // 디스코드 닉네임이 이미 다른 계정의 것이면(중복 충돌) 디스코드 ID 끝자리로 구분한다.
+    const target = synced === 'nickname_taken' ? withDiscordTag(session.nickname, session.discordId) : session.nickname
+    const isDiscord = discordOf(user).discordId !== null
+    const claimName = isDiscord ? discordNicknameOf(user) : ''
+    // 충돌 폴백 등으로 target 이 글로벌 이름과 달라지면 custom_claims.global_name 도
+    // 함께 맞춘다 — nicknameOf 가 디스코드 이름을 먼저 읽기 때문이다.
+    const needsClaimFix = isDiscord && claimName !== target
+    const needsNickname = typeof metaNick !== 'string' || metaNick !== target
+    if (!needsClaimFix && !needsNickname) return session
+    const patch: Record<string, unknown> = {}
+    if (needsNickname) patch.nickname = target
+    if (needsClaimFix) patch.custom_claims = { ...customClaimsOf(user), global_name: target }
+    const { data } = await supabase.auth.updateUser({ data: patch })
     if (!data.user) return session
     await supabase.auth.refreshSession().catch(() => undefined)
     session = sessionFromUser(data.user, remember)
@@ -603,16 +652,80 @@ export async function ensureFeedNickname(nickname: string): Promise<boolean> {
 }
 
 /**
+ * 이미 로그인된 상태에서 봇이 profiles.nickname 을 바꿨는지 확인한다 (v0.11.2).
+ *
+ * 디스코드에서 서버 별명·글로벌 이름을 바꾸면 봇이 5분마다(또는 멤버 변경 즉시)
+ * `bot_sync_discord_nicknames` RPC 로 profiles.nickname 과 user_metadata.nickname 을
+ * 함께 바꾼다. 그러면 여기서 profiles.nickname 의 변화를 감지해 refreshSession 으로
+ * 새 JWT(user_metadata.nickname)를 받아 온다 — feed_items RLS 는 그 토큰을 본다.
+ * 바뀐 게 없으면 null, 새 세션이면 그 세션을 돌려준다.
+ */
+export async function checkProfileNickname(current: Session): Promise<Session | null> {
+  if (!supabase) return null
+  try {
+    const { data: userData } = await supabase.auth.getUser()
+    const user = userData.user
+    if (!user) return null
+    const { data: row } = await supabase
+      .from('profiles')
+      .select('nickname')
+      .eq('id', user.id)
+      .maybeSingle()
+    const profileNick = normalizeNickname((row as { nickname?: unknown } | null)?.nickname)
+    if (!profileNick || profileNick === current.nickname) return null
+
+    const { data: refreshed } = await supabase.auth.refreshSession()
+    let nextUser = refreshed?.user ?? refreshed?.session?.user ?? null
+    if (!nextUser) return null
+    let updated = sessionFromUser(nextUser, current.remember)
+    if (tokenNicknameOf(refreshed?.session?.access_token) !== profileNick) {
+      // 메타데이터가 아직 profile 을 따라오지 않았으면 직접 맞추고 토큰을 새로 받는다.
+      const patch: Record<string, unknown> = { nickname: profileNick }
+      if (discordOf(nextUser).discordId !== null) {
+        patch.custom_claims = { ...customClaimsOf(nextUser), global_name: profileNick }
+      }
+      const { data: fixed, error: fixError } = await supabase.auth.updateUser({ data: patch })
+      if (fixError || !fixed.user) return null
+      await supabase.auth.refreshSession().catch(() => undefined)
+      nextUser = fixed.user
+      updated = sessionFromUser(nextUser, current.remember)
+    }
+    if (updated.nickname === current.nickname) return null
+    writeSession(updated)
+    void syncOwnProfile(nextUser, updated.nickname)
+    return updated
+  } catch {
+    return null
+  }
+}
+
+/**
  * Restores the server session on load and follows auth changes.
  * Returns an unsubscribe function. No-op (local mode) without env vars.
+ * v0.11.2 — 앱으로 돌아올 때(포커스·탭 표시) profiles.nickname 변경도 확인한다.
  */
 export function watchServerSession(onSession: (session: Session | null) => void): () => void {
   if (!supabase) return () => undefined
   let cancelled = false
+  let latest: Session | null = null
+
+  const emit = (session: Session | null) => {
+    latest = session
+    if (!cancelled) onSession(session)
+  }
 
   const restore = (user: User) => {
     void adoptAccount(user, authRemember()).then((session) => {
-      if (!cancelled) onSession(session)
+      if (!cancelled) emit(session)
+    })
+  }
+
+  const recheckNickname = () => {
+    if (cancelled || !latest) return
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+    const current = latest
+    void checkProfileNickname(current).then((updated) => {
+      if (updated && !cancelled) emit(updated)
     })
   }
 
@@ -623,7 +736,7 @@ export function watchServerSession(onSession: (session: Session | null) => void)
       if (data.session?.user) restore(data.session.user)
       else {
         clearSession()
-        onSession(null)
+        emit(null)
       }
     })
     .catch(() => undefined)
@@ -632,11 +745,16 @@ export function watchServerSession(onSession: (session: Session | null) => void)
     if (authSession?.user) restore(authSession.user)
     else {
       clearSession()
-      onSession(null)
+      emit(null)
     }
   })
+
+  if (typeof window !== 'undefined') window.addEventListener('focus', recheckNickname)
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', recheckNickname)
   return () => {
     cancelled = true
     listener.subscription.unsubscribe()
+    if (typeof window !== 'undefined') window.removeEventListener('focus', recheckNickname)
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', recheckNickname)
   }
 }
