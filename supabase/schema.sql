@@ -1620,3 +1620,37 @@ create trigger feed_items_send_push
   after insert on public.feed_items
   for each row
   execute function public.notify_feed_push();
+
+-- =====================================================================
+-- v0.9.8 — 예측 카드 '실시간 참여' 공개 RPC (recent_prediction_bets)
+--   prediction_bets 는 본인 베팅만 SELECT(select_own) 이므로, 마켓별 최근 참여의
+--   닉네임·방향·금액·시각만 security definer 로 제한해 내준다. (supabase/v098_recent_bets_public.sql)
+-- =====================================================================
+create or replace function public.recent_prediction_bets(
+  p_prediction_ids uuid[],
+  p_limit int default 6
+)
+returns table (
+  prediction_id uuid,
+  author text,
+  side text,
+  amount int,
+  created_at timestamptz
+)
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select x.prediction_id, x.author, x.side, x.amount, x.created_at
+  from unnest(coalesce(p_prediction_ids, '{}'::uuid[])) as pid(id)
+  cross join lateral (
+    select pb.prediction_id, pb.author, pb.side, pb.amount, pb.created_at
+    from public.prediction_bets pb
+    where pb.prediction_id = pid.id
+    order by pb.created_at desc
+    limit greatest(1, least(coalesce(p_limit, 6), 20))
+  ) x;
+$$;
+
+grant execute on function public.recent_prediction_bets(uuid[], int) to anon, authenticated;
