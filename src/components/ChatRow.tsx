@@ -12,6 +12,8 @@ import type { ReactionChip } from '../hooks/useReactions'
 import { Avatar } from './Avatar'
 import { CloseCard } from './CloseCard'
 import { SocialBar } from './SocialBar'
+import { ChatMiniCard } from './ChatMiniCard'
+import { chatCardOf } from '../lib/commands'
 
 interface ChatRowProps {
   item: ChatItem
@@ -215,7 +217,12 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
             </span>
           </button>
         ) : null}
-        {item.text ? <p className="chat-text">{item.text}</p> : null}
+        {item.text
+          ? (() => {
+              const card = chatCardOf(item.text)
+              return card ? <ChatMiniCard card={card} /> : <p className="chat-text">{item.text}</p>
+            })()
+          : null}
         {item.imageUrl ? (
           <button
             type="button"

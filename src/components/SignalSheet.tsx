@@ -11,6 +11,11 @@ import { Sheet } from './Sheet'
 interface SignalSheetProps {
   open: boolean
   initialInstId: string
+  /** `/타점` 명령 누락 시 프리필 — 방향·레버리지 (없으면 롱·10x). */
+  initialSide?: Side
+  initialLeverage?: number
+  /** 같은 instId 로 다시 열어도 프리필을 적용하도록 올리는 키. */
+  prefillKey?: number
   prices: Record<string, Ticker>
   onClose: () => void
   onSubmit: (draft: SignalDraft) => void
@@ -22,7 +27,7 @@ function livePrice(prices: Record<string, Ticker>, instId: string): number {
   return prices[instId]?.last ?? fallbackPrice(instId)
 }
 
-export function SignalSheet({ open, initialInstId, prices, onClose, onSubmit }: SignalSheetProps) {
+export function SignalSheet({ open, initialInstId, initialSide, initialLeverage, prefillKey = 0, prices, onClose, onSubmit }: SignalSheetProps) {
   const [instId, setInstId] = useState(initialInstId)
   const [side, setSide] = useState<Side>('long')
   const [entry, setEntry] = useState('')
@@ -47,14 +52,16 @@ export function SignalSheet({ open, initialInstId, prices, onClose, onSubmit }: 
 
   useEffect(() => {
     if (!open) return
+    const startSide: Side = initialSide ?? 'long'
+    const startLev = Math.max(1, Math.min(100, Math.round(initialLeverage ?? 10)))
     setInstId(initialInstId)
-    setSide('long')
-    setLeverage(10)
+    setSide(startSide)
+    setLeverage(startLev)
     setNote('')
-    applyPrice(initialInstId, 'long')
+    applyPrice(initialInstId, startSide)
     // The live ticker updates constantly; the form is filled once per opening.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initialInstId])
+  }, [open, initialInstId, initialSide, initialLeverage, prefillKey])
 
   const chooseSymbol = (next: string) => {
     setInstId(next)

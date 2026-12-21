@@ -1,0 +1,476 @@
+/* ================================================================ Groon v0.10.0
+ *   ① 오늘의 미션 실제 +500P 수령 (지갑 탭)
+ *   ② 채팅 `/` 슬래시 커맨드 자동완성 · 시세/자랑 미니카드
+ *   ③ 타점 카드 `N명 따라타는 중` 실시간 배지 · 랭킹 따라타기 점수
+ *   ④ 앱 내 `첫 거래 30,000P` 거래소 미션 카드 · 시트
+ * v2.css 뒤에 마지막으로 import 된다 — 무채·흰 바탕·딥블랙·0.5px 헤어라인 톤 유지.
+ */
+
+/* ---------- ② `/` 슬래시 커맨드 자동완성 팝오버 ---------- */
+.composer.compose {
+  position: relative;
+  z-index: 6;
+}
+
+.slash-pop {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: calc(100% - 2px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 248px;
+  padding: 6px;
+  overflow-y: auto;
+  border: 0.5px solid var(--line2);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 12px 30px rgba(9, 9, 11, 0.14);
+}
+
+.slash-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  color: var(--text);
+}
+
+.slash-item.is-active,
+.slash-item:hover,
+.slash-item:focus-visible {
+  background: #f2f4f6;
+}
+
+.slash-item-main {
+  flex: 0 0 auto;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.slash-item-hint {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 채팅 `/시세` · `/자랑` 미니카드 */
+.chat-mini {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 300px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 0.5px solid var(--line2);
+  border-radius: 12px;
+  background: #f7f8fa;
+}
+
+.chat-mini .cm-tag {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow: inset 0 0 0 0.5px var(--line2);
+}
+
+.chat-mini .cm-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.chat-mini .cm-sym {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.chat-mini .cm-price {
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.chat-mini .cm-pct {
+  flex: none;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.chat-mini .cm-pct.up {
+  color: var(--up);
+}
+
+.chat-mini .cm-pct.down {
+  color: var(--down);
+}
+
+.chat-mini--brag .cm-title {
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.chat-mini--brag .cm-body {
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- ③ 타점 카드 `N명 따라타는 중` 배지 ---------- */
+.sig-following {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  margin-top: 8px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #f2f4f6;
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.sig-following b {
+  color: var(--text);
+  font-weight: 800;
+}
+
+.sig-following .sf-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text);
+  animation: sfPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes sfPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.78);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sig-following .sf-dot {
+    animation: none;
+  }
+}
+
+/* ---------- ① 오늘의 미션 수령 버튼 · 수령 완료 ---------- */
+.msn-claim {
+  flex: none;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--cta);
+  color: var(--cta-ink);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.msn-claim:active:not(:disabled) {
+  background: var(--accent-press);
+}
+
+.msn-claim:disabled {
+  opacity: 0.5;
+}
+
+.msn-s--claimed {
+  color: var(--text-2);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.msn-s--claimed b {
+  color: var(--text);
+  font-weight: 800;
+}
+
+.msn.claimed .mdot {
+  background: var(--text);
+  box-shadow: none;
+}
+
+/* ---------- ④ 첫 거래 30,000P 거래소 미션 ---------- */
+.event-banner--mission {
+  color: var(--text-2);
+}
+
+.ex-mission-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  margin: 10px 0 2px;
+  padding: 14px 16px;
+  border: 0.5px solid var(--line2);
+  border-radius: 14px;
+  background: #ffffff;
+  text-align: left;
+}
+
+.ex-mission-card:active {
+  background: #f7f8fa;
+}
+
+.ex-mission-card svg {
+  flex: none;
+  color: var(--faint);
+}
+
+.exm-copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.exm-kicker {
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.exm-title {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.exm-title b {
+  font-weight: 800;
+}
+
+.exm-sub {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.exm-hero {
+  padding: 18px 16px;
+  border-radius: 16px;
+  background: #09090b;
+  color: #ffffff;
+}
+
+.exm-hero-kicker {
+  color: var(--on-dark-2);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.exm-hero-amount {
+  margin-top: 4px;
+  color: #ffffff;
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+}
+
+.exm-hero-amount small {
+  margin-left: 3px;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.exm-hero-desc {
+  margin: 10px 0 0;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 13px;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+
+.exm-hero-desc b {
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.exm-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 0.5px solid var(--line2);
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.exm-code-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.exm-code-info span {
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.exm-code-info b {
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.exm-copy-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 0.5px var(--line2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.exm-copy-btn.is-copied {
+  background: var(--cta);
+  box-shadow: none;
+  color: var(--cta-ink);
+}
+
+.exm-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.exm-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 0.5px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.exm-step-num {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #09090b;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.exm-step div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.exm-step b {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.exm-step span {
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.exm-note {
+  margin: 12px 0 4px;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+
+.exm-note b {
+  color: var(--text);
+  font-weight: 800;
+}
+
+.exm-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.exm-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 50px;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 0.5px var(--line2);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.exm-action--ink {
+  background: var(--cta);
+  box-shadow: none;
+  color: var(--cta-ink);
+}

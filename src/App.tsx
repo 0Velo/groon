@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { iosNeedsInstall, notificationsSupported, showLocalNotification, subscribePush } from './lib/notify'
 import { clearAvatarRemote, fetchOwnAvatarUrl, syncAvatarUrl, uploadAvatar } from './lib/avatarRemote'
-import type { QuoteRef, SignalItem, TimeframeKey } from './lib/types'
+import type { QuoteRef, Side, SignalItem, TimeframeKey } from './lib/types'
 import type { PollDraft } from './hooks/useFeed'
 import type { PreparedImage } from './lib/image'
 import { takeOAuthError } from './lib/auth'
@@ -61,6 +61,9 @@ export default function App() {
   const [timeframe, setTimeframe] = useState<TimeframeKey>(() => settings.timeframe)
   const [activeSignal, setActiveSignal] = useState<SignalItem | null>(null)
   const [shareOpen, setShareOpen] = useState(false)
+  /** `/타점` 누락 인자로 작성 시트를 열 때의 프리필 — 종목·방향·레버리지 (v0.10.0). */
+  const [sharePrefill, setSharePrefill] = useState<{ instId?: string; side?: Side; leverage?: number; key: number } | null>(null)
+  const pendingPrefillRef = useRef<{ instId?: string; side?: Side; leverage?: number } | null>(null)
   const [pollOpen, setPollOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [profileTarget, setProfileTarget] = useState<ProfileTarget | null>(null)
@@ -361,12 +364,33 @@ export default function App() {
 
   // Chart header "타점 공유": the coin on screen opens SignalSheet pre-selected.
   const requestShare = useCallback(() => {
+    pendingPrefillRef.current = null
+    setSharePrefill(null)
     if (requireLogin()) {
       pendingActionRef.current = 'share'
       return
     }
     setShareOpen(true)
   }, [requireLogin])
+
+  // `/타점` 인자 누락 — 작성 시트를 그 종목·방향·레버리지로 열어 둔다.
+  const prefillSignal = useCallback(
+    (prefill: { instId?: string; side?: Side; leverage?: number }) => {
+      if (requireLogin()) {
+        pendingActionRef.current = 'share'
+        pendingPrefillRef.current = prefill
+        return
+      }
+      setSharePrefill({
+        instId: prefill.instId ?? instId,
+        side: prefill.side ?? 'long',
+        leverage: prefill.leverage ?? 10,
+        key: Date.now(),
+      })
+      setShareOpen(true)
+    },
+    [instId, requireLogin],
+  )
 
   // 투표 만들기 — 게스트면 로그인 시트를 띄우고 로그인 후 다시 연다.
   const requestPoll = useCallback(() => {
@@ -451,7 +475,19 @@ export default function App() {
       // Continue what the guest was trying to do before being asked to sign in.
       const pending = pendingActionRef.current
       pendingActionRef.current = null
-      if (pending === 'share') setShareOpen(true)
+      if (pending === 'share') {
+        const prefill = pendingPrefillRef.current
+        pendingPrefillRef.current = null
+        if (prefill) {
+          setSharePrefill({
+            instId: prefill.instId ?? instId,
+            side: prefill.side ?? 'long',
+            leverage: prefill.leverage ?? 10,
+            key: Date.now(),
+          })
+        }
+        setShareOpen(true)
+      }
       else if (pending === 'poll') setPollOpen(true)
       else if (pending === 'attach') setAttachRequest((count) => count + 1)
     }
@@ -732,6 +768,9 @@ export default function App() {
           }}
           onCopySignal={copySignal}
           onOpenPoll={requestPoll}
+          discordId={auth.session?.discordId ?? null}
+          onQuickSignal={submitSignal}
+          onPrefillSignal={prefillSignal}
           stale={feed.stale}
           onRetryLoad={feed.reload}
           rankingOpen={rankingOpen}
@@ -756,9 +795,15 @@ export default function App() {
 
       <SignalSheet
         open={shareOpen}
-        initialInstId={instId}
+        initialInstId={sharePrefill?.instId ?? instId}
+        initialSide={sharePrefill?.side}
+        initialLeverage={sharePrefill?.leverage}
+        prefillKey={sharePrefill?.key ?? 0}
         prices={prices}
-        onClose={() => setShareOpen(false)}
+        onClose={() => {
+          setShareOpen(false)
+          setSharePrefill(null)
+        }}
         onSubmit={submitSignal}
       />
 

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronRight, ExternalLink } from 'lucide-react'
 import userIcon from '../assets/icons/user.png'
 import pkg from '../../package.json'
@@ -11,7 +11,10 @@ import { MAX_VISIBLE_TIMEFRAMES, MIN_VISIBLE_TIMEFRAMES, TIMEFRAMES } from '../l
 import type { TimeframeKey } from '../lib/types'
 import { useSolQuote } from '../hooks/useSolQuote'
 import { solFromPoints } from '../lib/solRate'
-import { fmtPoints, fmtSignedPoints, loadPredictionFeed, requestPayout, summarizeBets, todayBetCount, todayNet, type MyBet, type PayoutError, type PayoutRequest, type PointWallet } from '../lib/predictions'
+import { fmtPoints, fmtSignedPoints, loadPredictionFeed, requestPayout, summarizeBets, todayNet, type MyBet, type PayoutError, type PayoutRequest, type PointWallet } from '../lib/predictions'
+import { DAILY_MISSIONS, kstDayKey, kstDayStart, missionProgressOf, readLocalMissionClaims, writeLocalMissionClaim, type MissionKey } from '../lib/missions'
+import { claimDailyMission, loadPointTransactions, loadTodayMissionClaims, type MissionClaim, type PointTransaction } from '../lib/missionsApi'
+import { ALPHAX_CODE, EXCHANGE_MISSION_TITLE } from '../lib/exchangeMission'
 import type { FeedItem } from '../lib/types'
 import { pushToast } from '../lib/toast'
 import { cn } from '../lib/format'
@@ -19,8 +22,9 @@ import { ProfileBadge } from './ProfileBadge'
 import { Avatar } from './Avatar'
 import { Toggle } from './Toggle'
 import { BetHistorySheet, PayoutSheet } from './PredictSheets'
+import { ExchangeMissionSheet } from './ExchangeMissionSheet'
 
-const DISCORD_URL = 'https://discord.gg/bitback'
+const DISCORD_URL = 'https://discord.gg/groon'
 const ALPHAX_URL = 'https://www.alphax.com/partner/A97KvA'
 const APP_VERSION = `v${pkg.version}`
 
@@ -85,8 +89,25 @@ export function SettingsScreen({
   const [payouts, setPayouts] = useState<PayoutRequest[]>([])
   const [payoutOpen, setPayoutOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [exchangeOpen, setExchangeOpen] = useState(false)
+  // 오늘의 미션 — 서버 수령 기록 · 포인트 내역 · 로컬 폴백 (v0.10.0)
+  const [claims, setClaims] = useState<MissionClaim[]>([])
+  const [transactions, setTransactions] = useState<PointTransaction[]>([])
+  const [localClaims, setLocalClaims] = useState<MissionKey[]>(() => readLocalMissionClaims())
+  const [missionBusy, setMissionBusy] = useState<MissionKey | null>(null)
+  const [missionUnavailable, setMissionUnavailable] = useState(false)
+  const autoClaimedRef = useRef<Set<string>>(new Set())
+  const missionBusyRef = useRef(false)
   const solQuote = useSolQuote()
   const discordId = session?.discordId ?? null
+
+  const refreshMissions = () => {
+    if (!discordId) return
+    void Promise.all([loadTodayMissionClaims(discordId), loadPointTransactions(discordId)]).then(([claimList, txList]) => {
+      setClaims(claimList)
+      setTransactions(txList)
+    })
+  }
 
   const reloadWallet = () => {
     if (variant !== 'pane' || hidden) return
@@ -95,6 +116,7 @@ export function SettingsScreen({
       setBets(feed.mode === 'server' ? feed.bets : [])
       setPayouts(feed.mode === 'server' ? feed.payouts : [])
     })
+    refreshMissions()
   }
 
   useEffect(() => {
@@ -105,6 +127,21 @@ export function SettingsScreen({
       setWallet(feed.mode === 'server' ? feed.wallet : null)
       setBets(feed.mode === 'server' ? feed.bets : [])
       setPayouts(feed.mode === 'server' ? feed.payouts : [])
+    })
+    return () => {
+      alive = false
+    }
+  }, [variant, hidden, discordId])
+
+  useEffect(() => {
+    if (variant !== 'pane' || hidden) return
+    setLocalClaims(readLocalMissionClaims())
+    if (!discordId) return
+    let alive = true
+    void Promise.all([loadTodayMissionClaims(discordId), loadPointTransactions(discordId)]).then(([claimList, txList]) => {
+      if (!alive) return
+      setClaims(claimList)
+      setTransactions(txList)
     })
     return () => {
       alive = false
@@ -190,6 +227,140 @@ export function SettingsScreen({
     if (settings.haptics) haptic()
     if (settings.sound) tone('tap')
   }
+
+  /* ---------- 오늘의 미션 · 포인트 내역 (v0.10.0) ---------- */
+  const now = Date.now()
+  const todayKey = kstDayKey(now)
+  const todayFrom = kstDayStart(now)
+  const serverMode = Boolean(isSupabaseConfigured && discordId)
+  const predictDone = bets.some((bet) => bet.createdAt >= todayFrom)
+  const feedDone = feedItems.some(
+    (item) => item.author === myName && item.createdAt >= todayFrom && (item.kind === 'signal' || item.kind === 'poll'),
+  )
+  const claimedSet = new Set<MissionKey>(
+    serverMode
+      ? claims.filter((claim) => claim.claimDay === todayKey).map((claim) => claim.missionKey)
+      : localClaims,
+  )
+  const missions = DAILY_MISSIONS.map((def) => {
+    const done = def.key === 'predict' ? predictDone : feedDone
+    const claimed = claimedSet.has(def.key)
+    return { ...def, done, claimed, canClaim: done && !claimed && !missionUnavailable }
+  })
+  const missionProgress = missionProgressOf(missions.map((mission) => mission.claimed))
+
+  const runClaim = async (key: MissionKey, auto = false) => {
+    if (missionBusyRef.current) return
+    const def = DAILY_MISSIONS.find((mission) => mission.key === key)
+    if (!def) return
+    if (!serverMode) {
+      const next = writeLocalMissionClaim(key)
+      setLocalClaims(next)
+      pushToast(`+${def.reward}P · ${def.title}`, 'success')
+      return
+    }
+    missionBusyRef.current = true
+    setMissionBusy(key)
+    const result = await claimDailyMission(key)
+    missionBusyRef.current = false
+    setMissionBusy(null)
+    if (!result.error) {
+      const points = result.points ?? def.reward
+      pushToast(`오늘의 미션 완료 · +${points.toLocaleString('ko-KR')}P 지급`, 'success')
+      setClaims((prev) => [
+        ...prev.filter((claim) => !(claim.missionKey === key && claim.claimDay === todayKey)),
+        { missionKey: key, claimDay: todayKey, points, createdAt: Date.now() },
+      ])
+      reloadWallet()
+      return
+    }
+    if (result.error === 'ALREADY') {
+      refreshMissions()
+      return
+    }
+    if (result.error === 'MISSING') {
+      setMissionUnavailable(true)
+      return
+    }
+    if (result.error === 'NETWORK' && !auto) {
+      pushToast('포인트 지급에 실패했어요. 잠시 뒤 다시 시도해 주세요', 'error')
+    }
+  }
+
+  // 미션을 완료했는데 오늘 아직 안 받았으면 지갑 탭을 열 때 자동으로 서버 수령을 시도한다.
+  // 한 번에 하나씩 — 수령 기록이 바뀌면 다음 미션을 이어서 받는다.
+  useEffect(() => {
+    if (variant !== 'pane' || hidden) return
+    if (!serverMode || missionUnavailable) return
+    if (missionBusyRef.current) return
+    for (const def of DAILY_MISSIONS) {
+      const done = def.key === 'predict' ? predictDone : feedDone
+      if (!done || claimedSet.has(def.key)) continue
+      const token = `${todayKey}:${def.key}`
+      if (autoClaimedRef.current.has(token)) continue
+      autoClaimedRef.current.add(token)
+      void runClaim(def.key, true)
+      break
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [variant, hidden, serverMode, missionUnavailable, todayKey, predictDone, feedDone, claims])
+
+  const historyRows: { id: string; title: string; sub: string; right: string; tone: '' | 'up' | 'down'; at: number }[] = []
+  const clockOf = (at: number) => {
+    const d = new Date(at)
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  }
+  const dayLabelOf = (at: number) => {
+    if (at >= todayFrom) return '오늘'
+    const d = new Date(at)
+    return `${d.getMonth() + 1}.${d.getDate()}`
+  }
+  for (const bet of bets) {
+    const settled = bet.settled
+    const delta = Math.max(0, bet.payout ?? 0) - bet.amount
+    historyRows.push({
+      id: `bet-${bet.id}`,
+      title: bet.predictionTitle || '예측 베팅',
+      sub: `${dayLabelOf(bet.createdAt)} ${clockOf(bet.createdAt)} · ${bet.side === 'yes' ? bet.yesLabel || '위' : bet.noLabel || '아래'} ${bet.amount.toLocaleString('ko-KR')}P`,
+      right: settled ? fmtSignedPoints(delta) : '진행 중',
+      tone: settled ? (delta > 0 ? 'up' : delta < 0 ? 'down' : '') : '',
+      at: bet.createdAt,
+    })
+  }
+  for (const item of payouts) {
+    historyRows.push({
+      id: `payout-${item.id}`,
+      title: 'SOL 환전',
+      sub: `${dayLabelOf(item.createdAt)} ${clockOf(item.createdAt)} · 환전 신청`,
+      right: `-${fmtPoints(item.points)}`,
+      tone: '',
+      at: item.createdAt,
+    })
+  }
+  for (const tx of transactions) {
+    historyRows.push({
+      id: `tx-${tx.id}`,
+      title: tx.kind === 'daily_mission' ? `오늘의 미션 · ${tx.reason || '보상'}` : tx.reason || '포인트 지급',
+      sub: `${dayLabelOf(tx.createdAt)} ${clockOf(tx.createdAt)} · ${tx.kind === 'daily_mission' ? '미션 보상' : '포인트'}`,
+      right: fmtSignedPoints(tx.amount),
+      tone: tx.amount > 0 ? 'up' : tx.amount < 0 ? 'down' : '',
+      at: tx.createdAt,
+    })
+  }
+  if (transactions.length === 0) {
+    // point_transactions 를 못 읽은 일시적 상황 — 수령 기록으로 대신 채운다.
+    for (const claim of claims) {
+      historyRows.push({
+        id: `claim-${claim.missionKey}-${claim.claimDay}`,
+        title: `오늘의 미션 · ${claim.missionKey === 'predict' ? '5분 예측 1회 참여' : '타점 또는 투표 1회'}`,
+        sub: `${dayLabelOf(claim.createdAt)} ${clockOf(claim.createdAt)} · 미션 보상`,
+        right: `+${fmtPoints(claim.points)}`,
+        tone: 'up',
+        at: claim.createdAt,
+      })
+    }
+  }
+  historyRows.sort((a, b) => b.at - a.at)
 
   return (
     <section
@@ -301,94 +472,78 @@ export function SettingsScreen({
           </div>
         </div>
 
-        {(() => {
-          const now = Date.now()
-          const start = new Date(now)
-          start.setHours(0, 0, 0, 0)
-          const from = start.getTime()
-          const predictDone =
-            todayBetCount(bets, now, (bet) => bet.autoKind === 'updown5') > 0 || todayBetCount(bets, now) > 0
-          const feedDone = feedItems.some(
-            (item) => item.author === myName && item.createdAt >= from && (item.kind === 'signal' || item.kind === 'poll'),
-          )
-          const missions = [
-            { key: 'predict', title: '5분 예측 1회 참여', done: predictDone },
-            { key: 'feed', title: '타점 또는 투표 1회', done: feedDone },
-          ]
-          const doneCount = missions.filter((m) => m.done).length
+        <button
+          type="button"
+          className="ex-mission-card"
+          onClick={() => setExchangeOpen(true)}
+          aria-label={`${EXCHANGE_MISSION_TITLE} 거래소 미션 안내`}
+        >
+          <span className="exm-copy">
+            <span className="exm-kicker">거래소 미션</span>
+            <span className="exm-title">
+              첫 거래 <b>30,000P</b>
+            </span>
+            <span className="exm-sub">알파엑스 코드 {ALPHAX_CODE} · 페이백 25%</span>
+          </span>
+          <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+        </button>
 
-          const historyRows: { id: string; title: string; sub: string; right: string; tone: '' | 'up' | 'down' }[] = []
-          for (const bet of bets) {
-            const settled = bet.settled
-            const delta = Math.max(0, bet.payout ?? 0) - bet.amount
-            const at = bet.createdAt
-            const d = new Date(at)
-            const clock = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-            historyRows.push({
-              id: `bet-${bet.id}`,
-              title: bet.predictionTitle || '예측 베팅',
-              sub: `${at >= from ? '오늘' : `${d.getMonth() + 1}.${d.getDate()}`} ${clock} · ${bet.side === 'yes' ? bet.yesLabel || '위' : bet.noLabel || '아래'} ${bet.amount.toLocaleString('ko-KR')}P`,
-              right: settled ? fmtSignedPoints(delta) : '진행 중',
-              tone: settled ? (delta > 0 ? 'up' : delta < 0 ? 'down' : '') : '',
-            })
-          }
-          for (const item of payouts) {
-            const d = new Date(item.createdAt)
-            const clock = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-            historyRows.push({
-              id: `payout-${item.id}`,
-              title: 'SOL 환전',
-              sub: `${item.createdAt >= from ? '오늘' : `${d.getMonth() + 1}.${d.getDate()}`} ${clock} · 환전 신청`,
-              right: `-${fmtPoints(item.points)}`,
-              tone: '',
-            })
-          }
-          historyRows.sort((a, b) => {
-            const ta = bets.find((bet) => `bet-${bet.id}` === a.id)?.createdAt ?? payouts.find((p) => `payout-${p.id}` === a.id)?.createdAt ?? 0
-            const tb = bets.find((bet) => `bet-${bet.id}` === b.id)?.createdAt ?? payouts.find((p) => `payout-${p.id}` === b.id)?.createdAt ?? 0
-            return tb - ta
-          })
-
-          return (
-            <>
-              <div className="sec-head">
-                <h3>오늘의 미션</h3>
-                <span className="sec-note num">{doneCount}/2 완료</span>
-              </div>
-              <div className="missions">
-                {missions.map((mission) => (
-                  <div key={mission.key} className={cn('msn', mission.done && 'done')} data-m={mission.key}>
-                    <span className="mdot" aria-hidden="true" />
-                    <span className="msn-t">{mission.title}</span>
-                    <span className="msn-s">{mission.done ? '완료' : '진행 전'}</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="sec-head">
-                <h3>최근 내역</h3>
-                <button type="button" className="text-btn" onClick={() => setHistoryOpen(true)}>
-                  전체보기
+        <div className="sec-head">
+          <h3>오늘의 미션</h3>
+          <span className="sec-note num">{missionProgress.label}</span>
+        </div>
+        <div className="missions">
+          {missions.map((mission) => (
+            <div
+              key={mission.key}
+              className={cn('msn', mission.done && 'done', mission.claimed && 'claimed')}
+              data-m={mission.key}
+            >
+              <span className="mdot" aria-hidden="true" />
+              <span className="msn-t">{mission.title}</span>
+              {mission.claimed ? (
+                <span className="msn-s msn-s--claimed">
+                  수령 완료 <b className="num">+{mission.reward}P</b>
+                </span>
+              ) : mission.canClaim ? (
+                <button
+                  type="button"
+                  className="msn-claim"
+                  disabled={missionBusy === mission.key}
+                  onClick={() => void runClaim(mission.key)}
+                >
+                  {missionBusy === mission.key ? '지급 중…' : `받기 +${mission.reward}P`}
                 </button>
+              ) : (
+                <span className="msn-s">
+                  {mission.done ? '완료' : `진행 전 · +${mission.reward}P`}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div className="sec-head">
+          <h3>최근 내역</h3>
+          <button type="button" className="text-btn" onClick={() => setHistoryOpen(true)}>
+            전체보기
+          </button>
+        </div>
+        <div className="hist">
+          {historyRows.length === 0 ? (
+            <p className="hist-empty">아직 내역이 없어요</p>
+          ) : (
+            historyRows.slice(0, 5).map((row) => (
+              <div className="h-row" key={row.id}>
+                <div className="h-mid">
+                  <div className="h-title">{row.title}</div>
+                  <div className="h-sub num">{row.sub}</div>
+                </div>
+                <span className={cn('h-amt num', row.tone)}>{row.right}</span>
               </div>
-              <div className="hist">
-                {historyRows.length === 0 ? (
-                  <p className="hist-empty">아직 내역이 없어요</p>
-                ) : (
-                  historyRows.slice(0, 5).map((row) => (
-                    <div className="h-row" key={row.id}>
-                      <div className="h-mid">
-                        <div className="h-title">{row.title}</div>
-                        <div className="h-sub num">{row.sub}</div>
-                      </div>
-                      <span className={cn('h-amt num', row.tone)}>{row.right}</span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </>
-          )
-        })()}
+            ))
+          )}
+        </div>
 
         <div className="settings-group settings-group--account">
           {session ? (
@@ -542,10 +697,10 @@ export function SettingsScreen({
           </button>
         </SettingsSection>
 
-        <SettingsSection title="BITBACK">
+        <SettingsSection title="Groon">
           <a className="settings-row settings-row--link" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">
             <span className="settings-row-text">
-              <span className="settings-row-label">BITBACK 디스코드</span>
+              <span className="settings-row-label">Groon 디스코드</span>
               <span className="settings-row-hint">커뮤니티 참여하기</span>
             </span>
             <ExternalLink size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
@@ -553,7 +708,7 @@ export function SettingsScreen({
           <a className="settings-row settings-row--link" href={ALPHAX_URL} target="_blank" rel="noopener noreferrer">
             <span className="settings-row-text">
               <span className="settings-row-label">AlphaX 가입</span>
-              <span className="settings-row-hint">비트백 파트너 링크</span>
+              <span className="settings-row-hint">Groon 파트너 링크 · 초대코드 {ALPHAX_CODE}</span>
             </span>
             <ExternalLink size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
           </a>
@@ -587,6 +742,7 @@ export function SettingsScreen({
         onClose={() => setHistoryOpen(false)}
         now={Date.now()}
       />
+      <ExchangeMissionSheet open={exchangeOpen} onClose={() => setExchangeOpen(false)} />
 
       {confirmOpen ? (
         <div className="confirm-root">

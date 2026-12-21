@@ -4,6 +4,8 @@ import type { FeedItem, SignalItem } from '../lib/types'
 import { cn, fmtPnl } from '../lib/format'
 import { pnlPct } from '../lib/signal'
 import { supabase } from '../lib/supabase'
+import { mergeFollowCount, readLocalFollows, signalScoreWithFollows } from '../lib/follows'
+import { loadFollowCounts, watchSignalFollows } from '../lib/followsApi'
 import { useMarket } from '../hooks/useMarket'
 import { Sheet } from './Sheet'
 import { Segmented } from './Segmented'
@@ -26,6 +28,8 @@ interface RankRow {
   count: number
   closedCount: number
   wins: number
+  /** 이 사람의 타점을 [따라타기]로 따라탄 사람 수 합 (v0.10.0) */
+  followers: number
 }
 
 interface RankingSheetProps {
@@ -44,6 +48,9 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
   const [mode, setMode] = useState<Mode>('all')
   const [remote, setRemote] = useState<SignalItem[] | null>(null)
   const [loading, setLoading] = useState(false)
+  /** 타점 id → 따라타는 중인 인원 (서버) · 내 기기 로컬 원장과 합쳐 보여 준다. */
+  const [followCounts, setFollowCounts] = useState<Record<string, number>>({})
+  const [localFollows, setLocalFollows] = useState<string[]>(() => readLocalFollows())
 
   // Server: up to 1000 recent signals so ranking is not limited to loaded feed.
   useEffect(() => {
@@ -91,6 +98,47 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
     for (const s of signals) if (s.status !== 'closed') ensureTicker(s.instId)
   }, [open, signals, ensureTicker])
 
+  // 따라타기 실시간 카운트 — 랭킹에 올라온 타점 전체(종료 포함)의 인원을 읽는다.
+  useEffect(() => {
+    if (!open) return
+    setLocalFollows(readLocalFollows())
+    const ids = [...new Set(signals.map((s) => s.id))]
+    const key = ids.sort().join(',')
+    if (!key) {
+      setFollowCounts({})
+      return
+    }
+    let alive = true
+    const list = key.split(',')
+    const refresh = () => {
+      void loadFollowCounts(list).then((counts) => {
+        if (!alive) return
+        const next: Record<string, number> = {}
+        for (const id of list) {
+          const value = Math.floor(counts[id] ?? 0)
+          if (value > 0) next[id] = value
+        }
+        setFollowCounts(next)
+      })
+    }
+    refresh()
+    let timer = 0
+    const stop = watchSignalFollows(() => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(refresh, 350)
+    })
+    return () => {
+      alive = false
+      window.clearTimeout(timer)
+      stop()
+    }
+    // signals 는 remote 병합으로 자주 바뀌지 않는다 — id 목록 키로만 구독한다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, signals.map((s) => s.id).sort().join(',')])
+
+  const localFollowSet = useMemo(() => new Set(localFollows), [localFollows])
+  const followersOf = (id: string) => mergeFollowCount(followCounts[id] ?? 0, localFollowSet.has(id))
+
   const rows = useMemo<RankRow[]>(() => {
     const since = period === 'week' ? Date.now() - 7 * 864e5 : period === 'month' ? Date.now() - 30 * 864e5 : 0
     const map = new Map<string, RankRow>()
@@ -100,20 +148,24 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
       if (mode === 'closed' && !closed) continue
       const pnl = pnlPct(s, closed ? s.closePrice : prices[s.instId]?.last)
       if (pnl === null) continue
+      const followers = followersOf(s.id)
       const row = map.get(s.author) ?? {
         author: s.author, avatarUrl: s.authorAvatar ?? null,
         isAdmin: s.authorIsAdmin === true, isMember: null,
-        total: 0, count: 0, closedCount: 0, wins: 0,
+        total: 0, count: 0, closedCount: 0, wins: 0, followers: 0,
       }
-      row.total += pnl
+      // 따라탄 사람 수만큼 같은 수익률을 더해 점수에 반영한다 — 수익률 × (1 + 인원).
+      row.total += signalScoreWithFollows(pnl, followers)
       row.count += 1
+      row.followers += followers
       if (closed) { row.closedCount += 1; if (pnl > 0) row.wins += 1 }
       if (!row.avatarUrl && s.authorAvatar) row.avatarUrl = s.authorAvatar
       if (s.authorIsAdmin) row.isAdmin = true
       map.set(s.author, row)
     }
     return [...map.values()].sort((a, b) => b.total - a.total)
-  }, [signals, period, mode, prices])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signals, period, mode, prices, followCounts, localFollowSet])
 
   // Podium only when there are at least three ranked authors; the list below
   // then starts at 4th place, so nobody is shown twice.
@@ -159,7 +211,7 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
         <Avatar name={row.author} size={32} mine={mine} photo={row.avatarUrl} />
         <span className="rank-main">
           <span className="rank-name">{row.author}{mine ? <span className="me-suffix">(나)</span> : null}<ProfileBadge isAdmin={row.isAdmin} isMember={member} /></span>
-          <span className="rank-sub num">타점 {row.count} · 종료 {row.closedCount}{winRate !== null ? ` · 승률 ${winRate}%` : ''}</span>
+          <span className="rank-sub num">타점 {row.count} · 종료 {row.closedCount}{winRate !== null ? ` · 승률 ${winRate}%` : ''}{row.followers > 0 ? ` · 따라타기 ${row.followers}명` : ''}</span>
         </span>
         <span className={cn('rank-total num', row.total > 0 ? 'up' : row.total < 0 ? 'down' : '')}>{fmtPnl(row.total)}</span>
         {!mine ? (
@@ -220,7 +272,7 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
                       </span>
                       <ProfileBadge isAdmin={row.isAdmin} isMember={profiles[row.author]?.isMember} />
                     </span>
-                    <span className="rank-podium-sub num">타점 {row.count}{winRate !== null ? ` · 승률 ${winRate}%` : ''}</span>
+                    <span className="rank-podium-sub num">타점 {row.count}{winRate !== null ? ` · 승률 ${winRate}%` : ''}{row.followers > 0 ? ` · 따라타기 ${row.followers}명` : ''}</span>
                     <span className={cn('rank-podium-total num', row.total > 0 ? 'up' : row.total < 0 ? 'down' : '')}>{fmtPnl(row.total)}</span>
                     <span className={cn('rank-podium-bar', `rank-podium-bar--${rank}`)}>{rank}</span>
                   </button>
@@ -231,7 +283,7 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
           <div className="rank-list">
             {listed.map((row, i) => rowEl(row, listedStart + i + 1))}
           </div>
-          <p className="rank-note">총 수익률은 타점별 레버리지 반영 수익률 합산이에요. 진행 포함은 현재가 기준입니다.</p>
+          <p className="rank-note">총 수익률은 타점별 레버리지 반영 수익률 합산에 따라타기 인원의 수익률(인원 × 수익률)을 더한 점수예요. 진행 포함은 현재가 기준입니다.</p>
         </>
       )}
     </Sheet>

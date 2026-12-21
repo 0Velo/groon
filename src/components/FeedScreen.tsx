@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ChevronRight, CornerUpLeft, Plus, X } from 'lucide-react'
-import type { FeedItem, QuoteRef, SignalItem, SocketStatus } from '../lib/types'
+import type { FeedItem, QuoteRef, Side, SignalItem, SocketStatus, Ticker } from '../lib/types'
 import { cn, fmtPnl, fmtPrice, precisionFor } from '../lib/format'
 import { usePaper } from '../hooks/usePaper'
 import {
@@ -12,7 +12,7 @@ import {
   type PaperPosition,
 } from '../lib/paper'
 import { saveShareCard, shareCardForPaper, shareCardForSignal } from '../lib/shareCard'
-import { fmtPoints, fmtSignedPoints } from '../lib/predictions'
+import { fmtPoints, fmtSignedPoints, loadPredictionFeed, summarizeBets, todayNet, winStreak } from '../lib/predictions'
 import { copySourceOf, isCopyOf, isOpenSignal } from '../lib/signal'
 import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
 import { baseOf } from '../lib/symbols'
@@ -37,7 +37,7 @@ import { prepareChatImage, type PreparedImage } from '../lib/image'
 import { useProfiles } from '../hooks/useProfiles'
 import type { ProfileTarget } from './ProfileDetailSheet'
 import { SignalManageSheet } from './SignalManageSheet'
-import type { CloseReason } from '../hooks/useFeed'
+import type { CloseReason, SignalDraft } from '../hooks/useFeed'
 import { useSocial } from '../hooks/useSocial'
 import { CommentsSheet } from './CommentsSheet'
 import { OnlineUsersSheet } from './OnlineUsersSheet'
@@ -48,7 +48,22 @@ import { useReactions } from '../hooks/useReactions'
 import { computeGrades } from '../lib/grade'
 import { EventSheet } from './EventSheet'
 import { ComposeSheet } from './ComposeSheet'
+import { ExchangeMissionSheet } from './ExchangeMissionSheet'
 import { TopBar } from './TopBar'
+import { useSignalFollows } from '../hooks/useSignalFollows'
+import { fetchTicker } from '../lib/okx'
+import {
+  buildBragCard,
+  buildPriceCard,
+  buildSignalDraft,
+  isRunnableSlash,
+  parseSlash,
+  resolvePriceCommand,
+  resolveSignalCommand,
+  suggestSlash,
+  type SlashSuggestion,
+} from '../lib/commands'
+import { EXCHANGE_MISSION_TITLE } from '../lib/exchangeMission'
 
 type Filter = 'all' | 'following' | 'signal' | 'chat' | 'poll'
 
@@ -122,6 +137,12 @@ interface FeedScreenProps {
   rankingOpen?: boolean
   onOpenRanking?: () => void
   onCloseRanking?: () => void
+  /** `/자랑` — 오늘 예측 기록을 읽을 내 디스코드 ID. */
+  discordId?: string | null
+  /** `/타점` — 현재 OKX 시세 기준 타점을 바로 게시한다 (App.submitSignal). */
+  onQuickSignal?: (draft: SignalDraft) => void
+  /** `/타점` 인자 누락 — 작성 시트를 열어 종목·방향·레버리지를 프리필한다. */
+  onPrefillSignal?: (prefill: { instId?: string; side?: Side; leverage?: number }) => void
 }
 
 export function FeedScreen({
@@ -160,12 +181,27 @@ export function FeedScreen({
   rankingOpen: rankingOpenProp,
   onOpenRanking: onOpenRankingProp,
   onCloseRanking: onCloseRankingProp,
+  discordId = null,
+  onQuickSignal,
+  onPrefillSignal,
 }: FeedScreenProps) {
   const { prices, ensureTicker } = useMarket()
   const now = useNow()
   const online = useOnline()
   /** 내 모의 따라타기 — 이 기기에 저장되는 종이 포지션. */
   const paper = usePaper()
+  // 타점 카드 [따라타기] 실시간 집계 — 서버 + 로컬 폴백(v0.10.0).
+  const followIds = useMemo(
+    () => [
+      ...new Set(
+        items
+          .filter((item): item is SignalItem => item.kind === 'signal' && isOpenSignal(item))
+          .map((item) => item.id),
+      ),
+    ],
+    [items],
+  )
+  const signalFollows = useSignalFollows(followIds)
   // 피드에 없는(오래된) 타점을 따라타고 있어도 실시간 시세가 붙게.
   useEffect(() => {
     for (const pos of paper.openList) ensureTicker(pos.instId)
@@ -181,6 +217,7 @@ export function FeedScreen({
   const openPaper = (signal: SignalItem) => {
     const created = paper.open(signal)
     if (!created) return
+    signalFollows.markFollowed(signal.id)
     pushToast(`${baseOf(signal.instId)} ${signal.side === 'long' ? '롱' : '숏'} 모의 진입 · 따라타는 중`, 'success')
   }
 
@@ -192,9 +229,18 @@ export function FeedScreen({
     }
     const closed = paper.close(position.id, live)
     if (!closed) return
+    signalFollows.markUnfollowed(closed.signalId)
     const pct = paperPnlPct(closed, closed.closePrice)
     pushToast(`모의 ${paperCloseLabel(closed.closeReason)} · ${fmtPnl(pct)}`, (pct ?? 0) >= 0 ? 'success' : 'info')
   }
+
+  // 예전에 이 기기에서 따라타 둔 모의 포지션도 새 집계 원장에 올린다(동기화).
+  useEffect(() => {
+    for (const position of paper.openList) {
+      if (!signalFollows.isFollowing(position.signalId)) signalFollows.markFollowed(position.signalId)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paper.openList.map((position) => position.signalId).join(',')])
 
   const sharePaper = (position: PaperPosition) => {
     void saveShareCard(shareCardForPaper(position, prices[position.instId]?.last)).then(notifyShare)
@@ -219,7 +265,12 @@ export function FeedScreen({
   const closeRanking = onCloseRankingProp ?? (() => setRankingLocalOpen(false))
   const [onlineOpen, setOnlineOpen] = useState(false)
   const [eventOpen, setEventOpen] = useState(false)
+  const [exchangeOpen, setExchangeOpen] = useState(false)
   const [composeOpen, setComposeOpen] = useState(false)
+  // `/` 슬래시 커맨드 자동완성 (v0.10.0)
+  const [slashIndex, setSlashIndex] = useState(0)
+  const [slashClosed, setSlashClosed] = useState(false)
+  const [slashBusy, setSlashBusy] = useState(false)
   const [newBelow, setNewBelow] = useState(false)
   const social = useSocial(items.map((i) => i.id), name, photo, isAdmin)
   const reactions = useReactions()
@@ -475,12 +526,125 @@ export function FeedScreen({
     }
   }
 
+  /* ---------- `/` 슬래시 커맨드 (v0.10.0) ---------- */
+  const slashSuggestions = useMemo(() => (slashClosed ? [] : suggestSlash(text)), [text, slashClosed])
+  const slashRunnable = useMemo(() => isRunnableSlash(text), [text])
+  const slashActive = slashSuggestions.length > 0 ? Math.min(slashIndex, slashSuggestions.length - 1) : -1
+
+  const applySlashSuggestion = (suggestion: SlashSuggestion) => {
+    setText(suggestion.insert)
+    setSlashIndex(0)
+    setSlashClosed(false)
+    window.requestAnimationFrame(() => {
+      const input = inputRef.current
+      if (!input) return
+      input.focus()
+      try {
+        input.setSelectionRange(suggestion.insert.length, suggestion.insert.length)
+      } catch {
+        /* selection API 미지원 브라우저: 포커스만 */
+      }
+    })
+  }
+
+  const clearComposer = () => {
+    setText('')
+    setSlashClosed(true)
+    if (inputRef.current) inputRef.current.value = ''
+  }
+
+  const resolveLiveTicker = async (instId: string): Promise<Ticker | null> => {
+    ensureTicker(instId)
+    let ticker: Ticker | undefined = prices[instId]
+    if (!ticker?.last) {
+      ticker = (await fetchTicker(instId).catch(() => null)) ?? undefined
+    }
+    return ticker?.last ? ticker : null
+  }
+
+  const runSlashCommand = async (raw: string) => {
+    const parsed = parseSlash(raw)
+    if (parsed.kind === 'unknown') {
+      pushToast('알 수 없는 명령어예요 · /시세 · /타점 · /예측 · /자랑', 'error')
+      return
+    }
+    if (parsed.kind !== 'command' || slashBusy) return
+    setSlashBusy(true)
+    try {
+      if (parsed.command === '시세') {
+        const plan = resolvePriceCommand(parsed.args)
+        if (!plan) {
+          pushToast('종목을 입력해 주세요 · 예: /시세 BTC')
+          return
+        }
+        if (requireAuth()) return
+        clearComposer()
+        const ticker = await resolveLiveTicker(plan.instId)
+        if (!ticker) {
+          pushToast('시세를 불러오지 못했어요', 'error')
+          return
+        }
+        const sent = await onSendChat(buildPriceCard(plan.symbol, ticker))
+        if (!sent) pushToast('시세 카드를 보내지 못했어요', 'error')
+        return
+      }
+      if (parsed.command === '타점') {
+        const plan = resolveSignalCommand(parsed.args)
+        if (!plan.ok || !plan.instId || !plan.side) {
+          clearComposer()
+          onPrefillSignal?.({ instId: plan.instId, side: plan.side, leverage: plan.leverage })
+          return
+        }
+        if (requireAuth()) return
+        clearComposer()
+        const ticker = await resolveLiveTicker(plan.instId)
+        if (!ticker) {
+          pushToast('시세를 불러오지 못했어요', 'error')
+          return
+        }
+        const draft = buildSignalDraft({ instId: plan.instId, side: plan.side, leverage: plan.leverage }, ticker.last)
+        if (!draft) {
+          pushToast('타점을 만들지 못했어요', 'error')
+          return
+        }
+        onQuickSignal?.(draft)
+        return
+      }
+      if (parsed.command === '예측') {
+        clearComposer()
+        onPredict?.()
+        pushToast('5분 예측으로 이동했어요')
+        return
+      }
+      if (parsed.command === '자랑') {
+        if (requireAuth()) return
+        clearComposer()
+        const feed = await loadPredictionFeed(discordId)
+        const bets = feed.mode === 'server' ? feed.bets : []
+        const summary = summarizeBets(bets)
+        const card = buildBragCard({ todayNet: todayNet(bets), hitRate: summary.hitRate, streak: winStreak(bets) })
+        const sent = await onSendChat(card)
+        if (!sent) pushToast('인증 카드를 보내지 못했어요', 'error')
+      }
+    } finally {
+      setSlashBusy(false)
+    }
+  }
+
   /** 전송 버튼·Enter 공용. 입력창은 네트워크 응답을 기다리지 않고 즉시 비운다. */
   const submit = async (event?: React.FormEvent) => {
     event?.preventDefault()
     // 한글 조합 중의 Enter 는 아직 조합 확정 전이다 — 그대로 두고 다음 Enter 를 기다린다.
     if (composingRef.current) return
     const trimmed = text.trim()
+    // `/` 슬래시 명령이면 채팅으로 보내지 않고 명령을 실행한다.
+    if (trimmed.startsWith('/') && !pendingImage) {
+      const slash = parseSlash(trimmed)
+      if (slash.kind !== 'none') {
+        void runSlashCommand(trimmed)
+        return
+      }
+    }
     const image = pendingImage ?? undefined
     if ((!trimmed && !image) || preparingImage) return
     const reply = replyTo
@@ -588,6 +752,17 @@ export function FeedScreen({
         <ChevronRight size={13} strokeWidth={2.4} aria-hidden="true" />
       </button>
 
+      <button
+        type="button"
+        className="event-banner event-banner--mission"
+        onClick={() => setExchangeOpen(true)}
+        aria-label={`${EXCHANGE_MISSION_TITLE} 거래소 미션 안내`}
+      >
+        <b>{EXCHANGE_MISSION_TITLE}</b>
+        <span>· 거래소 미션 · 페이백 25%</span>
+        <ChevronRight size={13} strokeWidth={2.4} aria-hidden="true" />
+      </button>
+
       {/* v0.9.8 시안 v2 — 작성 바는 피드 최상단 (시세 → 활동 → 배너 → 작성 → 목록) */}
       <form
         className="composer compose"
@@ -665,19 +840,52 @@ export function FeedScreen({
                 return
               }
               setText(event.target.value)
+              setSlashIndex(0)
+              setSlashClosed(false)
             }}
             onKeyDown={(event) => {
-              if (event.key !== 'Enter') return
-              if (
-                shouldIgnoreEnterForIme({
-                  key: event.key,
-                  isComposing: event.nativeEvent.isComposing,
-                  keyCode: event.nativeEvent.keyCode,
-                }) || composingRef.current
-              ) {
-                // 한글 IME 조합 확정용 Enter — 전송하지 않고 다음 Enter 를 기다린다.
+              const isEnter = event.key === 'Enter'
+              const imeBlocked =
+                composingRef.current ||
+                event.nativeEvent.isComposing ||
+                (isEnter &&
+                  shouldIgnoreEnterForIme({
+                    key: event.key,
+                    isComposing: event.nativeEvent.isComposing,
+                    keyCode: event.nativeEvent.keyCode,
+                  }))
+              if (imeBlocked) {
+                // 한글 IME 조합 중 — Enter 로 보내지 않고 다음 Enter 를 기다린다.
                 return
               }
+              if (slashSuggestions.length > 0) {
+                if (event.key === 'ArrowDown') {
+                  event.preventDefault()
+                  setSlashIndex((index) => (index + 1) % slashSuggestions.length)
+                  return
+                }
+                if (event.key === 'ArrowUp') {
+                  event.preventDefault()
+                  setSlashIndex((index) => (index - 1 + slashSuggestions.length) % slashSuggestions.length)
+                  return
+                }
+                if (event.key === 'Tab') {
+                  event.preventDefault()
+                  applySlashSuggestion(slashSuggestions[Math.max(0, slashActive)])
+                  return
+                }
+                if (event.key === 'Escape') {
+                  event.preventDefault()
+                  setSlashClosed(true)
+                  return
+                }
+                if (isEnter && !slashRunnable) {
+                  event.preventDefault()
+                  applySlashSuggestion(slashSuggestions[Math.max(0, slashActive)])
+                  return
+                }
+              }
+              if (!isEnter) return
               // 폼 기본 제출 대신 여기서 한 번만 처리해 중복 전송을 막는다.
               event.preventDefault()
               void submit()
@@ -703,7 +911,7 @@ export function FeedScreen({
                 if (stickRef.current) pinToBottom()
               }, 250)
             }}
-            placeholder="타점이나 생각 남기기"
+            placeholder="타점이나 생각 남기기 · / 명령어"
             aria-label="타점이나 생각 남기기"
             enterKeyHint="send"
             maxLength={280}
@@ -712,7 +920,7 @@ export function FeedScreen({
           <button
             type="submit"
             className="send-btn"
-            disabled={(!text.trim() && !pendingImage) || preparingImage}
+            disabled={(!text.trim() && !pendingImage) || preparingImage || slashBusy}
             aria-label="보내기"
             // Keep the input focused: letting mousedown move focus closes the
             // :has(.composer-input:focus) layout (tab bar returns), which shifts
@@ -722,6 +930,25 @@ export function FeedScreen({
             게시
           </button>
         </div>
+        {slashSuggestions.length > 0 ? (
+          <div className="slash-pop" role="listbox" aria-label="명령어 자동완성">
+            {slashSuggestions.map((suggestion, index) => (
+              <button
+                key={suggestion.id}
+                type="button"
+                role="option"
+                aria-selected={index === slashActive}
+                className={cn('slash-item', index === slashActive && 'is-active')}
+                onMouseDown={(event) => event.preventDefault()}
+                onMouseEnter={() => setSlashIndex(index)}
+                onClick={() => applySlashSuggestion(suggestion)}
+              >
+                <span className="slash-item-main">{suggestion.label}</span>
+                {suggestion.hint ? <span className="slash-item-hint">{suggestion.hint}</span> : null}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </form>
 
       <LoadBanner show={!online || stale} onRetry={onRetryLoad} />
@@ -954,6 +1181,7 @@ export function FeedScreen({
                 }
                 copied={copyState.get(item.id)?.mine ?? false}
                 copyCount={copyState.get(item.id)?.count ?? 0}
+                followers={signalFollows.counts[item.id] ?? 0}
                 onShare={() => shareSignal(item)}
                 onPaperShare={
                   paper.openFor(item.id)
@@ -1036,6 +1264,7 @@ export function FeedScreen({
         onOpenProfile={(target) => { closeRanking(); onOpenProfile?.(target) }}
       />
       <EventSheet open={eventOpen} onClose={() => setEventOpen(false)} />
+      <ExchangeMissionSheet open={exchangeOpen} onClose={() => setExchangeOpen(false)} />
       <ComposeSheet
         open={composeOpen}
         onClose={() => setComposeOpen(false)}

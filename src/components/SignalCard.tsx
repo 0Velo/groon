@@ -51,6 +51,8 @@ interface SignalCardProps {
   copied?: boolean
   /** 이 타점을 내 타점으로 올린 사람 수 — 0이면 표시하지 않는다. */
   copyCount?: number
+  /** 이 타점을 [따라타기]로 따라타는 중인 인원 — 0이면 배지를 숨긴다 (v0.10.0). */
+  followers?: number
   /** 인증샷 저장 — 종료된 타점·수익 중인 타점에만 넘긴다. */
   onShare?: () => void
   /** 내 모의 따라타기 티켓의 인증샷 저장. */
@@ -65,7 +67,7 @@ interface SignalCardProps {
   active?: boolean
 }
 
-export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdmin = false, authorIsMember, onOpenProfile, onManage, onOpen, onOpenSource, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onPaper, paper = null, onPaperClose, onCopy, copied = false, copyCount = 0, onShare, onPaperShare, grade = null, reactions, reactionRest, onReact, active = true }: SignalCardProps) {
+export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdmin = false, authorIsMember, onOpenProfile, onManage, onOpen, onOpenSource, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onPaper, paper = null, onPaperClose, onCopy, copied = false, copyCount = 0, followers = 0, onShare, onPaperShare, grade = null, reactions, reactionRest, onReact, active = true }: SignalCardProps) {
   const closed = signal.status === 'closed'
   const sourceAuthor = copySourceOf(signal)
   const live = price?.last
@@ -278,6 +280,13 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
             목표까지 <b className="num">{progressText}</b>
           </span>
         </div>
+
+        {followers > 0 ? (
+          <span className="sig-following" data-following-count={followers}>
+            <span className="sf-dot" aria-hidden="true" />
+            <b className="num">{followers}</b>명 따라타는 중
+          </span>
+        ) : null}
 
         {paper ? (
           <div className="my-follow" data-paper-ticket>
