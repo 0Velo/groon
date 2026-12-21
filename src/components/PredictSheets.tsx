@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { AlertCircle, Check } from 'lucide-react'
 import { cn } from '../lib/format'
 import { Sheet } from './Sheet'
-import { useMarket } from '../hooks/useMarket'
+import { useSolQuote } from '../hooks/useSolQuote'
+import { solFromPoints } from '../lib/solRate'
 import { Segmented, type SegmentOption } from './Segmented'
 import { Toggle } from './Toggle'
 import {
@@ -51,8 +52,7 @@ interface PayoutSheetProps {
 
 export function PayoutSheet({ open, wallet, payouts, onClose, onSubmit }: PayoutSheetProps) {
   const balance = wallet?.points ?? 0
-  const { prices } = useMarket()
-  const solPrice = prices['SOL-USDT-SWAP']?.last ?? null
+  const solQuote = useSolQuote()
   const [address, setAddress] = useState('')
   const [points, setPoints] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -73,11 +73,21 @@ export function PayoutSheet({ open, wallet, payouts, onClose, onSubmit }: Payout
   const amount = Number(points.replace(/[^0-9]/g, ''))
   const validAddress = isSolAddress(address)
   const enoughPoints = amount >= PAYOUT_MIN_POINTS && amount <= balance
-  const canSubmit = validAddress && enoughPoints && eligible && !busy
+  // 환전 수량은 포인트(10P = 1원)로만 검증한다. 화면의 SOL 환산도 같은 시세(solQuote)를 쓴다.
+  const receiveSol = solQuote && enoughPoints ? solFromPoints(amount, solQuote.krw) : 0
+  const canSubmit = validAddress && enoughPoints && receiveSol > 0 && eligible && !busy
 
   const submit = async () => {
     if (!canSubmit) {
-      setError(!validAddress ? PAYOUT_MESSAGE.ADDRESS : amount < PAYOUT_MIN_POINTS ? PAYOUT_MESSAGE.MIN : PAYOUT_MESSAGE.INSUFFICIENT)
+      setError(
+        !validAddress
+          ? PAYOUT_MESSAGE.ADDRESS
+          : amount < PAYOUT_MIN_POINTS
+            ? PAYOUT_MESSAGE.MIN
+            : amount > balance
+              ? PAYOUT_MESSAGE.INSUFFICIENT
+              : 'SOL 시세 불러오는 중이에요. 잠시 뒤 다시 시도해 주세요',
+      )
       return
     }
     setBusy(true)
@@ -163,10 +173,10 @@ export function PayoutSheet({ open, wallet, payouts, onClose, onSubmit }: Payout
       <div className="payout-convert ex-out">
         <div className="lbl">받는 SOL</div>
         <div className="ex-sol num">
-          {amount > 0 && solPrice ? `${((amount / 1000) / solPrice).toFixed(4)} SOL` : '— SOL'}
+          {amount > 0 && solQuote ? `${solFromPoints(amount, solQuote.krw).toFixed(4)} SOL` : '— SOL'}
         </div>
         <div className="ex-rate num">
-          {solPrice ? `1 SOL = ${Math.round(solPrice * 1000).toLocaleString('ko-KR')}P` : 'SOL 시세 불러오는 중'}
+          {solQuote ? `1 SOL = ${solQuote.points.toLocaleString('ko-KR')}P` : 'SOL 시세 불러오는 중'}
         </div>
         <p className="payout-convert-line">
           {amount > 0 ? (

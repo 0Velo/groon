@@ -9,7 +9,8 @@ import type { NotifyKey, PushPermission, Settings } from '../lib/settings'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { MAX_VISIBLE_TIMEFRAMES, MIN_VISIBLE_TIMEFRAMES, TIMEFRAMES } from '../lib/symbols'
 import type { TimeframeKey } from '../lib/types'
-import { useMarket } from '../hooks/useMarket'
+import { useSolQuote } from '../hooks/useSolQuote'
+import { solFromPoints } from '../lib/solRate'
 import { fmtPoints, fmtSignedPoints, loadPredictionFeed, requestPayout, summarizeBets, todayBetCount, todayNet, type MyBet, type PayoutError, type PayoutRequest, type PointWallet } from '../lib/predictions'
 import type { FeedItem } from '../lib/types'
 import { pushToast } from '../lib/toast'
@@ -84,7 +85,7 @@ export function SettingsScreen({
   const [payouts, setPayouts] = useState<PayoutRequest[]>([])
   const [payoutOpen, setPayoutOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
-  const { prices } = useMarket()
+  const solQuote = useSolQuote()
   const discordId = session?.discordId ?? null
 
   const reloadWallet = () => {
@@ -255,12 +256,11 @@ export function SettingsScreen({
           <div className="w-sub">
             {wallet ? (
               (() => {
-                const sol = prices['SOL-USDT-SWAP']?.last
-                const solAmt = sol && sol > 0 ? wallet.points / 1000 / sol : null
+                const solAmt = solQuote ? solFromPoints(wallet.points, solQuote.krw) : null
                 return (
                   <>
                     ≈ <b className="num">{solAmt !== null ? solAmt.toFixed(3) : '—'}</b> SOL{' '}
-                    <span className="muted">· 1 SOL = {sol ? Math.round(sol * 1000).toLocaleString('ko-KR') : '—'}P</span>
+                    <span className="muted">· 1 SOL = {solQuote ? solQuote.points.toLocaleString('ko-KR') : '—'}P</span>
                   </>
                 )
               })()
