@@ -1,0 +1,347 @@
+import { useEffect, useState } from 'react'
+import { Eye, EyeOff, ShieldCheck } from 'lucide-react'
+import { Sheet } from './Sheet'
+import { cn } from '../lib/format'
+import { pushToast } from '../lib/toast'
+import { BLOFIN_READ_ONLY_NOTICE } from '../lib/exchanges/blofin'
+import {
+  CONNECTION_STATUS_LABEL,
+  connectionErrorMessage,
+  connectionStateOf,
+  disconnectBloFinConnection,
+  lastSyncLabelOf,
+  loadExchangeConnections,
+  maskApiKey,
+  saveBloFinConnection,
+  validateBloFinCredentials,
+  type ExchangeConnection,
+} from '../lib/exchanges/blofinConnection'
+
+interface BloFinConnectSheetProps {
+  open: boolean
+  onClose: () => void
+  authed: boolean
+  onRequireLogin?: () => void
+  onConnectionChange?: (connection: ExchangeConnection | null) => void
+  /** 다른 시트(타점 작성 등) 위에 열 때 더 높은 층. */
+  layer?: number
+}
+
+/**
+ * BloFin Read-Only API 연동 바텀시트 (v0.10.1).
+ * 상태: 미연동 / 연동됨 / 해제. 키 원문은 서버에 저장하지 않고 마스킹 라벨만 남긴다.
+ * 실제 체결 동기화는 공식 문서 연결 후 서버에서 이뤄진다 — 가짜 실체결은 만들지 않는다.
+ */
+export function BloFinConnectSheet({
+  open,
+  onClose,
+  authed,
+  onRequireLogin,
+  onConnectionChange,
+  layer = 80,
+}: BloFinConnectSheetProps) {
+  const [connection, setConnection] = useState<ExchangeConnection | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [editing, setEditing] = useState(true)
+  const [apiKey, setApiKey] = useState('')
+  const [secretKey, setSecretKey] = useState('')
+  const [passphrase, setPassphrase] = useState('')
+  const [reveal, setReveal] = useState(false)
+  const [busy, setBusy] = useState<'save' | 'disconnect' | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!open) {
+      setError(null)
+      setApiKey('')
+      setSecretKey('')
+      setPassphrase('')
+      setReveal(false)
+      return
+    }
+    let alive = true
+    setError(null)
+    if (!authed) {
+      setConnection(null)
+      setEditing(true)
+      return
+    }
+    setLoading(true)
+    void loadExchangeConnections().then((list) => {
+      if (!alive) return
+      const found = list.find((item) => item.exchange === 'blofin') ?? null
+      setConnection(found)
+      // 연결됨·해제됨은 상태 카드로 보여 주고, 처음(미연동)만 바로 입력 폼을 연다.
+      setEditing(!found)
+      setLoading(false)
+    })
+    return () => {
+      alive = false
+    }
+  }, [open, authed])
+
+  const state = connectionStateOf(connection)
+  const statusLabel = loading ? '확인 중' : connection ? CONNECTION_STATUS_LABEL[state] : CONNECTION_STATUS_LABEL.unlinked
+  const check = validateBloFinCredentials({ apiKey, secretKey, passphrase })
+  const canSave = authed && check.ok && busy === null && !loading
+
+  const handleSave = async () => {
+    if (busy) return
+    if (!authed) {
+      setError('디스코드 로그인 후 연동할 수 있어요')
+      onRequireLogin?.()
+      return
+    }
+    const verdict = validateBloFinCredentials({ apiKey, secretKey, passphrase })
+    if (!verdict.ok) {
+      setError(verdict.error)
+      return
+    }
+    setBusy('save')
+    setError(null)
+    const result = await saveBloFinConnection({ apiKey, secretKey, passphrase })
+    setBusy(null)
+    if (result.error) {
+      setError(connectionErrorMessage(result.error))
+      return
+    }
+    const saved: ExchangeConnection = result.connection ?? {
+      exchange: 'blofin',
+      status: 'connected',
+      keyLabel: maskApiKey(apiKey),
+      lastSyncAt: null,
+      lastSyncStatus: 'pending',
+      updatedAt: Date.now(),
+    }
+    setConnection(saved)
+    setEditing(false)
+    setApiKey('')
+    setSecretKey('')
+    setPassphrase('')
+    setReveal(false)
+    onConnectionChange?.(saved)
+    pushToast('BloFin 연동 정보를 저장했어요', 'success')
+  }
+
+  const handleDisconnect = async () => {
+    if (busy) return
+    setBusy('disconnect')
+    setError(null)
+    const result = await disconnectBloFinConnection()
+    setBusy(null)
+    if (result.error) {
+      setError(connectionErrorMessage(result.error))
+      return
+    }
+    const next: ExchangeConnection = result.connection ?? {
+      exchange: 'blofin',
+      status: 'disconnected',
+      keyLabel: null,
+      lastSyncAt: null,
+      lastSyncStatus: null,
+      updatedAt: Date.now(),
+    }
+    setConnection(next)
+    setEditing(false)
+    onConnectionChange?.(next)
+    pushToast('BloFin 연동을 해제했어요', 'info')
+  }
+
+  return (
+    <Sheet open={open} title="블로핀 API 연동" onClose={onClose} layer={layer} bodyClassName="bf-body">
+      <div className="bf-sheet" data-bf-sectional={state}>
+        <div className="bf-hero" data-status={state}>
+          <div className="bf-brand">
+            <span className="bf-mark" aria-hidden="true">
+              B
+            </span>
+            <div className="bf-brand-text">
+              <b>BloFin Futures</b>
+              <span>Read-Only API</span>
+            </div>
+            <span className={cn('bf-chip', `is-${state}`)} data-bf-status>
+              {statusLabel}
+            </span>
+          </div>
+          <p className="bf-readonly">
+            <ShieldCheck size={14} strokeWidth={2.2} aria-hidden="true" />
+            {BLOFIN_READ_ONLY_NOTICE}
+          </p>
+        </div>
+
+        {connection && state === 'connected' && !editing ? (
+          <div className="bf-card bf-connected">
+            <div className="bf-kv">
+              <span>API Key</span>
+              <b className="num" data-bf-key-label>
+                {connection.keyLabel ?? '••••••••'}
+              </b>
+            </div>
+            <div className="bf-kv">
+              <span>권한</span>
+              <b>읽기 전용 (READ)</b>
+            </div>
+            <div className="bf-kv">
+              <span>마지막 동기화</span>
+              <b data-bf-sync>{lastSyncLabelOf(connection)}</b>
+            </div>
+            <p className="bf-sync-note">공식 API 문서 연결이 확인되면 체결이 타점으로 자동 반영돼요.</p>
+            <div className="bf-actions">
+              <button
+                type="button"
+                className="bf-btn bf-btn--ghost"
+                onClick={() => {
+                  setError(null)
+                  setEditing(true)
+                }}
+                disabled={busy !== null}
+              >
+                연동 정보 변경
+              </button>
+              <button
+                type="button"
+                className="bf-btn bf-btn--danger"
+                onClick={() => void handleDisconnect()}
+                disabled={busy !== null}
+              >
+                {busy === 'disconnect' ? '해제 중…' : '연동 해제'}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {state === 'disconnected' && !editing ? (
+          <div className="bf-card bf-disconnected">
+            <b>연동이 해제됐어요</b>
+            <span>저장된 키 라벨은 지워졌고, 다시 연동하면 새로 시작합니다.</span>
+            <div className="bf-sync-row">
+              <span>마지막 동기화</span>
+              <b data-bf-sync>{lastSyncLabelOf(connection)}</b>
+            </div>
+            <div className="bf-actions">
+              <button
+                type="button"
+                className="bf-btn bf-btn--ink"
+                onClick={() => {
+                  setError(null)
+                  setEditing(true)
+                }}
+              >
+                다시 연동
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {editing ? (
+          <div className="bf-form">
+            <div className="bf-state-row">
+              <span className="bf-state-label">연동 상태</span>
+              <span className={cn('bf-chip', `is-${state}`)} data-bf-status>
+                {statusLabel}
+              </span>
+            </div>
+
+            <label className="bf-field" htmlFor="bf-api-key">
+              <span>API Key</span>
+              <input
+                id="bf-api-key"
+                className="bf-input"
+                value={apiKey}
+                onChange={(event) => {
+                  setApiKey(event.target.value)
+                  setError(null)
+                }}
+                placeholder="BloFin에서 발급한 API Key"
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+              />
+            </label>
+
+            <label className="bf-field" htmlFor="bf-secret-key">
+              <span>Secret Key</span>
+              <input
+                id="bf-secret-key"
+                className="bf-input"
+                type={reveal ? 'text' : 'password'}
+                value={secretKey}
+                onChange={(event) => {
+                  setSecretKey(event.target.value)
+                  setError(null)
+                }}
+                placeholder="Secret Key"
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+              />
+            </label>
+
+            <label className="bf-field" htmlFor="bf-passphrase">
+              <div className="bf-field-head">
+                <span>Passphrase</span>
+                <button
+                  type="button"
+                  className="bf-reveal"
+                  onClick={() => setReveal((value) => !value)}
+                  aria-label={reveal ? '키 숨기기' : '키 보기'}
+                >
+                  {reveal ? <EyeOff size={13} strokeWidth={2} aria-hidden="true" /> : <Eye size={13} strokeWidth={2} aria-hidden="true" />}
+                  {reveal ? '숨기기' : '보기'}
+                </button>
+              </div>
+              <input
+                id="bf-passphrase"
+                className="bf-input"
+                type={reveal ? 'text' : 'password'}
+                value={passphrase}
+                onChange={(event) => {
+                  setPassphrase(event.target.value)
+                  setError(null)
+                }}
+                placeholder="API 키 생성 시 입력한 Passphrase"
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+              />
+            </label>
+
+            <p className="bf-hint">
+              BloFin API 관리에서 <b>READ</b> 권한만 체크해 발급하세요. 거래·출금 권한은 넣지 마세요. 키 원문은 서버에 저장되지 않고
+              마스킹 라벨만 남습니다.
+            </p>
+
+            {!authed ? <p className="bf-login-note">디스코드 로그인 후 연동할 수 있어요.</p> : null}
+            {error ? (
+              <p className="bf-error" role="alert">
+                {error}
+              </p>
+            ) : null}
+
+            <div className="bf-actions">
+              {connection && state === 'connected' ? (
+                <button type="button" className="bf-btn bf-btn--ghost" onClick={() => setEditing(false)} disabled={busy !== null}>
+                  취소
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="bf-btn bf-btn--ink"
+                onClick={() => void handleSave()}
+                disabled={!canSave}
+              >
+                {busy === 'save' ? '저장 중…' : !authed ? '로그인 후 연동' : state === 'connected' ? '연동 정보 저장' : '연동 저장'}
+              </button>
+            </div>
+            {!connection ? (
+              <div className="bf-sync-row">
+                <span>마지막 동기화</span>
+                <b data-bf-sync>{lastSyncLabelOf(connection)}</b>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </Sheet>
+  )
+}

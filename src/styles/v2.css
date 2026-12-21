@@ -307,13 +307,13 @@ body,
   background: #f7f8fa;
 }
 
-/* ---------- 작성 바 — 피드 최상단 인라인 (v2 .compose) ---------- */
+/* ---------- 작성 바 — 화면 하단 인라인 (.tabbar 바로 위, v0.10.1) ---------- */
 .composer.compose {
   display: block;
   flex: none;
   padding: 8px 16px;
-  border-top: none;
-  border-bottom: 0.5px solid var(--line);
+  border-top: 0.5px solid var(--line);
+  border-bottom: none;
   background: #ffffff;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;

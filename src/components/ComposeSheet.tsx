@@ -1,4 +1,4 @@
-import { BarChart3, ImagePlus, Target } from 'lucide-react'
+import { BarChart3, ImagePlus, ShieldCheck, Target } from 'lucide-react'
 import { Sheet } from './Sheet'
 
 interface ComposeSheetProps {
@@ -10,10 +10,12 @@ interface ComposeSheetProps {
   onPoll: () => void
   /** 사진 첨부 — 파일 선택기를 연다. */
   onAttach?: () => void
+  /** 블로핀 API 연동 — 실체결 타점 배지 안내 시트 (v0.10.1). */
+  onBloFin?: () => void
 }
 
 /** 피드 `＋` 버튼이 여는 올리기 시트 — 타점 올리기 / 투표 만들기 (v0.9.0). */
-export function ComposeSheet({ open, onClose, onSignal, onPoll, onAttach }: ComposeSheetProps) {
+export function ComposeSheet({ open, onClose, onSignal, onPoll, onAttach, onBloFin }: ComposeSheetProps) {
   const pick = (next: () => void) => {
     onClose()
     next()
@@ -47,6 +49,17 @@ export function ComposeSheet({ open, onClose, onSignal, onPoll, onAttach }: Comp
             <span className="compose-choice-text">
               <b>사진 올리기</b>
               <span>차트 캡처나 사진을 피드에 올려요</span>
+            </span>
+          </button>
+        ) : null}
+        {onBloFin ? (
+          <button type="button" className="compose-choice compose-choice--blofin" onClick={() => pick(onBloFin)} aria-label="블로핀 API 연동">
+            <span className="compose-choice-icon" aria-hidden="true">
+              <ShieldCheck size={20} strokeWidth={1.9} />
+            </span>
+            <span className="compose-choice-text">
+              <b>블로핀 API 연동</b>
+              <span>실체결 타점에 <em>실체결 · BloFin</em> 배지를 붙여요</span>
             </span>
           </button>
         ) : null}

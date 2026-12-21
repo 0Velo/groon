@@ -1,5 +1,6 @@
-import { Camera, Check, MoreHorizontal, Trash2 } from 'lucide-react'
+import { Camera, Check, MoreHorizontal, ShieldCheck, Trash2 } from 'lucide-react'
 import type { SignalItem, Ticker } from '../lib/types'
+import { verifiedBadgeOf } from '../lib/exchanges/verified'
 import { cn, clamp, fmtPnl, fmtPrice, precisionFor, timeAgo } from '../lib/format'
 import { baseOf } from '../lib/symbols'
 import { copySourceOf, pnlPct } from '../lib/signal'
@@ -121,6 +122,7 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
   const paperPctTone = paperPct === null ? 'flat' : paperPct > 0.05 ? 'up' : paperPct < -0.05 ? 'down' : 'flat'
   const paperPoints = paper ? paperPnlPoints(paperPct) : null
   const showShare = !!onShare && (closed || (pnl !== null && pnl >= 5))
+  const verified = verifiedBadgeOf(signal)
 
   return (
     // Card is an <article> acting as a button (same pattern as CloseCard), so
@@ -152,6 +154,14 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
         <Avatar name={signal.author} size={40} mine={mine} photo={photo} />
       </button>
       <div className="signal-main">
+      {verified ? (
+        <div className="sig-verified-row">
+          <span className="sig-verified" data-verified-exchange={verified.exchange}>
+            <ShieldCheck size={11} strokeWidth={2.5} aria-hidden="true" />
+            {verified.label}
+          </span>
+        </div>
+      ) : null}
       <div className="sig-head">
         <button
           type="button"

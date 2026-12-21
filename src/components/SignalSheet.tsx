@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ChevronRight, ShieldCheck } from 'lucide-react'
 import type { Side, Ticker } from '../lib/types'
 import { SYMBOLS, baseOf, fallbackPrice } from '../lib/symbols'
 import { cn, fmtInput, fmtPct, fmtPrice, precisionFor, roundTo } from '../lib/format'
@@ -7,6 +8,7 @@ import type { SignalDraft } from '../hooks/useFeed'
 import { fetchTicker } from '../lib/okx'
 import { CoinPicker } from './CoinPicker'
 import { Sheet } from './Sheet'
+import { BloFinConnectSheet } from './BloFinConnectSheet'
 
 interface SignalSheetProps {
   open: boolean
@@ -19,6 +21,9 @@ interface SignalSheetProps {
   prices: Record<string, Ticker>
   onClose: () => void
   onSubmit: (draft: SignalDraft) => void
+  /** 로그인 여부 — 블로핀 API 연동 시트 진입용 (v0.10.1). */
+  authed?: boolean
+  onRequireLogin?: () => void
 }
 
 const LEV_PRESETS = [1, 5, 10, 20, 50, 100]
@@ -27,7 +32,7 @@ function livePrice(prices: Record<string, Ticker>, instId: string): number {
   return prices[instId]?.last ?? fallbackPrice(instId)
 }
 
-export function SignalSheet({ open, initialInstId, initialSide, initialLeverage, prefillKey = 0, prices, onClose, onSubmit }: SignalSheetProps) {
+export function SignalSheet({ open, initialInstId, initialSide, initialLeverage, prefillKey = 0, prices, onClose, onSubmit, authed = false, onRequireLogin }: SignalSheetProps) {
   const [instId, setInstId] = useState(initialInstId)
   const [side, setSide] = useState<Side>('long')
   const [entry, setEntry] = useState('')
@@ -36,6 +41,7 @@ export function SignalSheet({ open, initialInstId, initialSide, initialLeverage,
   const [leverage, setLeverage] = useState(10)
   const [note, setNote] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [blofinOpen, setBlofinOpen] = useState(false)
 
   const pricesRef = useRef(prices)
   pricesRef.current = prices
@@ -327,12 +333,28 @@ export function SignalSheet({ open, initialInstId, initialSide, initialLeverage,
         />
       </div>
 
+      <button type="button" className="bf-signal-entry" onClick={() => setBlofinOpen(true)} aria-label="블로핀 API 연동">
+        <ShieldCheck size={15} strokeWidth={2.1} aria-hidden="true" />
+        <span className="bf-signal-entry-text">
+          <b>블로핀 API 연동</b>
+          <em>실제 체결은 타점 카드에 <span>실체결 · BloFin</span> 배지가 붙어요</em>
+        </span>
+        <ChevronRight size={14} strokeWidth={2} aria-hidden="true" />
+      </button>
+
       <CoinPicker
         open={pickerOpen}
         selected={instId}
         layer={70}
         onClose={() => setPickerOpen(false)}
         onPick={chooseSymbol}
+      />
+      <BloFinConnectSheet
+        open={blofinOpen}
+        onClose={() => setBlofinOpen(false)}
+        authed={authed}
+        onRequireLogin={onRequireLogin}
+        layer={90}
       />
     </Sheet>
   )

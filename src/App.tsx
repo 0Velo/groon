@@ -805,6 +805,8 @@ export default function App() {
           setSharePrefill(null)
         }}
         onSubmit={submitSignal}
+        authed={!!auth.session}
+        onRequireLogin={openAuth}
       />
 
       <PollSheet open={pollOpen} onClose={() => setPollOpen(false)} onSubmit={submitPoll} />

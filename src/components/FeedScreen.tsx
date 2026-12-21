@@ -49,6 +49,7 @@ import { computeGrades } from '../lib/grade'
 import { EventSheet } from './EventSheet'
 import { ComposeSheet } from './ComposeSheet'
 import { ExchangeMissionSheet } from './ExchangeMissionSheet'
+import { BloFinConnectSheet } from './BloFinConnectSheet'
 import { TopBar } from './TopBar'
 import { useSignalFollows } from '../hooks/useSignalFollows'
 import { fetchTicker } from '../lib/okx'
@@ -266,6 +267,7 @@ export function FeedScreen({
   const [onlineOpen, setOnlineOpen] = useState(false)
   const [eventOpen, setEventOpen] = useState(false)
   const [exchangeOpen, setExchangeOpen] = useState(false)
+  const [blofinOpen, setBlofinOpen] = useState(false)
   const [composeOpen, setComposeOpen] = useState(false)
   // `/` 슬래시 커맨드 자동완성 (v0.10.0)
   const [slashIndex, setSlashIndex] = useState(0)
@@ -763,193 +765,6 @@ export function FeedScreen({
         <ChevronRight size={13} strokeWidth={2.4} aria-hidden="true" />
       </button>
 
-      {/* v0.9.8 시안 v2 — 작성 바는 피드 최상단 (시세 → 활동 → 배너 → 작성 → 목록) */}
-      <form
-        className="composer compose"
-        onSubmit={(event) => {
-          void submit(event)
-        }}
-      >
-        {replyTo ? (
-          <div className="reply-bar" role="status">
-            <CornerUpLeft size={13} strokeWidth={2.2} aria-hidden="true" />
-            <span className="reply-bar-text">
-              <b>{replyTo.author}</b>에게 답장
-            </span>
-            <button
-              type="button"
-              className="reply-bar-close"
-              onClick={() => setReplyTo(null)}
-              aria-label="답장 취소"
-            >
-              <X size={13} strokeWidth={2.4} />
-            </button>
-          </div>
-        ) : null}
-        {pendingImage ? (
-          <div className="composer-preview">
-            <img className="composer-preview-img" src={pendingImage.dataUrl} alt="첨부 사진 미리보기" />
-            <span className="composer-preview-name">{pendingImage.name}</span>
-            <button
-              type="button"
-              className="icon-btn icon-btn--sm"
-              onClick={() => setPendingImage(null)}
-              aria-label="첨부 사진 제거"
-            >
-              <X size={15} strokeWidth={2} />
-            </button>
-          </div>
-        ) : null}
-        <div className="composer-row">
-          <button
-            type="button"
-            className="composer-avatar av-hit"
-            onClick={() =>
-              onOpenProfile
-                ? onOpenProfile({ author: name, avatarUrl: photo, isAdmin, mine: true })
-                : undefined
-            }
-            aria-label="내 프로필 보기"
-          >
-            <Avatar name={name} size={40} mine photo={photo} />
-          </button>
-          <button type="button" className="plus-btn" onClick={() => setComposeOpen(true)} aria-label="타점·투표·사진 올리기">
-            <Plus size={22} strokeWidth={1.9} aria-hidden="true" />
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            hidden
-            aria-hidden="true"
-            tabIndex={-1}
-            onChange={(event) => {
-              void pickImage(event.target.files?.[0])
-              event.target.value = ''
-            }}
-          />
-          <input
-            ref={inputRef}
-            className="composer-input"
-            value={text}
-            onChange={(event) => {
-              // 전송 직후 IME 조합이 남긴 글자는 받지 않고 빈 입력창을 지킨다.
-              if (imeClearedRef.current) {
-                event.currentTarget.value = ''
-                setText('')
-                return
-              }
-              setText(event.target.value)
-              setSlashIndex(0)
-              setSlashClosed(false)
-            }}
-            onKeyDown={(event) => {
-              const isEnter = event.key === 'Enter'
-              const imeBlocked =
-                composingRef.current ||
-                event.nativeEvent.isComposing ||
-                (isEnter &&
-                  shouldIgnoreEnterForIme({
-                    key: event.key,
-                    isComposing: event.nativeEvent.isComposing,
-                    keyCode: event.nativeEvent.keyCode,
-                  }))
-              if (imeBlocked) {
-                // 한글 IME 조합 중 — Enter 로 보내지 않고 다음 Enter 를 기다린다.
-                return
-              }
-              if (slashSuggestions.length > 0) {
-                if (event.key === 'ArrowDown') {
-                  event.preventDefault()
-                  setSlashIndex((index) => (index + 1) % slashSuggestions.length)
-                  return
-                }
-                if (event.key === 'ArrowUp') {
-                  event.preventDefault()
-                  setSlashIndex((index) => (index - 1 + slashSuggestions.length) % slashSuggestions.length)
-                  return
-                }
-                if (event.key === 'Tab') {
-                  event.preventDefault()
-                  applySlashSuggestion(slashSuggestions[Math.max(0, slashActive)])
-                  return
-                }
-                if (event.key === 'Escape') {
-                  event.preventDefault()
-                  setSlashClosed(true)
-                  return
-                }
-                if (isEnter && !slashRunnable) {
-                  event.preventDefault()
-                  applySlashSuggestion(slashSuggestions[Math.max(0, slashActive)])
-                  return
-                }
-              }
-              if (!isEnter) return
-              // 폼 기본 제출 대신 여기서 한 번만 처리해 중복 전송을 막는다.
-              event.preventDefault()
-              void submit()
-            }}
-            onCompositionStart={() => {
-              composingRef.current = true
-            }}
-            onCompositionEnd={(event) => {
-              composingRef.current = false
-              // 조합 중이던 글자를 비우고 보낸 직후: IME 가 마지막 글자를 DOM 에
-              // 되살리면 그 글자까지 지워 빈 입력창을 지킨다.
-              if (imeClearedRef.current) {
-                imeClearedRef.current = false
-                if (event.currentTarget.value) {
-                  event.currentTarget.value = ''
-                  setText('')
-                }
-              }
-            }}
-            onFocus={() => {
-              stickRef.current = true
-              window.setTimeout(() => {
-                if (stickRef.current) pinToBottom()
-              }, 250)
-            }}
-            placeholder="타점이나 생각 남기기 · / 명령어"
-            aria-label="타점이나 생각 남기기"
-            enterKeyHint="send"
-            maxLength={280}
-            autoComplete="off"
-          />
-          <button
-            type="submit"
-            className="send-btn"
-            disabled={(!text.trim() && !pendingImage) || preparingImage || slashBusy}
-            aria-label="보내기"
-            // Keep the input focused: letting mousedown move focus closes the
-            // :has(.composer-input:focus) layout (tab bar returns), which shifts
-            // the button mid-tap on Android/Chromium and swallows the tap.
-            onMouseDown={(event) => event.preventDefault()}
-          >
-            게시
-          </button>
-        </div>
-        {slashSuggestions.length > 0 ? (
-          <div className="slash-pop" role="listbox" aria-label="명령어 자동완성">
-            {slashSuggestions.map((suggestion, index) => (
-              <button
-                key={suggestion.id}
-                type="button"
-                role="option"
-                aria-selected={index === slashActive}
-                className={cn('slash-item', index === slashActive && 'is-active')}
-                onMouseDown={(event) => event.preventDefault()}
-                onMouseEnter={() => setSlashIndex(index)}
-                onClick={() => applySlashSuggestion(suggestion)}
-              >
-                <span className="slash-item-main">{suggestion.label}</span>
-                {suggestion.hint ? <span className="slash-item-hint">{suggestion.hint}</span> : null}
-              </button>
-            ))}
-          </div>
-        ) : null}
-      </form>
 
       <LoadBanner show={!online || stale} onRetry={onRetryLoad} />
 
@@ -1205,6 +1020,194 @@ export function FeedScreen({
         )}
       </div>
 
+      {/* v0.10.1 — 작성 바는 화면 하단(.tabbar 바로 위). 슬래시 팝오버는 위쪽으로 열린다. */}
+      <form
+        className="composer compose"
+        onSubmit={(event) => {
+          void submit(event)
+        }}
+      >
+        {replyTo ? (
+          <div className="reply-bar" role="status">
+            <CornerUpLeft size={13} strokeWidth={2.2} aria-hidden="true" />
+            <span className="reply-bar-text">
+              <b>{replyTo.author}</b>에게 답장
+            </span>
+            <button
+              type="button"
+              className="reply-bar-close"
+              onClick={() => setReplyTo(null)}
+              aria-label="답장 취소"
+            >
+              <X size={13} strokeWidth={2.4} />
+            </button>
+          </div>
+        ) : null}
+        {pendingImage ? (
+          <div className="composer-preview">
+            <img className="composer-preview-img" src={pendingImage.dataUrl} alt="첨부 사진 미리보기" />
+            <span className="composer-preview-name">{pendingImage.name}</span>
+            <button
+              type="button"
+              className="icon-btn icon-btn--sm"
+              onClick={() => setPendingImage(null)}
+              aria-label="첨부 사진 제거"
+            >
+              <X size={15} strokeWidth={2} />
+            </button>
+          </div>
+        ) : null}
+        <div className="composer-row">
+          <button
+            type="button"
+            className="composer-avatar av-hit"
+            onClick={() =>
+              onOpenProfile
+                ? onOpenProfile({ author: name, avatarUrl: photo, isAdmin, mine: true })
+                : undefined
+            }
+            aria-label="내 프로필 보기"
+          >
+            <Avatar name={name} size={40} mine photo={photo} />
+          </button>
+          <button type="button" className="plus-btn" onClick={() => setComposeOpen(true)} aria-label="타점·투표·사진 올리기">
+            <Plus size={22} strokeWidth={1.9} aria-hidden="true" />
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            hidden
+            aria-hidden="true"
+            tabIndex={-1}
+            onChange={(event) => {
+              void pickImage(event.target.files?.[0])
+              event.target.value = ''
+            }}
+          />
+          <input
+            ref={inputRef}
+            className="composer-input"
+            value={text}
+            onChange={(event) => {
+              // 전송 직후 IME 조합이 남긴 글자는 받지 않고 빈 입력창을 지킨다.
+              if (imeClearedRef.current) {
+                event.currentTarget.value = ''
+                setText('')
+                return
+              }
+              setText(event.target.value)
+              setSlashIndex(0)
+              setSlashClosed(false)
+            }}
+            onKeyDown={(event) => {
+              const isEnter = event.key === 'Enter'
+              const imeBlocked =
+                composingRef.current ||
+                event.nativeEvent.isComposing ||
+                (isEnter &&
+                  shouldIgnoreEnterForIme({
+                    key: event.key,
+                    isComposing: event.nativeEvent.isComposing,
+                    keyCode: event.nativeEvent.keyCode,
+                  }))
+              if (imeBlocked) {
+                // 한글 IME 조합 중 — Enter 로 보내지 않고 다음 Enter 를 기다린다.
+                return
+              }
+              if (slashSuggestions.length > 0) {
+                if (event.key === 'ArrowDown') {
+                  event.preventDefault()
+                  setSlashIndex((index) => (index + 1) % slashSuggestions.length)
+                  return
+                }
+                if (event.key === 'ArrowUp') {
+                  event.preventDefault()
+                  setSlashIndex((index) => (index - 1 + slashSuggestions.length) % slashSuggestions.length)
+                  return
+                }
+                if (event.key === 'Tab') {
+                  event.preventDefault()
+                  applySlashSuggestion(slashSuggestions[Math.max(0, slashActive)])
+                  return
+                }
+                if (event.key === 'Escape') {
+                  event.preventDefault()
+                  setSlashClosed(true)
+                  return
+                }
+                if (isEnter && !slashRunnable) {
+                  event.preventDefault()
+                  applySlashSuggestion(slashSuggestions[Math.max(0, slashActive)])
+                  return
+                }
+              }
+              if (!isEnter) return
+              // 폼 기본 제출 대신 여기서 한 번만 처리해 중복 전송을 막는다.
+              event.preventDefault()
+              void submit()
+            }}
+            onCompositionStart={() => {
+              composingRef.current = true
+            }}
+            onCompositionEnd={(event) => {
+              composingRef.current = false
+              // 조합 중이던 글자를 비우고 보낸 직후: IME 가 마지막 글자를 DOM 에
+              // 되살리면 그 글자까지 지워 빈 입력창을 지킨다.
+              if (imeClearedRef.current) {
+                imeClearedRef.current = false
+                if (event.currentTarget.value) {
+                  event.currentTarget.value = ''
+                  setText('')
+                }
+              }
+            }}
+            onFocus={() => {
+              stickRef.current = true
+              window.setTimeout(() => {
+                if (stickRef.current) pinToBottom()
+              }, 250)
+            }}
+            placeholder="타점이나 생각 남기기 · / 명령어"
+            aria-label="타점이나 생각 남기기"
+            enterKeyHint="send"
+            maxLength={280}
+            autoComplete="off"
+          />
+          <button
+            type="submit"
+            className="send-btn"
+            disabled={(!text.trim() && !pendingImage) || preparingImage || slashBusy}
+            aria-label="보내기"
+            // Keep the input focused: letting mousedown move focus closes the
+            // :has(.composer-input:focus) layout (tab bar returns), which shifts
+            // the button mid-tap on Android/Chromium and swallows the tap.
+            onMouseDown={(event) => event.preventDefault()}
+          >
+            게시
+          </button>
+        </div>
+        {slashSuggestions.length > 0 ? (
+          <div className="slash-pop" role="listbox" aria-label="명령어 자동완성">
+            {slashSuggestions.map((suggestion, index) => (
+              <button
+                key={suggestion.id}
+                type="button"
+                role="option"
+                aria-selected={index === slashActive}
+                className={cn('slash-item', index === slashActive && 'is-active')}
+                onMouseDown={(event) => event.preventDefault()}
+                onMouseEnter={() => setSlashIndex(index)}
+                onClick={() => applySlashSuggestion(suggestion)}
+              >
+                <span className="slash-item-main">{suggestion.label}</span>
+                {suggestion.hint ? <span className="slash-item-hint">{suggestion.hint}</span> : null}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </form>
+
       {pendingDelete ? (
         <div className="confirm-root">
           <div className="confirm-backdrop" onClick={() => setPendingDelete(null)} aria-hidden="true" />
@@ -1265,11 +1268,18 @@ export function FeedScreen({
       />
       <EventSheet open={eventOpen} onClose={() => setEventOpen(false)} />
       <ExchangeMissionSheet open={exchangeOpen} onClose={() => setExchangeOpen(false)} />
+      <BloFinConnectSheet
+        open={blofinOpen}
+        onClose={() => setBlofinOpen(false)}
+        authed={authed}
+        onRequireLogin={onRequireLogin}
+      />
       <ComposeSheet
         open={composeOpen}
         onClose={() => setComposeOpen(false)}
         onSignal={onShareSignal}
         onPoll={() => onOpenPoll?.()}
+        onBloFin={() => setBlofinOpen(true)}
         onAttach={() => {
           if (onRequireLogin?.()) {
             onGuestAttach?.()

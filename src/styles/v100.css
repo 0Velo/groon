@@ -12,22 +12,25 @@
   z-index: 6;
 }
 
+/* v0.10.1 — 입력 바가 화면 하단으로 옮겨졌으므로 자동완성은 입력 바 위쪽으로 열린다. */
 .slash-pop {
   position: absolute;
   left: 12px;
   right: 12px;
-  top: calc(100% - 2px);
+  bottom: calc(100% + 6px);
+  top: auto;
   z-index: 40;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-height: 248px;
+  max-height: min(248px, 42vh);
   padding: 6px;
   overflow-y: auto;
   border: 0.5px solid var(--line2);
   border-radius: 14px;
   background: #ffffff;
-  box-shadow: 0 12px 30px rgba(9, 9, 11, 0.14);
+  box-shadow: 0 -12px 30px rgba(9, 9, 11, 0.14);
+  transform-origin: bottom center;
 }
 
 .slash-item {

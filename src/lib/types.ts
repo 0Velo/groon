@@ -51,6 +51,12 @@ export interface SignalItem {
   closePrice?: number
   closeReason?: 'manual' | 'tp' | 'sl'
   closedAt?: number
+  /** 실제 거래소 API 연동으로 확인된 체결이면 거래소 id ('blofin') — 수동 타점은 없다 (v0.10.1). */
+  verifiedExchange?: string | null
+  /** 실제 거래소 체결 검증 여부 — true 일 때만 카드에 `실체결 · BloFin` 배지가 붙는다. */
+  isVerifiedTrade?: boolean
+  /** 거래소 체결 ID (중복 업로드 방지용). */
+  exchangeFillId?: string | null
 }
 
 /** A feed poll: 2–4 options, one vote per account, re-tappable to change. */

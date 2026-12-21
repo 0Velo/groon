@@ -27,6 +27,10 @@ export interface FeedRow {
   close_price?: number | string | null
   close_reason?: string | null
   closed_at?: string | null
+  /** v0.10.1 — 실제 거래소 연동 체결 메타 (수동 타점은 null/false). */
+  verified_exchange?: string | null
+  is_verified_trade?: boolean | null
+  exchange_fill_id?: string | null
   created_at: string
 }
 
@@ -97,6 +101,12 @@ export function rowToItem(row: FeedRow): FeedItem | null {
         ? row.close_reason
         : undefined,
     closedAt: row.closed_at ? new Date(row.closed_at).getTime() : undefined,
+  }
+  // 실체결 배지 — 서버가 true 로 표시하고 거래소 id 가 있을 때만 싣는다.
+  if (row.is_verified_trade === true && typeof row.verified_exchange === 'string' && row.verified_exchange.trim()) {
+    item.isVerifiedTrade = true
+    item.verifiedExchange = row.verified_exchange.trim().toLowerCase()
+    item.exchangeFillId = row.exchange_fill_id ?? null
   }
   if (![item.entry, item.tp, item.sl, item.leverage].every((v) => Number.isFinite(v))) return null
   return item

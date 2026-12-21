@@ -15,6 +15,7 @@ import { fmtPoints, fmtSignedPoints, loadPredictionFeed, requestPayout, summariz
 import { DAILY_MISSIONS, kstDayKey, kstDayStart, missionProgressOf, readLocalMissionClaims, writeLocalMissionClaim, type MissionKey } from '../lib/missions'
 import { claimDailyMission, loadPointTransactions, loadTodayMissionClaims, type MissionClaim, type PointTransaction } from '../lib/missionsApi'
 import { ALPHAX_CODE, EXCHANGE_MISSION_TITLE } from '../lib/exchangeMission'
+import { connectionStatusLabel, loadExchangeConnections, type ExchangeConnection } from '../lib/exchanges/blofinConnection'
 import type { FeedItem } from '../lib/types'
 import { pushToast } from '../lib/toast'
 import { cn } from '../lib/format'
@@ -23,6 +24,7 @@ import { Avatar } from './Avatar'
 import { Toggle } from './Toggle'
 import { BetHistorySheet, PayoutSheet } from './PredictSheets'
 import { ExchangeMissionSheet } from './ExchangeMissionSheet'
+import { BloFinConnectSheet } from './BloFinConnectSheet'
 
 const DISCORD_URL = 'https://discord.gg/groon'
 const ALPHAX_URL = 'https://www.alphax.com/partner/A97KvA'
@@ -90,6 +92,8 @@ export function SettingsScreen({
   const [payoutOpen, setPayoutOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [exchangeOpen, setExchangeOpen] = useState(false)
+  const [blofinOpen, setBlofinOpen] = useState(false)
+  const [blofinConn, setBlofinConn] = useState<ExchangeConnection | null>(null)
   // 오늘의 미션 — 서버 수령 기록 · 포인트 내역 · 로컬 폴백 (v0.10.0)
   const [claims, setClaims] = useState<MissionClaim[]>([])
   const [transactions, setTransactions] = useState<PointTransaction[]>([])
@@ -127,6 +131,22 @@ export function SettingsScreen({
       setWallet(feed.mode === 'server' ? feed.wallet : null)
       setBets(feed.mode === 'server' ? feed.bets : [])
       setPayouts(feed.mode === 'server' ? feed.payouts : [])
+    })
+    return () => {
+      alive = false
+    }
+  }, [variant, hidden, discordId])
+
+  useEffect(() => {
+    if (variant !== 'pane' || hidden) return
+    if (!discordId) {
+      setBlofinConn(null)
+      return
+    }
+    let alive = true
+    void loadExchangeConnections().then((list) => {
+      if (!alive) return
+      setBlofinConn(list.find((item) => item.exchange === 'blofin') ?? null)
     })
     return () => {
       alive = false
@@ -488,6 +508,25 @@ export function SettingsScreen({
           <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
         </button>
 
+        <button
+          type="button"
+          className="ex-mission-card ex-connect-card"
+          data-exchange="blofin"
+          onClick={() => setBlofinOpen(true)}
+          aria-label="블로핀 API 연동 설정"
+        >
+          <span className="exm-copy">
+            <span className="exm-kicker">실체결 연동 · {discordId ? connectionStatusLabel(blofinConn) : '미연동'}</span>
+            <span className="exm-title">블로핀 API 연동</span>
+            <span className="exm-sub">
+              {blofinConn?.status === 'connected' && blofinConn.keyLabel
+                ? `${blofinConn.keyLabel} · 체결 조회 전용`
+                : 'Read-Only · 거래·출금 권한 없이 체결 조회만'}
+            </span>
+          </span>
+          <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+        </button>
+
         <div className="sec-head">
           <h3>오늘의 미션</h3>
           <span className="sec-note num">{missionProgress.label}</span>
@@ -712,6 +751,19 @@ export function SettingsScreen({
             </span>
             <ExternalLink size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
           </a>
+          <button
+            type="button"
+            className="settings-row settings-row--link"
+            data-bf-entry
+            onClick={() => setBlofinOpen(true)}
+            aria-label="블로핀 API 연동 설정"
+          >
+            <span className="settings-row-text">
+              <span className="settings-row-label">블로핀 API 연동</span>
+              <span className="settings-row-hint">Read-Only · {discordId ? connectionStatusLabel(blofinConn) : '미연동'}</span>
+            </span>
+            <ChevronRight size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
+          </button>
         </SettingsSection>
 
         <SettingsSection title="앱 정보">
@@ -743,6 +795,13 @@ export function SettingsScreen({
         now={Date.now()}
       />
       <ExchangeMissionSheet open={exchangeOpen} onClose={() => setExchangeOpen(false)} />
+      <BloFinConnectSheet
+        open={blofinOpen}
+        onClose={() => setBlofinOpen(false)}
+        authed={!!session}
+        onRequireLogin={onOpenAuth}
+        onConnectionChange={setBlofinConn}
+      />
 
       {confirmOpen ? (
         <div className="confirm-root">

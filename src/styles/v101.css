@@ -1,0 +1,475 @@
+/* ================================================================ Groon v0.10.1
+ *   ① BloFin Read-Only API 연동 시트 · 지갑/설정/타점 올리기 진입점
+ *   ② 실체결 타점 카드 배지 (`실체결 · BloFin`)
+ *   ③ 멀티 거래소 미션 (AlphaX + BloFin 슬롯 · 라이브일 때만 노출)
+ *   ④ 작성 바 하단 고정 보정 (입력창 위로 열리는 / 자동완성 · 스크롤 패딩)
+ * v100.css 뒤에 마지막으로 import 된다 — 무채·흰 바탕·딥블랙·0.5px 헤어라인 톤 유지.
+ */
+
+/* ---------- ④ 하단 고정 작성 바 보정 ---------- */
+.feed-pane > .feed-list {
+  padding-bottom: 12px;
+  scroll-padding-bottom: 12px;
+}
+
+.feed-pane > .composer.compose {
+  position: relative;
+  z-index: 6;
+}
+
+/* ---------- ② 실체결 타점 배지 ---------- */
+.sig-verified-row {
+  display: flex;
+  margin: -2px 0 5px;
+}
+
+.sig-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 21px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #09090b;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.sig-verified svg {
+  flex: none;
+}
+
+/* ---------- ③ 멀티 거래소 미션 카드 · 시트 ---------- */
+.ex-connect-card {
+  margin-top: 8px;
+}
+
+.exm-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #f2f4f6;
+}
+
+.exm-tab {
+  flex: 1 1 0;
+  height: 36px;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.exm-tab.is-active {
+  background: #09090b;
+  color: #ffffff;
+}
+
+.exm-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 28px 16px;
+  text-align: center;
+}
+
+.exm-empty b {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.exm-empty span {
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+/* ---------- ① BloFin 연동 시트 ---------- */
+.bf-body {
+  padding-bottom: 18px;
+}
+
+.bf-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bf-hero {
+  padding: 16px;
+  border-radius: 16px;
+  background: #09090b;
+  color: #ffffff;
+}
+
+.bf-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bf-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #09090b;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.bf-brand-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.bf-brand-text b {
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.bf-brand-text span {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.bf-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: #f2f4f6;
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.bf-chip.is-connected {
+  background: #ffffff;
+  color: #09090b;
+}
+
+.bf-chip.is-unlinked,
+.bf-chip.is-disconnected {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.bf-readonly {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 0.5px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 12.5px;
+  font-weight: 600;
+  word-break: keep-all;
+}
+
+.bf-readonly svg {
+  flex: none;
+}
+
+.bf-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 0.5px solid var(--line2);
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.bf-kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.bf-kv span {
+  flex: none;
+  color: var(--text-3);
+}
+
+.bf-kv b {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bf-sync-note {
+  margin: 2px 0 0;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.bf-sync-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 0.5px dashed var(--line2);
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.bf-sync-row b {
+  color: var(--text-2);
+  font-weight: 700;
+}
+
+.bf-disconnected > b {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.bf-disconnected > span {
+  color: var(--text-3);
+  font-size: 12.5px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.bf-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bf-state-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px;
+}
+
+.bf-state-label {
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.bf-state-row .bf-chip {
+  background: #f2f4f6;
+  color: var(--text-2);
+}
+
+.bf-state-row .bf-chip.is-connected {
+  background: #09090b;
+  color: #ffffff;
+}
+
+.bf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bf-field > span,
+.bf-field-head span {
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.bf-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bf-reveal {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.bf-input {
+  width: 100%;
+  height: 46px;
+  padding: 0 13px;
+  border: 0.5px solid var(--line2);
+  border-radius: 11px;
+  background: #ffffff;
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.bf-input::placeholder {
+  color: var(--faint);
+  font-weight: 500;
+}
+
+.bf-input:focus {
+  border-color: var(--text);
+  outline: none;
+}
+
+.bf-hint {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+
+.bf-hint b {
+  color: var(--text);
+  font-weight: 800;
+}
+
+.bf-login-note,
+.bf-error {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.bf-login-note {
+  color: var(--text-3);
+}
+
+.bf-error {
+  color: #b42318;
+  font-weight: 700;
+}
+
+.bf-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.bf-btn {
+  flex: 1 1 0;
+  height: 46px;
+  border-radius: 12px;
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.bf-btn:disabled {
+  opacity: 0.42;
+}
+
+.bf-btn--ink {
+  background: var(--cta);
+  color: var(--cta-ink);
+}
+
+.bf-btn--ghost {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 0.5px var(--line2);
+  color: var(--text);
+}
+
+.bf-btn--danger {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 0.5px var(--line2);
+  color: #b42318;
+}
+
+/* 타점 올리기(공유) 시트 안의 연동 진입 줄 */
+.bf-signal-entry {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  margin-top: 2px;
+  padding: 11px 12px;
+  border: 0.5px solid var(--line2);
+  border-radius: 12px;
+  background: #f8f9fb;
+  color: var(--text-2);
+  text-align: left;
+}
+
+.bf-signal-entry > svg:first-child {
+  flex: none;
+}
+
+.bf-signal-entry > svg:last-child {
+  flex: none;
+  color: var(--faint);
+}
+
+.bf-signal-entry-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.bf-signal-entry-text b {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.bf-signal-entry-text em {
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-style: normal;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+.bf-signal-entry-text em span {
+  color: var(--text);
+  font-weight: 800;
+}
+
+/* 올리기 시트의 블로핀 선택지 */
+.compose-choice-text em {
+  color: var(--text);
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+@media (min-width: 1024px) {
+  .feed-pane > .composer.compose {
+    padding: 8px 20px;
+  }
+}
