@@ -16,6 +16,8 @@ export interface ExchangeConnection {
   keyLabel: string | null
   /** BloFin query-apikey 로 확인된 UID — UID 인증 입력란 프리필용 (v0.11.0). */
   uid?: string | null
+  /** 연동 방식 — 수동 Read-Only API 키(manual) / 1클릭 OAuth 브로커(oauth) (v0.12.0). */
+  authType?: 'manual' | 'oauth'
   lastSyncAt: number | null
   lastSyncStatus: 'pending' | 'ok' | 'error' | null
   updatedAt: number
@@ -69,11 +71,13 @@ export function parseExchangeConnection(raw: unknown): ExchangeConnection | null
   const label = row.keyLabel ?? row.key_label
   const uidRaw = row.uid
   const uid = typeof uidRaw === 'string' && uidRaw.trim() ? uidRaw.trim() : typeof uidRaw === 'number' ? String(uidRaw) : null
+  const authRaw = row.authType ?? row.auth_type
   return {
     exchange,
     status,
     keyLabel: typeof label === 'string' && label.trim() ? label.trim() : null,
     ...(uid ? { uid } : {}),
+    authType: authRaw === 'oauth' ? 'oauth' : 'manual',
     lastSyncAt: timeOf(row.lastSyncAt ?? row.last_sync_at),
     lastSyncStatus: syncStatus,
     updatedAt: timeOf(row.updatedAt ?? row.updated_at) ?? 0,

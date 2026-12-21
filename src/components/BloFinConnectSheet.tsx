@@ -10,6 +10,7 @@ import {
   Lock,
   ShieldCheck,
   User,
+  Zap,
 } from 'lucide-react'
 import { Sheet } from './Sheet'
 import { cn } from '../lib/format'
@@ -36,6 +37,14 @@ import {
   validateBloFinCredentials,
   type ExchangeConnection,
 } from '../lib/exchanges/blofinConnection'
+import {
+  BLOFIN_OAUTH_BUTTON_LABEL,
+  BLOFIN_OAUTH_PENDING_MESSAGE,
+  bloFinOAuthErrorMessage,
+  bloFinOAuthNote,
+  isBloFinOAuthConfigured,
+  startBloFinOAuth,
+} from '../lib/exchanges/blofinOAuth'
 
 interface BloFinConnectSheetProps {
   open: boolean
@@ -240,8 +249,10 @@ export function BloFinConnectSheet({
   const [secretKey, setSecretKey] = useState('')
   const [passphrase, setPassphrase] = useState('')
   const [reveal, setReveal] = useState(false)
-  const [busy, setBusy] = useState<'save' | 'disconnect' | null>(null)
+  const [busy, setBusy] = useState<'save' | 'disconnect' | 'oauth' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // v0.12.0 — OAuth 브로커 승인 전에는 버튼을 비활성으로 두고 안내만 보여 준다.
+  const oauthReady = isBloFinOAuthConfigured()
   // 연동됨 상태에서는 가이드를 접어 두고 `발급 방법 보기` 토글로 연다 (v0.10.2).
   const [guideOpen, setGuideOpen] = useState(true)
 
@@ -284,6 +295,29 @@ export function BloFinConnectSheet({
   const canSave = authed && check.ok && busy === null && !loading
   const connectedCard = Boolean(connection && state === 'connected' && !editing)
   const guideVisible = editing || (connectedCard && guideOpen)
+
+  const handleOAuth = async () => {
+    if (busy) return
+    if (!authed) {
+      setError('디스코드 로그인 후 블로핀 1클릭 연결을 할 수 있어요')
+      onRequireLogin?.()
+      return
+    }
+    if (!oauthReady) {
+      setError(BLOFIN_OAUTH_PENDING_MESSAGE)
+      return
+    }
+    setBusy('oauth')
+    setError(null)
+    const result = await startBloFinOAuth({ mode: 'login' })
+    setBusy(null)
+    if (result.error || !result.url) {
+      setError(bloFinOAuthErrorMessage(result.error ?? 'NETWORK'))
+      return
+    }
+    // BloFin OAuth 승인 페이지로 이동 — 돌아온 code·state 는 App 이 blofin-oauth 콜백으로 마무리한다.
+    window.location.assign(result.url)
+  }
 
   const handleSave = async () => {
     if (busy) return
@@ -352,6 +386,24 @@ export function BloFinConnectSheet({
   return (
     <Sheet open={open} title="블로핀 API 연동" onClose={onClose} layer={layer} bodyClassName="bf-body">
       <div className="bf-sheet" data-bf-sectional={state}>
+        {/* v0.12.0 — BloFin OAuth 브로커 1클릭 연결 슬롯 (승인 전 비활성 · 대기 안내) */}
+        <div className="bf-oauth" data-bf-oauth data-bf-oauth-state={oauthReady ? 'ready' : 'pending'}>
+          <button
+            type="button"
+            className="bf-oauth-btn"
+            data-bf-oauth-btn
+            disabled={!oauthReady || busy !== null || loading}
+            aria-disabled={!oauthReady || busy !== null || loading}
+            onClick={() => void handleOAuth()}
+          >
+            <Zap size={14} strokeWidth={2.4} aria-hidden="true" />
+            {busy === 'oauth' ? '이동 중…' : BLOFIN_OAUTH_BUTTON_LABEL}
+          </button>
+          <p className="bf-oauth-note" data-bf-oauth-note>
+            {bloFinOAuthNote(oauthReady)}
+          </p>
+        </div>
+
         <div className="bf-hero" data-status={state}>
           <div className="bf-brand">
             <span className="bf-mark" aria-hidden="true">
@@ -397,7 +449,7 @@ export function BloFinConnectSheet({
             </div>
             <div className="bf-kv">
               <span>권한</span>
-              <b>읽기 전용 (READ)</b>
+              <b>{connection.authType === 'oauth' ? '읽기 전용 (READ) · 1클릭 OAuth' : '읽기 전용 (READ)'}</b>
             </div>
             <div className="bf-kv">
               <span>마지막 동기화</span>

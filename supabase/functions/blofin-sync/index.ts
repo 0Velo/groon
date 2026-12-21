@@ -603,6 +603,9 @@ async function handleConnect(discordId: string, body: Record<string, unknown>): 
       key_label: maskKey(apiKey),
       key_fingerprint: fingerprint,
       uid: uid.slice(0, 64),
+      // v0.12.0 — 수동 Read-Only API 키 연동은 manual · OAuth 연결 표시를 지운다.
+      auth_type: 'manual',
+      oauth_linked_at: null,
       last_sync_at: null,
       last_sync_status: 'pending',
       updated_at: now,

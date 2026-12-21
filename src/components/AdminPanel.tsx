@@ -15,12 +15,15 @@ import {
   type UidVerification,
 } from '../lib/uidVerification'
 import { Sheet } from './Sheet'
+import { BloFinAffiliateDashboard } from './BloFinAffiliateDashboard'
 
 interface AdminPanelProps {
   open: boolean
   items: FeedItem[]
   onClose: () => void
   onDeleteItem: (id: string) => void
+  /** 운영자 세션에서만 true — 내 실적 대시보드(BloFin) 노출 게이트 (v0.12.0). */
+  isAdmin?: boolean
 }
 
 function fmtDate(ms: number | null): string {
@@ -47,7 +50,7 @@ function itemLabel(item: FeedItem): string {
  * email; member emails are additionally protected by RLS (admin-only
  * SELECT on profiles), so non-admins cannot read them via the API.
  */
-export function AdminPanel({ open, items, onClose, onDeleteItem }: AdminPanelProps) {
+export function AdminPanel({ open, items, onClose, onDeleteItem, isAdmin = false }: AdminPanelProps) {
   const [members, setMembers] = useState<MemberProfile[]>([])
   const [counts, setCounts] = useState<{ chat: number; signal: number } | null>(null)
   const [loading, setLoading] = useState(false)
@@ -121,6 +124,11 @@ export function AdminPanel({ open, items, onClose, onDeleteItem }: AdminPanelPro
 
   return (
     <Sheet open={open} title="어드민" tone="black" layer={60} onClose={onClose}>
+      {/* v0.12.0 — 운영자 전용 `내 실적 대시보드` (BloFin 어필리에이트) */}
+      <div className="settings-section" data-admin-affiliate-section>
+        <BloFinAffiliateDashboard isAdmin={isAdmin} />
+      </div>
+
       <div className="settings-section">
         <h2 className="settings-section-title">현황</h2>
         <div className="settings-group">

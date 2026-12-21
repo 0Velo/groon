@@ -5,6 +5,13 @@ import type { QuoteRef, Side, SignalItem, TimeframeKey } from './lib/types'
 import type { PollDraft } from './hooks/useFeed'
 import type { PreparedImage } from './lib/image'
 import { takeOAuthError } from './lib/auth'
+import {
+  bloFinOAuthErrorMessage,
+  bloFinOAuthRedirectError,
+  clearBloFinOAuthCallback,
+  completeBloFinOAuth,
+  peekBloFinOAuthCallback,
+} from './lib/exchanges/blofinOAuth'
 import { DEFAULT_INST } from './lib/symbols'
 import { haptic } from './lib/feedback'
 import type { NotifyKey, PushPermission, Settings } from './lib/settings'
@@ -515,6 +522,31 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // BloFin OAuth 브로커 1클릭 연결 — 승인 후 돌아온 ?oauth=blofin&code=...&state=... 를 서버로 넘겨 마무리한다 (v0.12.0).
+  // 로그인 세션이 복원될 때까지 주소를 지우지 않고 기다린다.
+  const bloFinOAuthHandledRef = useRef(false)
+  useEffect(() => {
+    if (bloFinOAuthHandledRef.current) return
+    const cb = peekBloFinOAuthCallback()
+    if (!cb) return
+    if (cb.error || (!cb.code && cb.errorDescription)) {
+      bloFinOAuthHandledRef.current = true
+      clearBloFinOAuthCallback()
+      notify(bloFinOAuthRedirectError(cb.error ?? 'error', cb.errorDescription), 'error')
+      return
+    }
+    if (!cb.code || !cb.state || !auth.session) return
+    bloFinOAuthHandledRef.current = true
+    clearBloFinOAuthCallback()
+    void completeBloFinOAuth(cb.code, cb.state).then((result) => {
+      if (result.error) {
+        notify(bloFinOAuthErrorMessage(result.error), 'error')
+        return
+      }
+      notify(result.uid ? `블로핀 1클릭 연결 완료 · UID ${result.uid}` : '블로핀 1클릭 연결 완료', 'success')
+    })
+  }, [auth.session, notify])
+
   const handleSignOut = useCallback(() => {
     auth.signOut()
     notify('로그아웃했습니다')
@@ -880,6 +912,7 @@ export default function App() {
       {auth.isAdmin ? (
         <AdminPanel
           open={adminOpen}
+          isAdmin={auth.isAdmin}
           items={feed.items}
           onClose={() => setAdminOpen(false)}
           onDeleteItem={(id) => {

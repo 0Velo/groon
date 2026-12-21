@@ -1,0 +1,539 @@
+/* ================================================================ Groon v0.12.0
+ *   ① BloFinConnectSheet 상단 — OAuth 브로커 1클릭 연결 슬롯 (.bf-oauth)
+ *   ② AdminPanel — 운영자 전용 `내 실적 대시보드` (.baf, 딥블랙 · 미니멀)
+ */
+
+/* ------------------------------ ① OAuth 1클릭 연결 슬롯 */
+
+.bf-oauth {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 0.5px var(--line2);
+}
+
+.bf-oauth-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 44px;
+  border-radius: 12px;
+  background: #09090b;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+.bf-oauth-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.bf-oauth-btn:disabled {
+  background: #f2f4f6;
+  color: var(--text-3);
+  opacity: 1;
+}
+
+.bf-oauth-btn svg {
+  flex: none;
+}
+
+.bf-oauth-note {
+  margin: 0;
+  padding: 0 2px;
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
+  word-break: keep-all;
+}
+
+/* ------------------------------ ② 내 실적 대시보드 (운영자 전용) */
+
+.baf {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 12px;
+  padding: 16px 14px 14px;
+  border-radius: 20px;
+  background: radial-gradient(120% 80% at 50% 0%, #1a1a20 0%, #09090b 62%);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 12px 30px rgba(0, 0, 0, 0.16);
+  color: #ffffff;
+  isolation: isolate;
+}
+
+.baf-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.baf-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.baf-eyebrow {
+  color: rgba(255, 255, 255, 0.46);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.baf-title {
+  margin: 0;
+  color: #ffffff;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.baf-refresh {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: background 0.14s ease, opacity 0.14s ease;
+}
+
+.baf-refresh:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.baf-refresh:disabled {
+  opacity: 0.5;
+}
+
+.baf-spin {
+  animation: baf-spin 0.9s linear infinite;
+}
+
+@keyframes baf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* KPI 2×2 */
+.baf-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.baf-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 12px 11px;
+  border-radius: 14px;
+  background: #141418;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.07);
+}
+
+.baf-kpi--accent {
+  background: linear-gradient(160deg, #10241a 0%, #101418 72%);
+  box-shadow: inset 0 0 0 0.5px rgba(48, 209, 88, 0.3);
+}
+
+.baf-kpi-label {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.baf-kpi-value {
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.baf-kpi-value i {
+  margin: 0 2px;
+  color: rgba(255, 255, 255, 0.3);
+  font-style: normal;
+  font-weight: 700;
+}
+
+.baf-kpi--accent .baf-kpi-value {
+  color: #4be37a;
+}
+
+.baf-kpi-sub {
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+/* 블록 공통 */
+.baf-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 13px 12px 12px;
+  border-radius: 14px;
+  background: #111114;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+}
+
+.baf-block-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.baf-block-title {
+  margin: 0;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.baf-block-meta {
+  min-width: 0;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.38);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.baf-empty {
+  margin: 0;
+  padding: 10px 0 4px;
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* 일별 커미션 막대 차트 */
+.baf-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 108px;
+  padding-top: 2px;
+  overflow: hidden;
+}
+
+.baf-bar-col {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 100%;
+}
+
+.baf-bar-val {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 8px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.baf-bar-track {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 14px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+}
+
+.baf-bar-fill {
+  display: block;
+  width: 100%;
+  border-radius: 4px 4px 2px 2px;
+  background: linear-gradient(180deg, #4be37a 0%, #1f8a44 100%);
+}
+
+.baf-bar-day {
+  flex: none;
+  color: rgba(255, 255, 255, 0.38);
+  font-size: 8.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.baf-daily-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.baf-daily-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 0.5px solid rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 11px;
+}
+
+.baf-daily-day {
+  flex: none;
+  min-width: 78px;
+  color: rgba(255, 255, 255, 0.72);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.baf-daily-val {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.baf-daily-val b {
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.baf-daily-vol {
+  flex: none;
+  color: rgba(255, 255, 255, 0.42);
+  white-space: nowrap;
+}
+
+/* 초대자 TOP 리스트 */
+.baf-top-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.baf-top-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 0;
+  border-top: 0.5px solid rgba(255, 255, 255, 0.06);
+}
+
+.baf-top-row:first-child {
+  padding-top: 2px;
+  border-top: 0;
+}
+
+.baf-top-rank {
+  flex: none;
+  width: 14px;
+  color: rgba(255, 255, 255, 0.38);
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.baf-top-main {
+  display: flex;
+  flex: 1 1 92px;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.baf-top-uid {
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.baf-top-sub {
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.baf-top-metrics {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.baf-top-comm {
+  flex: none;
+  min-width: 54px;
+  color: #4be37a;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.baf-foot {
+  margin: 2px 0 0;
+  color: rgba(255, 255, 255, 0.27);
+  font-size: 9.5px;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+/* 대기 · 에러 · 스켈레톤 */
+.baf-wait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 12px 14px;
+  border-radius: 14px;
+  background: #111114;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.07);
+  text-align: center;
+}
+
+.baf-wait-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.baf-wait-title {
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+
+.baf-wait-sub {
+  color: rgba(255, 255, 255, 0.44);
+  font-size: 11px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.baf-recheck {
+  height: 38px;
+  margin-top: 6px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #09090b;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+.baf-recheck:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.baf-recheck:disabled {
+  opacity: 0.5;
+}
+
+.baf-skeleton {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.baf-skel {
+  display: block;
+  border-radius: 14px;
+  background: linear-gradient(100deg, #141418 30%, #1d1d23 50%, #141418 70%);
+  background-size: 200% 100%;
+  animation: baf-shimmer 1.3s linear infinite;
+}
+
+.baf-skel--kpi {
+  height: 86px;
+}
+
+.baf-skel--chart {
+  grid-column: 1 / -1;
+  height: 132px;
+}
+
+@keyframes baf-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .baf-spin,
+  .baf-skel {
+    animation: none;
+  }
+}
+
+@media (max-width: 359px) {
+  .baf {
+    margin: 0 8px;
+    padding: 14px 11px 12px;
+  }
+
+  .baf-kpi-value {
+    font-size: 17px;
+  }
+
+  .baf-top-metrics {
+    font-size: 9px;
+  }
+}

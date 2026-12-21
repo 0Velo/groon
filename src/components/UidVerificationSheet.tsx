@@ -5,6 +5,7 @@ import { cn } from '../lib/format'
 import { pushToast } from '../lib/toast'
 import type { Session } from '../lib/auth'
 import { loadExchangeConnections } from '../lib/exchanges/blofinConnection'
+import { autoVerifyBloFinAffiliateUid } from '../lib/exchanges/blofinAffiliate'
 import {
   UID_EXCHANGES,
   exchangeLabelOf,
@@ -121,13 +122,23 @@ export function UidVerificationSheet({
     setBusy(true)
     setError(null)
     const result = await submitUidVerification(exchange, uid)
-    setBusy(false)
     if (!result.ok) {
+      setBusy(false)
       setError(uidErrorMessage(result.error))
       return
     }
     const nextUid = normalizeUid(result.uid ?? uid)
-    const nextStatus = result.status ?? 'pending'
+    let nextStatus = result.status ?? 'pending'
+    // v0.12.0 — BloFin 어필리에이트 산하 가입자면 자동 인증(인증 뱃지). 아니면 운영자 수동 승인 폴백.
+    let autoVerified = false
+    if (nextStatus !== 'verified' && exchange === 'blofin') {
+      const auto = await autoVerifyBloFinAffiliateUid(nextUid)
+      if (auto.status === 'verified') {
+        nextStatus = 'verified'
+        autoVerified = true
+      }
+    }
+    setBusy(false)
     setRows((prev) => {
       const rest = prev.filter((item) => item.exchange !== exchange)
       const existing = prev.find((item) => item.exchange === exchange)
@@ -145,7 +156,8 @@ export function UidVerificationSheet({
         },
       ]
     })
-    if (nextStatus === 'verified') pushToast('이미 인증된 거래소예요 · 인증 뱃지 적용됨', 'success')
+    if (autoVerified) pushToast('블로핀 산하 가입자 확인 완료 · 인증 뱃지를 바로 붙였어요', 'success')
+    else if (nextStatus === 'verified') pushToast('이미 인증된 거래소예요 · 인증 뱃지 적용됨', 'success')
     else pushToast(`${exchangeLabelOf(exchange)} UID 인증을 신청했어요 · 운영자 확인 후 뱃지가 붙어요`, 'success')
     onSubmitted?.()
   }

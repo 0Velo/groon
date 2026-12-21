@@ -21,6 +21,10 @@ export interface UidVerification {
   uid: string
   status: UidVerificationStatus
   nickname: string | null
+  /** BloFin 어필리에이트 산하 가입자 조회로 자동 승인됐는지 (v0.12.0). */
+  autoVerified?: boolean
+  matchedDeposit?: number | null
+  matchedVolume?: number | null
   reviewedAt: number | null
   createdAt: number
   updatedAt: number
@@ -93,12 +97,17 @@ export function parseUidVerification(raw: unknown): UidVerification | null {
   const exchange = String(row.exchange ?? '').trim().toLowerCase()
   if (!discordId || !uid || (exchange && exchange !== 'blofin')) return null
   const nicknameRaw = row.requested_nickname ?? row.requestedNickname ?? row.nickname
+  const matchedDeposit = row.matched_deposit ?? row.matchedDeposit
+  const matchedVolume = row.matched_volume ?? row.matchedVolume
   return {
     discordId,
     exchange: 'blofin',
     uid,
     status: statusOf(row.status),
     nickname: nicknameRaw ? String(nicknameRaw) : null,
+    autoVerified: row.auto_verified === true || row.autoVerified === true,
+    matchedDeposit: matchedDeposit === undefined || matchedDeposit === null || matchedDeposit === '' ? null : Number(matchedDeposit),
+    matchedVolume: matchedVolume === undefined || matchedVolume === null || matchedVolume === '' ? null : Number(matchedVolume),
     reviewedAt: timeOf(row.reviewed_at ?? row.reviewedAt),
     createdAt: timeOf(row.created_at ?? row.createdAt) ?? 0,
     updatedAt: timeOf(row.updated_at ?? row.updatedAt) ?? 0,

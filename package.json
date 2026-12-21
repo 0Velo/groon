@@ -1,14 +1,14 @@
 {
   "name": "tcapp",
   "private": true,
-  "version": "0.11.2",
+  "version": "0.12.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "npm run test:chart && npm run test:predictions && npm run test:feed && npm run test:social && npm run test:features && npm run test:v2 && npm run test:sol && npm run test:v100 && npm run test:v101 && npm run test:v102 && npm run test:v103 && npm run test:v104 && npm run test:v110 && npm run test:v112",
+    "test": "npm run test:chart && npm run test:predictions && npm run test:feed && npm run test:social && npm run test:features && npm run test:v2 && npm run test:sol && npm run test:v100 && npm run test:v101 && npm run test:v102 && npm run test:v103 && npm run test:v104 && npm run test:v110 && npm run test:v112 && npm run test:v120",
     "test:chart": "esbuild tests/chart.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/chart.test.mjs --log-level=warning && node node_modules/.cache/chart.test.mjs",
     "test:predictions": "esbuild tests/predictions.test.ts --bundle --platform=node --format=esm --define:import.meta.env={} --outfile=node_modules/.cache/predictions.test.mjs --log-level=warning && node node_modules/.cache/predictions.test.mjs",
     "test:feed": "esbuild tests/feed-scroll.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/feed-scroll.test.mjs --log-level=warning && node node_modules/.cache/feed-scroll.test.mjs",
@@ -22,7 +22,8 @@
     "test:v103": "esbuild tests/v103.test.ts --bundle --platform=node --format=esm --define:import.meta.env={} --outfile=node_modules/.cache/v103.test.mjs --log-level=warning && node node_modules/.cache/v103.test.mjs",
     "test:v104": "esbuild tests/v104.test.ts --bundle --platform=node --format=esm --define:import.meta.env={} --outfile=node_modules/.cache/v104.test.mjs --log-level=warning && node node_modules/.cache/v104.test.mjs",
     "test:v110": "esbuild tests/v110.test.ts --bundle --platform=node --format=esm --define:import.meta.env={} --outfile=node_modules/.cache/v110.test.mjs --log-level=warning && node node_modules/.cache/v110.test.mjs",
-    "test:v112": "esbuild tests/v112.test.ts --bundle --platform=node --format=esm --define:import.meta.env={} --outfile=node_modules/.cache/v112.test.mjs --log-level=warning && node node_modules/.cache/v112.test.mjs"
+    "test:v112": "esbuild tests/v112.test.ts --bundle --platform=node --format=esm --define:import.meta.env={} --outfile=node_modules/.cache/v112.test.mjs --log-level=warning && node node_modules/.cache/v112.test.mjs",
+    "test:v120": "esbuild tests/v120.test.ts --bundle --platform=node --format=esm --define:import.meta.env={} --outfile=node_modules/.cache/v120.test.mjs --log-level=warning && node node_modules/.cache/v120.test.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.7.1",
