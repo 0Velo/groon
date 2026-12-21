@@ -141,7 +141,7 @@ begin
 
       if v_profile is null then
         insert into public.profiles (id, email, nickname)
-        values (v_uid, coalesce(v_email, ''), v_nick);
+        values (v_uid, coalesce(nullif(btrim(coalesce(v_email, '')), ''), v_uid::text || '@discord.local'), v_nick);
       else
         update public.profiles set nickname = v_nick where id = v_uid;
       end if;
