@@ -5,6 +5,7 @@
  * 서버 전용 테이블(exchange_credentials · RLS 차단)에만 보관한다.
  * 브라우저·공개 테이블·응답에는 마스킹 라벨과 지문만 남는다.
  */
+import { FunctionRegion } from '@supabase/supabase-js'
 import { supabase } from '../supabase'
 import { parseBloFinSyncSnapshot, type BloFinSyncSnapshot } from './blofin'
 
@@ -160,11 +161,21 @@ interface EdgeResult {
   payload: Record<string, unknown> | null
 }
 
-/** blofin-sync Edge Function 호출 — JWT 는 supabase-js 가 Authorization 헤더로 붙인다. */
+/**
+ * blofin-sync Edge Function 호출 — JWT 는 supabase-js 가 Authorization 헤더로 붙인다.
+ *
+ * v0.10.5 — 리전 고정(도쿄 ap-northeast-1): 블로핀 openapi 는 한국(서울 리전) 출구 IP 에
+ * HTTP 451(지역 제한)을 돌려줘 키 검증·잔고 조회가 모두 실패한다(2026-12-21 실측 —
+ * us-west-2·ap-northeast-1·ap-southeast-1·eu-central-1 200, ap-northeast-2 만 451).
+ * supabase-js 가 `x-region` 헤더와 `forceFunctionRegion` 쿼리를 붙여 리전을 강제한다.
+ */
 async function invokeBloFinSync(body: Record<string, unknown>): Promise<EdgeResult> {
   if (!supabase) return { error: 'GUEST', payload: null }
   try {
-    const { data, error } = await supabase.functions.invoke('blofin-sync', { body })
+    const { data, error } = await supabase.functions.invoke('blofin-sync', {
+      body,
+      region: FunctionRegion.ApNortheast1,
+    })
     if (error) {
       const context = (error as unknown as { context?: Response }).context
       const status = context?.status ?? 0
