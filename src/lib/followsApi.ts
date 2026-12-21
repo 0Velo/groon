@@ -29,6 +29,9 @@ export async function loadFollowCounts(signalIds: string[]): Promise<Record<stri
 export async function followSignalRemote(signalId: string): Promise<number | null> {
   if (!supabase || !isUuid(signalId)) return null
   try {
+    // 게스트(세션 없음)는 서버 RPC 를 부르지 않는다 — 로컬 원장만으로 1명을 센다.
+    const { data: sessionData } = await supabase.auth.getSession()
+    if (!sessionData.session) return null
     const { data, error } = await supabase.rpc('follow_signal', { p_signal_id: signalId })
     if (error) return null
     const body = (data ?? null) as RpcBody | null
@@ -43,6 +46,8 @@ export async function followSignalRemote(signalId: string): Promise<number | nul
 export async function unfollowSignalRemote(signalId: string): Promise<number | null> {
   if (!supabase || !isUuid(signalId)) return null
   try {
+    const { data: sessionData } = await supabase.auth.getSession()
+    if (!sessionData.session) return null
     const { data, error } = await supabase.rpc('unfollow_signal', { p_signal_id: signalId })
     if (error) return null
     const body = (data ?? null) as RpcBody | null
