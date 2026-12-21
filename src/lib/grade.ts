@@ -11,7 +11,7 @@ export interface MiniGrade {
  * 작성자별 미니 등급.
  *   1. 타점 누적 수익률 상위 1~3위 → `TOP 1` ~ `TOP 3` (딥블랙)
  *   2. 종료 타점 3연속 수익 → `N연승` (헤어라인)
- *   3. 나머지 → `가입회원` (헤어라인)
+ *   3. 그 외 (v0.11.1~) → 등급 없음 (맵에 넣지 않는다 — 일반 유저는 `ProfileBadge`의 `기본`/`인증`만 표시)
  */
 export function computeGrades(items: FeedItem[], prices: Record<string, Ticker>): Map<string, MiniGrade> {
   const signals = items.filter((item): item is SignalItem => item.kind === 'signal')
@@ -48,7 +48,6 @@ export function computeGrades(items: FeedItem[], prices: Record<string, Ticker>)
       else break
     }
     if (streak >= 3) grades.set(author, { label: `${streak}연승`, top: false })
-    else grades.set(author, { label: '가입회원', top: false })
   }
 
   return grades

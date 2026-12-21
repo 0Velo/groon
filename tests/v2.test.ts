@@ -1,9 +1,10 @@
 /* v0.9.8 시안 v2 단위 테스트 — `npm run test:v2`
  *
  *  · 1줄 실시간 활동 띠지 문장 (타점 우선 · 손익/상태 · 빈 피드 안내)
- *  · 닉네임 옆 미니 등급 뱃지 (TOP 1~3 · N연승 · 가입회원)
+ *  · 닉네임 옆 미니 등급 뱃지 (TOP 1~3 · N연승) — 일반 유저는 등급 없음 (v0.11.1)
  *  · 오늘 손익 · 오늘 베팅 수 (지갑 탭 요약 · 오늘의 미션)
  */
+import { readFileSync } from 'node:fs'
 import type { FeedItem, SignalItem, Ticker } from '../src/lib/types'
 import { buildActivityLines } from '../src/lib/activity'
 import { computeGrades } from '../src/lib/grade'
@@ -91,13 +92,21 @@ function signal(overrides: Partial<SignalItem> = {}): SignalItem {
     signal({ id: 'e2', author: '연승왕', status: 'closed', entry: 100, closePrice: 102, leverage: 1, closedAt: now - 20 }),
     signal({ id: 'e3', author: '연승왕', status: 'closed', entry: 100, closePrice: 103, leverage: 1, closedAt: now - 10 }),
     { id: 'e4', kind: 'chat', author: '일반인', text: '안녕', createdAt: now - 5 },
+    // 2연속 수익만 있으면 N연승도, 기본 가입회원 뱃지도 없다
+    signal({ id: 'f1', author: '이연승', status: 'closed', entry: 100, closePrice: 101, leverage: 1, closedAt: now - 30 }),
+    signal({ id: 'f2', author: '이연승', status: 'closed', entry: 100, closePrice: 102, leverage: 1, closedAt: now - 20 }),
   ]
   const grades = computeGrades(items, prices)
   eq('등급 — 1위 C', grades.get('C'), { label: 'TOP 1', top: true })
   eq('등급 — 2위 B', grades.get('B'), { label: 'TOP 2', top: true })
   eq('등급 — 3위 A', grades.get('A'), { label: 'TOP 3', top: true })
   eq('등급 — 3연속 수익은 N연승', grades.get('연승왕'), { label: '3연승', top: false })
-  eq('등급 — 그 외는 가입회원', grades.get('일반인'), { label: '가입회원', top: false })
+  eq('등급 — 일반 유저는 기본 가입회원 뱃지 없음', grades.get('일반인'), undefined)
+  check('등급 — 일반 유저는 맵에 아예 없다', !grades.has('일반인'))
+  eq('등급 — 2연속 수익도 뱃지 없음', grades.get('이연승'), undefined)
+  check('등급 — 가입회원 라벨을 만들지 않는다', [...grades.values()].every((g) => g.label !== '가입회원'))
+  const gradeSrc = readFileSync('src/lib/grade.ts', 'utf8')
+  check('grade.ts — 기본 가입회원 분기 제거', !gradeSrc.includes("label: '가입회원'"))
 }
 
 /* ------------------------------------------------------------ 3. 오늘 손익 · 미션 */
