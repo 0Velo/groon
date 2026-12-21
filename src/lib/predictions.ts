@@ -56,6 +56,8 @@ export {
   summarizeBets,
   recentRounds,
   winStreak,
+  todayNet,
+  todayBetCount,
   type RecentRound,
 } from './predictions/bets'
 
@@ -92,6 +94,8 @@ export {
   createPrediction,
   resolvePrediction,
   loadOpenAutoMarkets,
+  loadRecentPredictionBets,
   watchPredictions,
   watchMyBets,
+  type RecentBetRow,
 } from './predictions/api'

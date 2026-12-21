@@ -3,8 +3,12 @@ import type { SignalItem, Ticker } from '../lib/types'
 import { cn, clamp, fmtPnl, fmtPrice, precisionFor, timeAgo } from '../lib/format'
 import { baseOf } from '../lib/symbols'
 import { copySourceOf, pnlPct } from '../lib/signal'
-import { paperPnlPct, type PaperPosition } from '../lib/paper'
+import { paperPnlPct, paperPnlPoints, type PaperPosition } from '../lib/paper'
+import { fmtSignedPoints } from '../lib/predictions'
 import { ProfileBadge } from './ProfileBadge'
+import { MiniGradeBadge } from './MiniGradeBadge'
+import type { MiniGrade } from '../lib/grade'
+import type { ReactionChip } from '../hooks/useReactions'
 import { Avatar } from './Avatar'
 import { useAnimatedNumber } from '../hooks/useAnimatedNumber'
 import { SocialBar } from './SocialBar'
@@ -49,11 +53,19 @@ interface SignalCardProps {
   copyCount?: number
   /** 인증샷 저장 — 종료된 타점·수익 중인 타점에만 넘긴다. */
   onShare?: () => void
+  /** 내 모의 따라타기 티켓의 인증샷 저장. */
+  onPaperShare?: () => void
+  /** v0.9.8 닉네임 옆 미니 등급 뱃지. */
+  grade?: MiniGrade | null
+  /** v0.9.8 1탭 리액션 알약. */
+  reactions?: ReactionChip[]
+  reactionRest?: string[]
+  onReact?: (emoji: string) => void
   /** 피드 탭이 보일 때만 스파크라인을 불러온다. */
   active?: boolean
 }
 
-export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdmin = false, authorIsMember, onOpenProfile, onManage, onOpen, onOpenSource, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onPaper, paper = null, onPaperClose, onCopy, copied = false, copyCount = 0, onShare, active = true }: SignalCardProps) {
+export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdmin = false, authorIsMember, onOpenProfile, onManage, onOpen, onOpenSource, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onPaper, paper = null, onPaperClose, onCopy, copied = false, copyCount = 0, onShare, onPaperShare, grade = null, reactions, reactionRest, onReact, active = true }: SignalCardProps) {
   const closed = signal.status === 'closed'
   const sourceAuthor = copySourceOf(signal)
   const live = price?.last
@@ -105,6 +117,7 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
   // 내 모의 따라타기 — 실시간 OKX 시세로 계산한 모의 수익률.
   const paperPct = paper ? paperPnlPct(paper, live ?? paper.entry) : null
   const paperPctTone = paperPct === null ? 'flat' : paperPct > 0.05 ? 'up' : paperPct < -0.05 ? 'down' : 'flat'
+  const paperPoints = paper ? paperPnlPoints(paperPct) : null
   const showShare = !!onShare && (closed || (pnl !== null && pnl >= 5))
 
   return (
@@ -148,6 +161,7 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
           }}
         >
           <span className="sig-author">{signal.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
+          <MiniGradeBadge grade={grade} />
           <ProfileBadge isAdmin={authorIsAdmin} isMember={authorIsMember} />
         </button>
         <span className="sig-time">{timeAgo(signal.createdAt, now)}</span>
@@ -264,6 +278,44 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
             목표까지 <b className="num">{progressText}</b>
           </span>
         </div>
+
+        {paper ? (
+          <div className="my-follow" data-paper-ticket>
+            <div className="mf-info">
+              <div className="mf-lbl">내 모의 따라타기</div>
+              <div className={cn('mf-pnl num', paperPctTone)}>{fmtPnl(paperPct)}</div>
+              <div className="mf-sub num">모의 {paperPoints === null ? '—' : fmtSignedPoints(paperPoints)}</div>
+            </div>
+            <div className="mf-btns">
+              {onPaperShare ? (
+                <button
+                  type="button"
+                  className="mf-btn mf-shot"
+                  aria-label="모의 결과 인증샷 저장"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    onPaperShare()
+                  }}
+                >
+                  인증샷
+                </button>
+              ) : null}
+              {onPaperClose ? (
+                <button
+                  type="button"
+                  className="mf-btn mf-close"
+                  aria-label="모의 포지션 종료"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    onPaperClose()
+                  }}
+                >
+                  종료
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
       </div>
 
       <div className="pacts signal-pacts">
@@ -275,6 +327,9 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
             onLike={onLike}
             onComments={onComments}
             onReply={onReply}
+            reactions={reactions}
+            reactionRest={reactionRest}
+            onReact={onReact}
             className="social-bar--card"
           />
         ) : null}
@@ -294,28 +349,9 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
             </button>
           ) : null}
           {paper ? (
-            <>
-              <span
-                className={cn('sig-paper-live', paperPctTone)}
-                aria-label={`내 모의 수익률 ${fmtPnl(paperPct)}`}
-              >
-                <i>내 모의</i>
-                <b className="num">{fmtPnl(paperPct)}</b>
-              </span>
-              {onPaperClose ? (
-                <button
-                  type="button"
-                  className="sig-paper-close"
-                  aria-label="모의 포지션 종료"
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    onPaperClose()
-                  }}
-                >
-                  종료
-                </button>
-              ) : null}
-            </>
+            <span className="follow-btn on sig-follow-btn is-following" aria-pressed="true">
+              따라타는 중
+            </span>
           ) : onPaper ? (
             <button
               type="button"

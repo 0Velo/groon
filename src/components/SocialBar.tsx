@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Heart, MessageCircle, Reply } from 'lucide-react'
 import { cn } from '../lib/format'
+import type { ReactionChip } from '../hooks/useReactions'
 
 interface SocialBarProps {
   likeCount: number
@@ -10,13 +11,33 @@ interface SocialBarProps {
   onComments: () => void
   /** Opens the reply (quote) composer for this message. */
   onReply?: () => void
+  /** v0.9.8 1탭 리액션 알약 — 보여 줄 칩 목록. */
+  reactions?: ReactionChip[]
+  /** `+` 피커에 띄울 나머지 이모지. */
+  reactionRest?: string[]
+  onReact?: (emoji: string) => void
   className?: string
 }
 
-/** Like / comment row. Always plain buttons; the parent is never a <button>. */
-export function SocialBar({ likeCount, liked, commentCount, onLike, onComments, onReply, className }: SocialBarProps) {
+/** Like / comment row + 1탭 리액션 알약. Always plain buttons; the parent is never a <button>. */
+export function SocialBar({
+  likeCount,
+  liked,
+  commentCount,
+  onLike,
+  onComments,
+  onReply,
+  reactions,
+  reactionRest,
+  onReact,
+  className,
+}: SocialBarProps) {
   const [burst, setBurst] = useState(0)
-  const handleLike = () => { if (!liked) setBurst((b) => b + 1); onLike() }
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const handleLike = () => {
+    if (!liked) setBurst((b) => b + 1)
+    onLike()
+  }
   const stop = (fn: () => void) => (event: React.SyntheticEvent) => {
     event.stopPropagation()
     fn()
@@ -68,6 +89,58 @@ export function SocialBar({ likeCount, liked, commentCount, onLike, onComments, 
         <MessageCircle size={15} strokeWidth={2} aria-hidden="true" />
         <span className="num count-roll" key={`comments-${commentCount}`}>{commentCount}</span>
       </button>
+      {onReact && reactions && reactions.length ? (
+        <div className="reacts" role="group" aria-label="리액션">
+          {reactions.map((reaction) => (
+            <button
+              key={reaction.emoji}
+              type="button"
+              className={cn('rx', reaction.mine && 'on')}
+              aria-pressed={reaction.mine}
+              aria-label={`${reaction.emoji} 리액션, ${reaction.count}개`}
+              onClick={stop(() => onReact(reaction.emoji))}
+            >
+              <span className="rx-pill">
+                <span className="rx-e" aria-hidden="true">{reaction.emoji}</span>
+                <span className="rx-c num">{reaction.count}</span>
+              </span>
+            </button>
+          ))}
+          {reactionRest && reactionRest.length ? (
+            <>
+              <button
+                type="button"
+                className="rx-add"
+                aria-label="리액션 추가"
+                aria-expanded={pickerOpen}
+                onClick={stop(() => setPickerOpen((open) => !open))}
+              >
+                <span className="rx-pill" aria-hidden="true">+</span>
+              </button>
+              {pickerOpen ? (
+                <span className="rx-pick">
+                  {reactionRest.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      className="rx rx-opt"
+                      aria-label={`${emoji} 리액션 추가`}
+                      onClick={stop(() => {
+                        onReact(emoji)
+                        setPickerOpen(false)
+                      })}
+                    >
+                      <span className="rx-pill">
+                        <span className="rx-e" aria-hidden="true">{emoji}</span>
+                      </span>
+                    </button>
+                  ))}
+                </span>
+              ) : null}
+            </>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }

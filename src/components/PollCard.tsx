@@ -2,6 +2,9 @@ import { Check, Trash2 } from 'lucide-react'
 import type { PollItem, PollTally } from '../lib/types'
 import { cn, timeAgo } from '../lib/format'
 import { ProfileBadge } from './ProfileBadge'
+import { MiniGradeBadge } from './MiniGradeBadge'
+import type { MiniGrade } from '../lib/grade'
+import type { ReactionChip } from '../hooks/useReactions'
 import { Avatar } from './Avatar'
 import { SocialBar } from './SocialBar'
 
@@ -25,6 +28,10 @@ interface PollCardProps {
   onLike?: () => void
   onComments?: () => void
   onReply?: () => void
+  grade?: MiniGrade | null
+  reactions?: ReactionChip[]
+  reactionRest?: string[]
+  onReact?: (emoji: string) => void
 }
 
 /** 남은 시간을 짧게 — 38분 · 2시간 · 3일. timeAgo 는 미래시각을 '방금'으로 뭉개므로 따로 둔다. */
@@ -53,6 +60,10 @@ export function PollCard({
   onLike,
   onComments,
   onReply,
+  grade = null,
+  reactions,
+  reactionRest,
+  onReact,
 }: PollCardProps) {
   const closed = poll.endsAt !== undefined && poll.endsAt <= now
   const counts = tally?.counts ?? []
@@ -63,92 +74,120 @@ export function PollCard({
   const pctOf = (index: number) => (total > 0 ? Math.round(((counts[index] ?? 0) / total) * 100) : 0)
 
   return (
-    <article data-item-id={poll.id} className={cn('poll-card', closed && 'is-closed')}>
-      <div className="sig-head">
-        <button
-          type="button"
-          className="author-name-btn"
-          aria-label={`${poll.author} 프로필 보기`}
-          onClick={onOpenProfile}
-        >
-          <Avatar name={poll.author} size={36} mine={mine} photo={photo} />
-          <span className="sig-author">{poll.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
-          <ProfileBadge isAdmin={authorIsAdmin} isMember={authorIsMember} />
-        </button>
-        <span className="sig-time">{timeAgo(poll.createdAt, now)}</span>
-        <span className="poll-kind-badge">투표</span>
-        {onDelete ? (
+    <article data-item-id={poll.id} className={cn('poll-card post', closed && 'is-closed')}>
+      <button
+        type="button"
+        className="author-avatar-btn poll-avatar"
+        aria-label={`${poll.author} 프로필 보기`}
+        onClick={onOpenProfile}
+      >
+        <Avatar name={poll.author} size={40} mine={mine} photo={photo} />
+      </button>
+      <div className="poll-main">
+        <div className="sig-head">
           <button
             type="button"
-            className="sig-delete"
-            aria-label="투표 삭제"
-            title="투표 삭제"
-            onClick={onDelete}
+            className="author-name-btn"
+            aria-label={`${poll.author} 프로필 보기`}
+            onClick={onOpenProfile}
           >
-            <Trash2 size={14} strokeWidth={1.9} />
+            <span className="sig-author">{poll.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
+            <MiniGradeBadge grade={grade} />
+            <ProfileBadge isAdmin={authorIsAdmin} isMember={authorIsMember} />
           </button>
-        ) : null}
-      </div>
-
-      <p className="poll-question">{poll.question}</p>
-
-      <div className="poll-options" role={showResults ? 'list' : 'group'} aria-label="투표 항목">
-        {poll.options.map((option, index) => {
-          const pct = pctOf(index)
-          const isMine = myVote === index
-          return showResults ? (
+          <span className="sig-time">{timeAgo(poll.createdAt, now)}</span>
+          <span className="poll-kind-badge">투표</span>
+          {onDelete ? (
             <button
-              key={index}
               type="button"
-              className={cn('poll-option is-result', isMine && 'is-mine')}
-              role="listitem"
-              disabled={closed}
-              aria-label={
-                closed
-                  ? `${option} ${pct}% (마감됨)`
-                  : `${option} ${pct}% — ${isMine ? '내 선택 변경' : '이 항목으로 변경'}`
-              }
-              onClick={() => {
-                if (!closed) onVote(index)
-              }}
+              className="sig-delete"
+              aria-label="투표 삭제"
+              title="투표 삭제"
+              onClick={onDelete}
             >
-              <span className="poll-bar" aria-hidden="true">
-                <span className="poll-bar-fill" style={{ width: `${pct}%` }} />
-              </span>
-              <span className="poll-option-row">
-                <span className="poll-option-text">{option}</span>
-                <span className="poll-option-meta">
-                  {isMine ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : null}
-                  <span className="num">{pct}%</span>
-                </span>
-              </span>
+              <Trash2 size={14} strokeWidth={1.9} />
             </button>
-          ) : (
-            <button
-              key={index}
-              type="button"
-              className="poll-option"
-              role="listitem"
-              aria-label={`${option}에 투표`}
-              onClick={() => onVote(index)}
-            >
-              <span className="poll-option-row">
-                <span className="poll-option-text">{option}</span>
-              </span>
-            </button>
-          )
-        })}
+          ) : null}
+        </div>
+
+        <div className="poll">
+          <p className="poll-question">{poll.question}</p>
+
+          <div className="poll-options" role={showResults ? 'list' : 'group'} aria-label="투표 항목">
+            {poll.options.map((option, index) => {
+              const pct = pctOf(index)
+              const isMine = myVote === index
+              return showResults ? (
+                <button
+                  key={index}
+                  type="button"
+                  className={cn('poll-option popt is-result', isMine && 'is-mine chosen')}
+                  role="listitem"
+                  disabled={closed}
+                  aria-label={
+                    closed
+                      ? `${option} ${pct}% (마감됨)`
+                      : `${option} ${pct}% — ${isMine ? '내 선택 변경' : '이 항목으로 변경'}`
+                  }
+                  onClick={() => {
+                    if (!closed) onVote(index)
+                  }}
+                >
+                  <span className="poll-bar popt-fill" aria-hidden="true">
+                    <span className="poll-bar-fill" style={{ width: `${pct}%` }} />
+                  </span>
+                  <span className="poll-option-row popt-in">
+                    <span className="poll-option-text">{option}</span>
+                    <span className="poll-option-meta">
+                      {isMine ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : null}
+                      <span className="num">{pct}%</span>
+                    </span>
+                  </span>
+                </button>
+              ) : (
+                <button
+                  key={index}
+                  type="button"
+                  className="poll-option popt"
+                  role="listitem"
+                  aria-label={`${option}에 투표`}
+                  onClick={() => onVote(index)}
+                >
+                  <span className="poll-option-row popt-in">
+                    <span className="poll-option-text">{option}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="poll-meta">
+            <span className="poll-foot num" role="status">
+              {total > 0 ? `${total}명 참여` : '아직 표 없음'}
+              {closed ? <span className="poll-closed-label"> · 마감</span> : null}
+              {!closed && poll.endsAt !== undefined ? <span className="poll-ends-label"> · 마감까지 {fmtLeft(poll.endsAt, now)}</span> : null}
+            </span>
+            <span className="myvote">{myVote !== null ? `내 표: ${poll.options[myVote] ?? ''}` : closed ? '' : '눌러서 투표하기'}</span>
+          </div>
+        </div>
+
+        <div className="pacts poll-pacts">
+          {onLike && onComments ? (
+            <SocialBar
+              likeCount={likeCount}
+              liked={liked}
+              commentCount={commentCount}
+              onLike={onLike}
+              onComments={onComments}
+              onReply={onReply}
+              reactions={reactions}
+              reactionRest={reactionRest}
+              onReact={onReact}
+              className="social-bar--card"
+            />
+          ) : null}
+        </div>
       </div>
-
-      <p className="poll-foot num" role="status">
-        {total > 0 ? `${total}명 참여` : '아직 표 없음'}
-        {closed ? <span className="poll-closed-label"> · 마감</span> : null}
-        {!closed && poll.endsAt !== undefined ? <span className="poll-ends-label"> · 마감까지 {fmtLeft(poll.endsAt, now)}</span> : null}
-      </p>
-
-      {onLike && onComments ? (
-        <SocialBar likeCount={likeCount} liked={liked} commentCount={commentCount} onLike={onLike} onComments={onComments} onReply={onReply} className="social-bar--card" />
-      ) : null}
     </article>
   )
 }

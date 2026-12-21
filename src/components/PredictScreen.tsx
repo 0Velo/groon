@@ -13,16 +13,20 @@ import {
   STREAK_BONUSES,
   currentStreakMarkets,
   fmtPoints,
+  fmtSignedPoints,
+  loadRecentPredictionBets,
   milestoneHistory,
   nextStreakGoal,
   recentRounds,
   summarizeBets,
+  todayNet,
   winStreak,
   wonOf,
   type BetError,
   type MyBet,
   type PayoutError,
   type PointWallet,
+  type RecentBetRow,
   type RecentRound,
   type StreakMilestone,
 } from '../lib/predictions'
@@ -30,6 +34,7 @@ import { saveShareCard, shareCardForStreak } from '../lib/shareCard'
 import { LoadBanner } from './LoadBanner'
 import { PredictCard } from './PredictCard'
 import { BetHistorySheet, CreatePredictionSheet, PayoutSheet } from './PredictSheets'
+import { HousePoolSheet } from './HousePoolSheet'
 
 const FILTERS: { value: CategoryFilter; label: string }[] = [
   { value: 'all', label: '전체' },
@@ -57,9 +62,11 @@ interface PredictScreenProps {
   /** 데스크탑에서 채팅으로 돌아가기 */
   onBack: () => void
   onRequireLogin: () => void
+  /** 지금 접속 중인 참여자 수 — 하단 stat-strip '참여자'. */
+  onlineCount?: number | null
 }
 
-export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, notify, onBack, onRequireLogin }: PredictScreenProps) {
+export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, notify, onBack, onRequireLogin, onlineCount = null }: PredictScreenProps) {
   const state = usePredictions(discordId, notify)
   const [payoutOpen, setPayoutOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
@@ -67,6 +74,8 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
   const [roundsOpen, setRoundsOpen] = useState(false)
   const [onlyLive, setOnlyLive] = useState(false)
   const [retrying, setRetrying] = useState(false)
+  const [houseOpen, setHouseOpen] = useState(false)
+  const [recentJoin, setRecentJoin] = useState<RecentBetRow[]>([])
   const online = useOnline()
   const wallet = state.feed?.wallet ?? null
   const bets = state.feed?.bets ?? []
@@ -87,6 +96,32 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
     () => bonuses.filter((bonus) => currentStreakIds.has(bonus.predictionId)).reduce((sum, bonus) => sum + bonus.points, 0),
     [bonuses, currentStreakIds],
   )
+  const todayPnl = useMemo(() => todayNet(bets, state.now), [bets, state.now])
+
+  // 실시간 참여 — 공개 RPC(v096)가 있으면 남의 최근 베팅도 보여 주고, 없으면 내 베팅만 보인다.
+  const openMarketIds = useMemo(
+    () => state.predictions.filter((item) => item.status === 'open').map((item) => item.id),
+    [state.predictions],
+  )
+  const openMarketKey = openMarketIds.join(',')
+  useEffect(() => {
+    if (hidden || !openMarketKey) return
+    let alive = true
+    void loadRecentPredictionBets(openMarketIds, 6).then((rows) => {
+      if (alive) setRecentJoin(rows)
+    })
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hidden, openMarketKey, state.feed?.bets?.length])
+  const joinRowsFor = (predictionId: string): RecentBetRow[] => {
+    const mine: RecentBetRow[] = bets
+      .filter((bet) => bet.predictionId === predictionId)
+      .map((bet) => ({ predictionId, author: '나', side: bet.side, amount: bet.amount, createdAt: bet.createdAt }))
+    const remote = recentJoin.filter((row) => row.predictionId === predictionId)
+    return [...remote, ...mine].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6)
+  }
 
   const shareStreak = () => {
     void saveShareCard(
@@ -296,6 +331,8 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
                   livePrice={instId ? prices[instId]?.last : undefined}
                   active={!hidden}
                   houseSeedBps={config ? config.houseSeedBps : null}
+                  onOpenHouse={() => setHouseOpen(true)}
+                  joinRows={joinRowsFor(prediction.id)}
                   onBet={(item, side, amount) => void placeBet(item, side, amount)}
                   onResolve={(item, outcome) => void resolve(item, outcome)}
                 />
@@ -312,6 +349,23 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
               <span className="predict-more-count num">{hiddenPast}</span>
             </button>
           ) : null}
+        </div>
+
+        <div className="stat-strip">
+          <div>
+            <span>참여자</span>
+            <b className="num">{onlineCount && onlineCount > 0 ? `${onlineCount}명` : '—'}</b>
+          </div>
+          <div>
+            <span>내 적중률</span>
+            <b className="num">{summary.hitRate === null ? '—' : `${summary.hitRate}%`}</b>
+          </div>
+          <div>
+            <span>오늘 수익</span>
+            <b className={cn('num', todayPnl > 0 ? 'up' : todayPnl < 0 ? 'down' : '')}>
+              {todayPnl === 0 ? '0P' : fmtSignedPoints(todayPnl)}
+            </b>
+          </div>
         </div>
 
         {state.mode === 'local' ? (
@@ -336,6 +390,7 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
         onSubmit={payoutError}
       />
       <CreatePredictionSheet open={createOpen} onClose={() => setCreateOpen(false)} onSubmit={createPrediction} />
+      <HousePoolSheet open={houseOpen} onClose={() => setHouseOpen(false)} houseSeedBps={config?.houseSeedBps ?? 2500} />
     </section>
   )
 }
@@ -414,12 +469,6 @@ function WalletCard({
             onClick={onToggleRounds}
           >
             <span className="streak-label">{streak}연승</span>
-            <span className="streak-dots" aria-hidden="true">
-              {Array.from({ length: 5 }, (_, index) => {
-                const state = rounds[index]?.state
-                return <i key={index} className={cn('sdot', state === 'win' ? 'win' : state === 'lose' ? 'loss' : 'empty')} />
-              })}
-            </span>
             <span className="ps-sub">
               최근 5회 <ChevronDown className="streak-caret" size={12} strokeWidth={2.2} aria-hidden="true" />
             </span>
@@ -428,26 +477,24 @@ function WalletCard({
       </div>
 
       {jackpotOn ? (
-        <div className="streak-jackpot" role="group" aria-label="연승 잭팟">
-          <div className="sj-top">
-            <span className="sj-title">연승 잭팟</span>
-            <span className="sj-goal">{streakGoalText(streak)}</span>
-            {streak > 0 ? (
-              <button type="button" className="sj-share" onClick={onShareStreak} aria-label="연승 결과 인증샷 저장">
-                <Camera size={13} strokeWidth={2.2} aria-hidden="true" />
-                인증샷
-              </button>
-            ) : null}
+        <div className="jackpot streak-jackpot" role="group" aria-label="연승 잭팟">
+          <div className="jp-top sj-top">
+            <span className="jp-title sj-title">연승 잭팟</span>
+            <span className="jp-goal sj-goal">{streakGoalText(streak)}</span>
+            <button type="button" className="jp-share sj-share" onClick={onShareStreak} aria-label="연승 결과 인증샷 저장">
+              {streak > 0 ? <Camera size={13} strokeWidth={2.2} aria-hidden="true" /> : null}
+              인증샷
+            </button>
           </div>
-          <div className="sj-chips">
-            <span className={cn('sj-chip', streak >= 3 && 'is-hit')}>
-              <b>3연승</b> +{fmtPoints(STREAK_BONUSES[3])}
+          <div className="jp-chips sj-chips">
+            <span className={cn('jp-chip sj-chip', streak >= 3 && 'is-hit')}>
+              <b>3연승</b> <span className="num">+{fmtPoints(STREAK_BONUSES[3])}</span>
             </span>
-            <span className={cn('sj-chip', streak >= 5 && 'is-hit')}>
-              <b>5연승</b> +{fmtPoints(STREAK_BONUSES[5])}
+            <span className={cn('jp-chip sj-chip', streak >= 5 && 'is-hit')}>
+              <b>5연승</b> <span className="num">+{fmtPoints(STREAK_BONUSES[5])}</span>
             </span>
             {streakBonus > 0 ? (
-              <span className="sj-earned">
+              <span className="jp-earned sj-earned">
                 받은 잭팟 <b className="num">+{fmtPoints(streakBonus)}</b>
               </span>
             ) : null}

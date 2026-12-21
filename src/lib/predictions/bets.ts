@@ -112,3 +112,26 @@ export function summarizeBets(bets: MyBet[]): BetSummary {
   summary.hitRate = decided > 0 ? Math.round((summary.wins / decided) * 100) : null
   return summary
 }
+
+/** 오늘(로컬 자정 이후) 정산된 베팅의 순손익 합 — 지갑·예측 탭의 '오늘 손익'. */
+export function todayNet(bets: MyBet[], now = Date.now()): number {
+  const start = new Date(now)
+  start.setHours(0, 0, 0, 0)
+  const from = start.getTime()
+  let net = 0
+  for (const bet of bets) {
+    if (!bet.settled) continue
+    const at = bet.resolvedAt ?? bet.createdAt
+    if (at < from) continue
+    net += Math.max(0, bet.payout ?? 0) - bet.amount
+  }
+  return net
+}
+
+/** 오늘 베팅한 건수 — 지갑 탭 '오늘의 미션' 판정. */
+export function todayBetCount(bets: MyBet[], now = Date.now(), filter?: (bet: MyBet) => boolean): number {
+  const start = new Date(now)
+  start.setHours(0, 0, 0, 0)
+  const from = start.getTime()
+  return bets.filter((bet) => bet.createdAt >= from && (!filter || filter(bet))).length
+}

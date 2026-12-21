@@ -10,7 +10,8 @@ import { isSupabaseConfigured } from '../lib/supabase'
 import { MAX_VISIBLE_TIMEFRAMES, MIN_VISIBLE_TIMEFRAMES, TIMEFRAMES } from '../lib/symbols'
 import type { TimeframeKey } from '../lib/types'
 import { useMarket } from '../hooks/useMarket'
-import { fmtPoints, loadPredictionFeed, requestPayout, summarizeBets, type MyBet, type PayoutError, type PayoutRequest, type PointWallet } from '../lib/predictions'
+import { fmtPoints, fmtSignedPoints, loadPredictionFeed, requestPayout, summarizeBets, todayBetCount, todayNet, type MyBet, type PayoutError, type PayoutRequest, type PointWallet } from '../lib/predictions'
+import type { FeedItem } from '../lib/types'
 import { pushToast } from '../lib/toast'
 import { cn } from '../lib/format'
 import { ProfileBadge } from './ProfileBadge'
@@ -49,6 +50,9 @@ interface SettingsScreenProps {
   isMember?: boolean | null
   onOpenAdmin?: () => void
   onOpenProfile?: () => void
+  /** 오늘의 미션 판정 — 내가 오늘 올린 타점·투표 확인용. */
+  feedItems?: FeedItem[]
+  myName?: string
 }
 
 export function SettingsScreen({
@@ -70,6 +74,8 @@ export function SettingsScreen({
   isMember = null,
   onOpenAdmin,
   onOpenProfile,
+  feedItems = [],
+  myName = '',
 }: SettingsScreenProps) {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [testing, setTesting] = useState(false)
@@ -200,33 +206,41 @@ export function SettingsScreen({
       ) : null}
 
       <div className="settings-scroll">
-        <div className="settings-account">
+        {/* v0.9.8 시안 v2 지갑 탭 — 프로필 → 딥블랙 지갑 카드 → 오늘의 미션 → 최근 내역 */}
+        <div className="profile">
           {session ? (
-            <button type="button" className="account-photo" onClick={onEditProfile} aria-label="프로필 사진 변경">
-              <Avatar name={session.nickname} size={52} mine photo={photo} />
+            <button type="button" className="av-hit" onClick={onEditProfile} aria-label="프로필 사진 변경">
+              <Avatar name={session.nickname} size={44} mine photo={photo} />
             </button>
           ) : (
-            <span className="account-avatar" aria-hidden="true">
-              <img className="account-avatar-icon" src={userIcon} alt="" width={30} height={30} draggable={false} />
+            <span className="account-avatar av-hit" aria-hidden="true">
+              <img className="account-avatar-icon" src={userIcon} alt="" width={24} height={24} draggable={false} />
             </span>
           )}
-          <div className="account-text">
-            <p className="account-name">
-              {session ? session.nickname : '로그인하지 않았습니다'}
+          <div className="profile-id">
+            <div className="pf-name">
+              {session ? (
+                <button type="button" className="pf-name-btn" onClick={onEditProfile}>
+                  {session.nickname}
+                </button>
+              ) : (
+                <button type="button" className="pf-name-btn" onClick={onOpenAuth}>
+                  로그인하지 않았습니다
+                </button>
+              )}
               {session ? <ProfileBadge isAdmin={isAdmin} isMember={isMember} labeled /> : null}
-            </p>
-            <p className="account-mail">
+            </div>
+            <div className="pf-sub">
               {session
                 ? `Groon 가입 ${Math.max(1, Math.floor((Date.now() - session.createdAt) / 86_400_000) + 1)}일째 · 디스코드 연동`
                 : '디스코드로 로그인하면 닉네임과 설정이 이 기기에 남습니다'}
-            </p>
+            </div>
           </div>
-          {session && !isAdmin ? <span className="account-badge">로그인됨</span> : null}
         </div>
 
-        <div className="wallet-overview">
+        <div className="wallet-main">
           <div className="sec-lbl">내 포인트</div>
-          <div className="ps-num num">
+          <div className="w-num num">
             {wallet ? (
               <>
                 <span>{wallet.points.toLocaleString('ko-KR')}</span>
@@ -238,12 +252,17 @@ export function SettingsScreen({
               </button>
             )}
           </div>
-          <div className="ps-sub">
+          <div className="w-sub">
             {wallet ? (
               (() => {
                 const sol = prices['SOL-USDT-SWAP']?.last
                 const solAmt = sol && sol > 0 ? wallet.points / 1000 / sol : null
-                return `≈ ${solAmt !== null ? solAmt.toFixed(3) : '—'} SOL · 1 SOL = ${sol ? Math.round(sol * 1000).toLocaleString('ko-KR') : '—'}P`
+                return (
+                  <>
+                    ≈ <b className="num">{solAmt !== null ? solAmt.toFixed(3) : '—'}</b> SOL{' '}
+                    <span className="muted">· 1 SOL = {sol ? Math.round(sol * 1000).toLocaleString('ko-KR') : '—'}P</span>
+                  </>
+                )
               })()
             ) : session ? (
               '계정 포인트를 확인하고 있어요'
@@ -251,58 +270,125 @@ export function SettingsScreen({
               '로그인하면 예측 포인트가 보여요'
             )}
           </div>
-          {wallet ? (
-            (() => {
-              const summary = summarizeBets(bets)
-              return (
-                <>
-                  <div className="w-stats">
-                    <div className="w-stat">
-                      <span>예측 손익</span>
-                      <b className={cn('num', summary.net > 0 ? 'up' : summary.net < 0 ? 'down' : '')}>
-                        {summary.net > 0 ? '+' : ''}{fmtPoints(summary.net)}
-                      </b>
-                    </div>
-                    <div className="w-stat">
-                      <span>예측 적중률</span>
-                      <b className="num">{summary.hitRate === null ? '—' : `${Math.round(summary.hitRate)}%`}</b>
-                    </div>
-                  </div>
-                  <div className="w-actions">
-                    <button type="button" className="w-exchange" onClick={() => setPayoutOpen(true)}>
-                      SOL 환전
-                    </button>
-                    <div className="w-pts-right">
-                      <span>내 베팅</span>
-                      <b className="num">{bets.filter((bet) => !bet.settled).length}건 진행 중</b>
-                    </div>
-                  </div>
-                  {bets.length > 0 ? (
-                    <div className="w-recent">
-                      <div className="w-recent-head">
-                        <b>최근 내역</b>
-                        <button type="button" onClick={() => setHistoryOpen(true)}>전체보기</button>
-                      </div>
-                      {bets.slice(0, 3).map((bet) => (
-                        <div className="w-row" key={bet.id}>
-                          <div>
-                            <b>{bet.predictionTitle || '예측 베팅'}</b>
-                            <span>
-                              {bet.side === 'yes' ? bet.yesLabel || '위' : bet.noLabel || '아래'} · {bet.amount.toLocaleString('ko-KR')}P
-                            </span>
-                          </div>
-                          <b className={cn('num', bet.settled ? (bet.payout && bet.payout > bet.amount ? 'up' : 'down') : '')}>
-                            {bet.settled ? `${bet.payout && bet.payout > 0 ? '+' : ''}${(bet.payout ?? 0).toLocaleString('ko-KR')}P` : '진행 중'}
-                          </b>
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
-                </>
-              )
-            })()
-          ) : null}
+          <div className="w-stats">
+            <div className="w-stat">
+              <span>오늘 손익</span>
+              {(() => {
+                const today = todayNet(bets, Date.now())
+                return (
+                  <b className={cn('num', today > 0 ? 'up' : today < 0 ? 'down' : '')}>
+                    {today === 0 ? '0P' : fmtSignedPoints(today)}
+                  </b>
+                )
+              })()}
+            </div>
+            <div className="w-stat">
+              <span>예측 적중률</span>
+              {(() => {
+                const summary = summarizeBets(bets)
+                return <b className="num">{summary.hitRate === null ? '—' : `${summary.hitRate}%`}</b>
+              })()}
+            </div>
+          </div>
+          <div className="w-actions">
+            <button type="button" className="exchange-btn" onClick={() => setPayoutOpen(true)}>
+              SOL 환전
+            </button>
+            <div className="w-mini">
+              예측 포인트
+              <b className="num">{wallet ? fmtPoints(wallet.points) : '—'}</b>
+            </div>
+          </div>
         </div>
+
+        {(() => {
+          const now = Date.now()
+          const start = new Date(now)
+          start.setHours(0, 0, 0, 0)
+          const from = start.getTime()
+          const predictDone =
+            todayBetCount(bets, now, (bet) => bet.autoKind === 'updown5') > 0 || todayBetCount(bets, now) > 0
+          const feedDone = feedItems.some(
+            (item) => item.author === myName && item.createdAt >= from && (item.kind === 'signal' || item.kind === 'poll'),
+          )
+          const missions = [
+            { key: 'predict', title: '5분 예측 1회 참여', done: predictDone },
+            { key: 'feed', title: '타점 또는 투표 1회', done: feedDone },
+          ]
+          const doneCount = missions.filter((m) => m.done).length
+
+          const historyRows: { id: string; title: string; sub: string; right: string; tone: '' | 'up' | 'down' }[] = []
+          for (const bet of bets) {
+            const settled = bet.settled
+            const delta = Math.max(0, bet.payout ?? 0) - bet.amount
+            const at = bet.createdAt
+            const d = new Date(at)
+            const clock = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+            historyRows.push({
+              id: `bet-${bet.id}`,
+              title: bet.predictionTitle || '예측 베팅',
+              sub: `${at >= from ? '오늘' : `${d.getMonth() + 1}.${d.getDate()}`} ${clock} · ${bet.side === 'yes' ? bet.yesLabel || '위' : bet.noLabel || '아래'} ${bet.amount.toLocaleString('ko-KR')}P`,
+              right: settled ? fmtSignedPoints(delta) : '진행 중',
+              tone: settled ? (delta > 0 ? 'up' : delta < 0 ? 'down' : '') : '',
+            })
+          }
+          for (const item of payouts) {
+            const d = new Date(item.createdAt)
+            const clock = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+            historyRows.push({
+              id: `payout-${item.id}`,
+              title: 'SOL 환전',
+              sub: `${item.createdAt >= from ? '오늘' : `${d.getMonth() + 1}.${d.getDate()}`} ${clock} · 환전 신청`,
+              right: `-${fmtPoints(item.points)}`,
+              tone: '',
+            })
+          }
+          historyRows.sort((a, b) => {
+            const ta = bets.find((bet) => `bet-${bet.id}` === a.id)?.createdAt ?? payouts.find((p) => `payout-${p.id}` === a.id)?.createdAt ?? 0
+            const tb = bets.find((bet) => `bet-${bet.id}` === b.id)?.createdAt ?? payouts.find((p) => `payout-${p.id}` === b.id)?.createdAt ?? 0
+            return tb - ta
+          })
+
+          return (
+            <>
+              <div className="sec-head">
+                <h3>오늘의 미션</h3>
+                <span className="sec-note num">{doneCount}/2 완료</span>
+              </div>
+              <div className="missions">
+                {missions.map((mission) => (
+                  <div key={mission.key} className={cn('msn', mission.done && 'done')} data-m={mission.key}>
+                    <span className="mdot" aria-hidden="true" />
+                    <span className="msn-t">{mission.title}</span>
+                    <span className="msn-s">{mission.done ? '완료' : '진행 전'}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="sec-head">
+                <h3>최근 내역</h3>
+                <button type="button" className="text-btn" onClick={() => setHistoryOpen(true)}>
+                  전체보기
+                </button>
+              </div>
+              <div className="hist">
+                {historyRows.length === 0 ? (
+                  <p className="hist-empty">아직 내역이 없어요</p>
+                ) : (
+                  historyRows.slice(0, 5).map((row) => (
+                    <div className="h-row" key={row.id}>
+                      <div className="h-mid">
+                        <div className="h-title">{row.title}</div>
+                        <div className="h-sub num">{row.sub}</div>
+                      </div>
+                      <span className={cn('h-amt num', row.tone)}>{row.right}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </>
+          )
+        })()}
 
         <div className="settings-group settings-group--account">
           {session ? (

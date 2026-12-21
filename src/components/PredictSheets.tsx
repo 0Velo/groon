@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AlertCircle, Check } from 'lucide-react'
 import { cn } from '../lib/format'
 import { Sheet } from './Sheet'
+import { useMarket } from '../hooks/useMarket'
 import { Segmented, type SegmentOption } from './Segmented'
 import { Toggle } from './Toggle'
 import {
@@ -50,6 +51,8 @@ interface PayoutSheetProps {
 
 export function PayoutSheet({ open, wallet, payouts, onClose, onSubmit }: PayoutSheetProps) {
   const balance = wallet?.points ?? 0
+  const { prices } = useMarket()
+  const solPrice = prices['SOL-USDT-SWAP']?.last ?? null
   const [address, setAddress] = useState('')
   const [points, setPoints] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -92,6 +95,7 @@ export function PayoutSheet({ open, wallet, payouts, onClose, onSubmit }: Payout
 
   return (
     <Sheet open={open} title="SOL 환전" tone="black" onClose={onClose} layer={60}>
+      <p className="sheet-desc">보유 포인트를 SOL로 바꿔요 · 수수료 없음</p>
       <div className="payout-balance">
         <span className="payout-balance-label">환전 가능</span>
         <b className="payout-balance-value num">{fmtPoints(balance)}</b>
@@ -135,7 +139,7 @@ export function PayoutSheet({ open, wallet, payouts, onClose, onSubmit }: Payout
         </span>
       </label>
 
-      <div className="payout-chips" role="group" aria-label="환전 금액">
+      <div className="payout-chips ex-presets" role="group" aria-label="환전 금액">
         {[PAYOUT_MIN_POINTS, 100_000, balance].map((chip, index) => {
           const label = index === 2 ? '전체' : `${chip.toLocaleString('ko-KR')}P`
           const disabled = chip < PAYOUT_MIN_POINTS || chip > balance
@@ -156,15 +160,24 @@ export function PayoutSheet({ open, wallet, payouts, onClose, onSubmit }: Payout
         })}
       </div>
 
-      <p className="payout-convert">
-        {amount > 0 ? (
-          <>
-            <b className="num">{amount.toLocaleString('ko-KR')}P</b> → <b className="num">{wonOf(amount).toLocaleString('ko-KR')}원</b>
-          </>
-        ) : (
-          '금액을 입력하면 원화로 바꾼 값이 보입니다'
-        )}
-      </p>
+      <div className="payout-convert ex-out">
+        <div className="lbl">받는 SOL</div>
+        <div className="ex-sol num">
+          {amount > 0 && solPrice ? `${((amount / 1000) / solPrice).toFixed(4)} SOL` : '— SOL'}
+        </div>
+        <div className="ex-rate num">
+          {solPrice ? `1 SOL = ${Math.round(solPrice * 1000).toLocaleString('ko-KR')}P` : 'SOL 시세 불러오는 중'}
+        </div>
+        <p className="payout-convert-line">
+          {amount > 0 ? (
+            <>
+              <b className="num">{amount.toLocaleString('ko-KR')}P</b> → <b className="num">{wonOf(amount).toLocaleString('ko-KR')}원</b>
+            </>
+          ) : (
+            '금액을 입력하면 원화로 바꾼 값이 보입니다'
+          )}
+        </p>
+      </div>
 
       {error ? (
         <p className="payout-error" role="alert">
@@ -180,8 +193,8 @@ export function PayoutSheet({ open, wallet, payouts, onClose, onSubmit }: Payout
         </p>
       ) : null}
 
-      <button type="button" className="primary-btn" disabled={!canSubmit} onClick={() => void submit()}>
-        {busy ? '신청 중…' : '환전 신청'}
+      <button type="button" className="primary-btn ex-confirm" disabled={!canSubmit} onClick={() => void submit()}>
+        {busy ? '신청 중…' : '환전하기'}
       </button>
 
       <div className="payout-history">

@@ -16,6 +16,8 @@ import { DrawingToolbar } from './DrawingToolbar'
 import { LiveBadge } from './LiveBadge'
 import { PriceChart } from './PriceChart'
 import { Sheet } from './Sheet'
+import { QuickPredictCard } from './QuickPredictCard'
+import { HousePoolSheet } from './HousePoolSheet'
 
 function fmtVol(value: number): string {
   if (!isFinite(value)) return '—'
@@ -40,6 +42,10 @@ interface ChartScreenProps {
   onShareSignal?: () => void
   /** 예측 탭으로 — 이 코인에 열린 예측이 있을 때만 pill 이 뜬다. */
   onPredict?: () => void
+  /** 차트 탭 5분 예측 빠른 베팅 — 로그인 상태. */
+  authed?: boolean
+  discordId?: string | null
+  onRequireLogin?: () => void
 }
 
 export function ChartScreen({
@@ -56,11 +62,15 @@ export function ChartScreen({
   onClearSignal,
   onShareSignal,
   onPredict,
+  authed = false,
+  discordId = null,
+  onRequireLogin,
 }: ChartScreenProps) {
   const { prices, status, ensureTicker } = useMarket()
   const [pickerOpen, setPickerOpen] = useState(false)
   const [tfOpen, setTfOpen] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(false)
+  const [houseOpen, setHouseOpen] = useState(false)
   const prediction = usePredictionShortcut(instId)
   // 차트 아래 호가 압력(매수·매도 잔량) + 펀딩비 — OKX REST 6초 갱신.
   const depth = useMarketDepth(instId, !hidden)
@@ -255,6 +265,7 @@ export function ChartScreen({
         ) : null}
       </header>
 
+      <div className="chart-scroll">
       <div className="chart-body">
         <div className="legend">
           {showEma ? (
@@ -326,6 +337,7 @@ export function ChartScreen({
           <span className="chart-source">OKX 무기한 · {tfLabel}</span>
           <LiveBadge status={status} />
         </div>
+        <div className="chart-hint">차트를 누르거나 드래그해 시점별 가격 보기</div>
       </div>
 
       <div className="chart-extra">
@@ -371,6 +383,18 @@ export function ChartScreen({
             </b>
           </div>
         </div>
+
+        <QuickPredictCard
+          instId={instId}
+          active={!hidden}
+          authed={authed}
+          discordId={discordId}
+          onRequireLogin={onRequireLogin ?? (() => undefined)}
+          onOpenPredict={onPredict}
+          onOpenHouse={() => setHouseOpen(true)}
+        />
+      </div>
+
       </div>
 
       {state !== 'error' ? (
@@ -415,6 +439,7 @@ export function ChartScreen({
         <p className="sheet-hint">차트에 보일 타임프레임은 설정에서 3~8개까지 고를 수 있어요.</p>
       </Sheet>
       <CoinPicker open={pickerOpen} selected={instId} onClose={() => setPickerOpen(false)} onPick={onSymbol} />
+      <HousePoolSheet open={houseOpen} onClose={() => setHouseOpen(false)} />
     </section>
   )
 }

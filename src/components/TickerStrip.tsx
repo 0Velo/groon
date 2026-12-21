@@ -6,10 +6,11 @@ interface TickerStripProps {
   onOpenSymbol?: (instId: string) => void
 }
 
+// 시안 v2 순서 — BTC · SOL · ETH
 const STRIP = [
   { instId: 'BTC-USDT-SWAP', base: 'BTC' },
-  { instId: 'ETH-USDT-SWAP', base: 'ETH' },
   { instId: 'SOL-USDT-SWAP', base: 'SOL' },
+  { instId: 'ETH-USDT-SWAP', base: 'ETH' },
 ]
 
 function compactPrice(value: number): string {

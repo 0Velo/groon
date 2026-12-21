@@ -43,6 +43,9 @@ import { CommentsSheet } from './CommentsSheet'
 import { OnlineUsersSheet } from './OnlineUsersSheet'
 import { RankingSheet } from './RankingSheet'
 import { TickerStrip } from './TickerStrip'
+import { ActivityStrip } from './ActivityStrip'
+import { useReactions } from '../hooks/useReactions'
+import { computeGrades } from '../lib/grade'
 import { EventSheet } from './EventSheet'
 import { ComposeSheet } from './ComposeSheet'
 import { TopBar } from './TopBar'
@@ -219,6 +222,8 @@ export function FeedScreen({
   const [composeOpen, setComposeOpen] = useState(false)
   const [newBelow, setNewBelow] = useState(false)
   const social = useSocial(items.map((i) => i.id), name, photo, isAdmin)
+  const reactions = useReactions()
+  const grades = useMemo(() => computeGrades(items, prices), [items, prices])
   const requireAuth = () => {
     if (authed) return false
     if (onRequireLogin?.()) return true
@@ -570,6 +575,8 @@ export function FeedScreen({
 
       <TickerStrip onOpenSymbol={onOpenSymbol} />
 
+      <ActivityStrip items={items} prices={prices} />
+
       <button
         type="button"
         className="event-banner"
@@ -580,6 +587,142 @@ export function FeedScreen({
         <span>· 조건 확인</span>
         <ChevronRight size={13} strokeWidth={2.4} aria-hidden="true" />
       </button>
+
+      {/* v0.9.8 시안 v2 — 작성 바는 피드 최상단 (시세 → 활동 → 배너 → 작성 → 목록) */}
+      <form
+        className="composer compose"
+        onSubmit={(event) => {
+          void submit(event)
+        }}
+      >
+        {replyTo ? (
+          <div className="reply-bar" role="status">
+            <CornerUpLeft size={13} strokeWidth={2.2} aria-hidden="true" />
+            <span className="reply-bar-text">
+              <b>{replyTo.author}</b>에게 답장
+            </span>
+            <button
+              type="button"
+              className="reply-bar-close"
+              onClick={() => setReplyTo(null)}
+              aria-label="답장 취소"
+            >
+              <X size={13} strokeWidth={2.4} />
+            </button>
+          </div>
+        ) : null}
+        {pendingImage ? (
+          <div className="composer-preview">
+            <img className="composer-preview-img" src={pendingImage.dataUrl} alt="첨부 사진 미리보기" />
+            <span className="composer-preview-name">{pendingImage.name}</span>
+            <button
+              type="button"
+              className="icon-btn icon-btn--sm"
+              onClick={() => setPendingImage(null)}
+              aria-label="첨부 사진 제거"
+            >
+              <X size={15} strokeWidth={2} />
+            </button>
+          </div>
+        ) : null}
+        <div className="composer-row">
+          <button
+            type="button"
+            className="composer-avatar av-hit"
+            onClick={() =>
+              onOpenProfile
+                ? onOpenProfile({ author: name, avatarUrl: photo, isAdmin, mine: true })
+                : undefined
+            }
+            aria-label="내 프로필 보기"
+          >
+            <Avatar name={name} size={40} mine photo={photo} />
+          </button>
+          <button type="button" className="plus-btn" onClick={() => setComposeOpen(true)} aria-label="타점·투표·사진 올리기">
+            <Plus size={22} strokeWidth={1.9} aria-hidden="true" />
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            hidden
+            aria-hidden="true"
+            tabIndex={-1}
+            onChange={(event) => {
+              void pickImage(event.target.files?.[0])
+              event.target.value = ''
+            }}
+          />
+          <input
+            ref={inputRef}
+            className="composer-input"
+            value={text}
+            onChange={(event) => {
+              // 전송 직후 IME 조합이 남긴 글자는 받지 않고 빈 입력창을 지킨다.
+              if (imeClearedRef.current) {
+                event.currentTarget.value = ''
+                setText('')
+                return
+              }
+              setText(event.target.value)
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return
+              if (
+                shouldIgnoreEnterForIme({
+                  key: event.key,
+                  isComposing: event.nativeEvent.isComposing,
+                  keyCode: event.nativeEvent.keyCode,
+                }) || composingRef.current
+              ) {
+                // 한글 IME 조합 확정용 Enter — 전송하지 않고 다음 Enter 를 기다린다.
+                return
+              }
+              // 폼 기본 제출 대신 여기서 한 번만 처리해 중복 전송을 막는다.
+              event.preventDefault()
+              void submit()
+            }}
+            onCompositionStart={() => {
+              composingRef.current = true
+            }}
+            onCompositionEnd={(event) => {
+              composingRef.current = false
+              // 조합 중이던 글자를 비우고 보낸 직후: IME 가 마지막 글자를 DOM 에
+              // 되살리면 그 글자까지 지워 빈 입력창을 지킨다.
+              if (imeClearedRef.current) {
+                imeClearedRef.current = false
+                if (event.currentTarget.value) {
+                  event.currentTarget.value = ''
+                  setText('')
+                }
+              }
+            }}
+            onFocus={() => {
+              stickRef.current = true
+              window.setTimeout(() => {
+                if (stickRef.current) pinToBottom()
+              }, 250)
+            }}
+            placeholder="타점이나 생각 남기기"
+            aria-label="타점이나 생각 남기기"
+            enterKeyHint="send"
+            maxLength={280}
+            autoComplete="off"
+          />
+          <button
+            type="submit"
+            className="send-btn"
+            disabled={(!text.trim() && !pendingImage) || preparingImage}
+            aria-label="보내기"
+            // Keep the input focused: letting mousedown move focus closes the
+            // :has(.composer-input:focus) layout (tab bar returns), which shifts
+            // the button mid-tap on Android/Chromium and swallows the tap.
+            onMouseDown={(event) => event.preventDefault()}
+          >
+            게시
+          </button>
+        </div>
+      </form>
 
       <LoadBanner show={!online || stale} onRetry={onRetryLoad} />
 
@@ -751,6 +894,10 @@ export function FeedScreen({
                 onComments={() => setCommentItem(item)}
                 onReply={() => startReply(item)}
                 onJumpToQuote={item.quote ? () => jumpToQuote(item.quote!) : undefined}
+                grade={grades.get(item.author)}
+                reactions={reactions.reactionsOf(item.id)}
+                reactionRest={reactions.restOf(item.id)}
+                onReact={(emoji) => reactions.toggle(item.id, emoji)}
               />
             ) : item.kind === 'poll' ? (
               <PollCard
@@ -774,6 +921,10 @@ export function FeedScreen({
                 onLike={() => { if (!requireAuth()) void social.toggleLike(item.id) }}
                 onComments={() => setCommentItem(item)}
                 onReply={() => startReply(item)}
+                grade={grades.get(item.author)}
+                reactions={reactions.reactionsOf(item.id)}
+                reactionRest={reactions.restOf(item.id)}
+                onReact={(emoji) => reactions.toggle(item.id, emoji)}
               />
             ) : (
               <SignalCard
@@ -804,6 +955,11 @@ export function FeedScreen({
                 copied={copyState.get(item.id)?.mine ?? false}
                 copyCount={copyState.get(item.id)?.count ?? 0}
                 onShare={() => shareSignal(item)}
+                onPaperShare={
+                  paper.openFor(item.id)
+                    ? () => sharePaper(paper.openFor(item.id)!)
+                    : undefined
+                }
                 likeCount={social.likes[item.id]?.count ?? 0}
                 liked={social.likes[item.id]?.mine ?? false}
                 commentCount={social.commentCounts[item.id] ?? 0}
@@ -811,6 +967,10 @@ export function FeedScreen({
                 onComments={() => setCommentItem(item)}
                 onReply={() => startReply(item)}
                 active={!hidden}
+                grade={grades.get(item.author)}
+                reactions={reactions.reactionsOf(item.id)}
+                reactionRest={reactions.restOf(item.id)}
+                onReact={(emoji) => reactions.toggle(item.id, emoji)}
               />
             )
           })
@@ -917,140 +1077,6 @@ export function FeedScreen({
         </button>
       ) : null}
 
-      <form
-        className="composer"
-        onSubmit={(event) => {
-          void submit(event)
-        }}
-      >
-        {replyTo ? (
-          <div className="reply-bar" role="status">
-            <CornerUpLeft size={13} strokeWidth={2.2} aria-hidden="true" />
-            <span className="reply-bar-text">
-              <b>{replyTo.author}</b>에게 답장
-            </span>
-            <button
-              type="button"
-              className="reply-bar-close"
-              onClick={() => setReplyTo(null)}
-              aria-label="답장 취소"
-            >
-              <X size={13} strokeWidth={2.4} />
-            </button>
-          </div>
-        ) : null}
-        {pendingImage ? (
-          <div className="composer-preview">
-            <img className="composer-preview-img" src={pendingImage.dataUrl} alt="첨부 사진 미리보기" />
-            <span className="composer-preview-name">{pendingImage.name}</span>
-            <button
-              type="button"
-              className="icon-btn icon-btn--sm"
-              onClick={() => setPendingImage(null)}
-              aria-label="첨부 사진 제거"
-            >
-              <X size={15} strokeWidth={2} />
-            </button>
-          </div>
-        ) : null}
-        <div className="composer-row">
-          <button
-            type="button"
-            className="composer-avatar"
-            onClick={() =>
-              onOpenProfile
-                ? onOpenProfile({ author: name, avatarUrl: photo, isAdmin, mine: true })
-                : undefined
-            }
-            aria-label="내 프로필 보기"
-          >
-            <Avatar name={name} size={40} mine photo={photo} />
-          </button>
-          <button type="button" className="plus-btn" onClick={() => setComposeOpen(true)} aria-label="타점·투표·사진 올리기">
-            <Plus size={22} strokeWidth={1.9} aria-hidden="true" />
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            hidden
-            aria-hidden="true"
-            tabIndex={-1}
-            onChange={(event) => {
-              void pickImage(event.target.files?.[0])
-              event.target.value = ''
-            }}
-          />
-          <input
-            ref={inputRef}
-            className="composer-input"
-            value={text}
-            onChange={(event) => {
-              // 전송 직후 IME 조합이 남긴 글자는 받지 않고 빈 입력창을 지킨다.
-              if (imeClearedRef.current) {
-                event.currentTarget.value = ''
-                setText('')
-                return
-              }
-              setText(event.target.value)
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter') return
-              if (
-                shouldIgnoreEnterForIme({
-                  key: event.key,
-                  isComposing: event.nativeEvent.isComposing,
-                  keyCode: event.nativeEvent.keyCode,
-                }) || composingRef.current
-              ) {
-                // 한글 IME 조합 확정용 Enter — 전송하지 않고 다음 Enter 를 기다린다.
-                return
-              }
-              // 폼 기본 제출 대신 여기서 한 번만 처리해 중복 전송을 막는다.
-              event.preventDefault()
-              void submit()
-            }}
-            onCompositionStart={() => {
-              composingRef.current = true
-            }}
-            onCompositionEnd={(event) => {
-              composingRef.current = false
-              // 조합 중이던 글자를 비우고 보낸 직후: IME 가 마지막 글자를 DOM 에
-              // 되살리면 그 글자까지 지워 빈 입력창을 지킨다.
-              if (imeClearedRef.current) {
-                imeClearedRef.current = false
-                if (event.currentTarget.value) {
-                  event.currentTarget.value = ''
-                  setText('')
-                }
-              }
-            }}
-            onFocus={() => {
-              stickRef.current = true
-              window.setTimeout(() => {
-                if (stickRef.current) pinToBottom()
-              }, 250)
-            }}
-            placeholder="타점이나 생각 남기기"
-            aria-label="타점이나 생각 남기기"
-            enterKeyHint="send"
-            maxLength={280}
-            autoComplete="off"
-          />
-          <button
-            type="submit"
-            className="send-btn"
-            disabled={(!text.trim() && !pendingImage) || preparingImage}
-            aria-label="보내기"
-            // Keep the input focused: letting mousedown move focus closes the
-            // :has(.composer-input:focus) layout (tab bar returns), which shifts
-            // the button mid-tap on Android/Chromium and swallows the tap.
-            onMouseDown={(event) => event.preventDefault()}
-          >
-            게시
-          </button>
-        </div>
-      </form>
     </section>
   )
 }

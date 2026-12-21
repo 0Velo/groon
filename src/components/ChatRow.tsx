@@ -6,6 +6,9 @@ import { cn, timeAgo } from '../lib/format'
 import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
 import { pushToast } from '../lib/toast'
 import { ProfileBadge } from './ProfileBadge'
+import { MiniGradeBadge } from './MiniGradeBadge'
+import type { MiniGrade } from '../lib/grade'
+import type { ReactionChip } from '../hooks/useReactions'
 import { Avatar } from './Avatar'
 import { CloseCard } from './CloseCard'
 import { SocialBar } from './SocialBar'
@@ -37,9 +40,15 @@ interface ChatRowProps {
   onReply?: () => void
   /** Tap on the quoted row: scroll back to the original. */
   onJumpToQuote?: () => void
+  /** v0.9.8 닉네임 옆 미니 등급 뱃지. */
+  grade?: MiniGrade | null
+  /** v0.9.8 1탭 리액션 알약. */
+  reactions?: ReactionChip[]
+  reactionRest?: string[]
+  onReact?: (emoji: string) => void
 }
 
-export function ChatRow({ item, mine, now, photo = null, grouped = false, authorIsAdmin = false, authorIsMember, onOpenProfile, replySignal = null, onOpenReply, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onJumpToQuote }: ChatRowProps) {
+export function ChatRow({ item, mine, now, photo = null, grouped = false, authorIsAdmin = false, authorIsMember, onOpenProfile, replySignal = null, onOpenReply, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onJumpToQuote, grade = null, reactions, reactionRest, onReact }: ChatRowProps) {
   const [viewerOpen, setViewerOpen] = useState(false)
   // 전체화면 뷰어가 화면을 다 덮는 동안에는 토스트가 가려지므로, 저장 확인은
   // 뷰어 안 버튼이 잠깐 '저장됨'으로 바뀌어 바로 보이게 한다.
@@ -162,6 +171,7 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
           <div className="chat-meta">
             <button type="button" className="author-name-btn" onClick={onOpenProfile}>
               <span className="chat-name">{item.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
+              <MiniGradeBadge grade={grade} />
               <ProfileBadge isAdmin={authorIsAdmin} isMember={authorIsMember} />
             </button>
             <span className="chat-time">{timeAgo(item.createdAt, now)}</span>
@@ -221,7 +231,7 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
         ) : null}
         {onLike && onComments ? (
           <div className={cn('chat-social', quietSocial && 'is-quiet')}>
-            <SocialBar likeCount={likeCount} liked={liked} commentCount={commentCount} onLike={onLike} onComments={onComments} onReply={onReply} className="social-bar--chat" />
+            <SocialBar likeCount={likeCount} liked={liked} commentCount={commentCount} onLike={onLike} onComments={onComments} onReply={onReply} reactions={reactions} reactionRest={reactionRest} onReact={onReact} className="social-bar--chat" />
           </div>
         ) : null}
       </div>

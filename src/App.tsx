@@ -618,6 +618,8 @@ export default function App() {
       onToggleNotify={toggleNotify}
       onTestNotification={testNotification}
       pushPermission={permission}
+      feedItems={feed.items}
+      myName={feed.name}
       isAdmin={auth.isAdmin}
       isMember={isMember}
       onOpenAdmin={() => setAdminOpen(true)}
@@ -664,6 +666,9 @@ export default function App() {
           onClearSignal={() => setActiveSignal(null)}
           onShareSignal={requestShare}
           onPredict={() => changeTab('predict')}
+          authed={!!auth.session}
+          discordId={auth.session?.discordId ?? null}
+          onRequireLogin={openAuth}
         />
         <FeedScreen
           items={feed.items}
@@ -743,6 +748,7 @@ export default function App() {
           notify={settings.notificationsEnabled && settings.predictNotify}
           onBack={() => setTab('chat')}
           onRequireLogin={openAuth}
+          onlineCount={presence.count}
         />
       </div>
 

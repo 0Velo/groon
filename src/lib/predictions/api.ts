@@ -380,3 +380,43 @@ export function watchMyBets(discordId: string, onChange: () => void): () => void
     return () => undefined
   }
 }
+
+/** 실시간 참여 한 줄 — 남의 베팅도 닉네임·방향·금액만 공개하는 RPC 결과. */
+export interface RecentBetRow {
+  predictionId: string
+  author: string
+  side: Side
+  amount: number
+  createdAt: number
+}
+
+/**
+ * 최근 베팅 참여자(닉네임·방향·금액) — 예측 카드의 '실시간 참여' 목록.
+ * 서버에 `recent_prediction_bets` 함수(v096 SQL)가 있으면 읽고, 없으면 빈 배열.
+ */
+export async function loadRecentPredictionBets(ids: string[], limit = 6): Promise<RecentBetRow[]> {
+  if (!supabase || !ids.length) return []
+  try {
+    const { data, error } = await supabase.rpc('recent_prediction_bets', {
+      p_prediction_ids: ids,
+      p_limit: limit,
+    })
+    if (error || !Array.isArray(data)) return []
+    const rows: RecentBetRow[] = []
+    for (const row of data as Row[]) {
+      const predictionId = str(row.prediction_id)
+      const author = str(row.author)
+      if (!predictionId || !author) continue
+      rows.push({
+        predictionId,
+        author,
+        side: str(row.side).toLowerCase() === 'no' ? 'no' : 'yes',
+        amount: Math.max(0, num(row.amount)),
+        createdAt: timeOf(row.created_at) ?? 0,
+      })
+    }
+    return rows
+  } catch {
+    return []
+  }
+}
