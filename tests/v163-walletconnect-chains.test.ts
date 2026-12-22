@@ -5,7 +5,7 @@
  *  ② EthereumProvider.init 에 확장된 optionalChains 가 그대로 전달된다 — 필수 체인·모달·메타데이터 유지.
  *  ③ 확장 후에도 연결·세션 재사용·해제·Lighter 서명(personal_sign) 플로우가 그대로 동작한다.
  *  ④ walletConnect.ts 는 여전히 동적 import() 경계 — 정적 import 없음.
- *  ⑤ 버전 0.16.4 · sw.js 캐시 groon-v0.16.4 · test:v163 등록.
+ *  ⑤ 버전 0.16.4 · sw.js 캐시 groon-v0.16.5 · test:v163 등록.
  */
 import { readFileSync } from 'node:fs'
 import {
@@ -185,11 +185,11 @@ function sourceTests(): void {
 
 function versionTests(): void {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.16.4', pkg.version, '0.16.4')
+  eq('package.json 버전 0.16.5', pkg.version, '0.16.5')
   check('test 스크립트에 test:v163 포함', pkg.scripts.test.includes('test:v163'))
   check('test:v163 — tests/v163-walletconnect-chains.test.ts', pkg.scripts['test:v163']?.includes('tests/v163-walletconnect-chains.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.16.4', read('public/sw.js').includes("const CACHE = 'groon-v0.16.4'"))
-  check('docs/sw.js — 캐시 groon-v0.16.4', read('docs/sw.js').includes("const CACHE = 'groon-v0.16.4'"))
+  check('public/sw.js — 캐시 groon-v0.16.5', read('public/sw.js').includes("const CACHE = 'groon-v0.16.5'"))
+  check('docs/sw.js — 캐시 groon-v0.16.5', read('docs/sw.js').includes("const CACHE = 'groon-v0.16.5'"))
 }
 
 async function main(): Promise<void> {

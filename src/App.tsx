@@ -25,6 +25,14 @@ import { useFollows } from './hooks/useFollows'
 import { usePresence } from './hooks/usePresence'
 import { useClientMode } from './hooks/useClientMode'
 import { reportClientMode } from './lib/clientMode'
+import {
+  captureInstallPrompt,
+  claimPwaInstallBonus,
+  PWA_BONUS_TOAST,
+  readPwaBonusClaimed,
+  shouldClaimPwaInstallBonus,
+  writePwaBonusClaimed,
+} from './lib/pwaBonus'
 import { isSupabaseConfigured } from './lib/supabase'
 import { isTopLayer, popLayer, pushLayer } from './lib/layers'
 import { useMediaQuery } from './hooks/useUi'
@@ -67,6 +75,8 @@ export default function App() {
     if (!auth.session?.email || !isSupabaseConfigured) return
     void reportClientMode(clientMode)
   }, [auth.session?.email, clientMode])
+  // v0.16.5 — Android Chrome 의 beforeinstallprompt 를 붙잡아 안내 시트의 [앱 설치] 버튼에 넘긴다.
+  useEffect(() => captureInstallPrompt(), [])
   // 내 계정의 가입회원(디스코드 VIP) 여부 — 설정 카드·내 프로필의 인증 배지.
   const isMember = useOwnMembership(auth.session?.email ?? null)
   const { settings, update } = useSettings()
@@ -160,6 +170,28 @@ export default function App() {
   }, [toast])
 
   const notify = useCallback((message: string, tone: ToastTone = 'info') => setToast({ message, tone }), [])
+
+  // v0.16.5 — 홈 화면 웹앱(PWA)으로 열면 1인 1회 웹앱 추가 보상(5,000P)을 자동 청구한다.
+  // 이미 받았거나 일반 웹('web')이면 아무것도 하지 않는다. 서버 SQL 이 없으면 조용히 넘어간다.
+  const pwaBonusAttemptedRef = useRef<string | null>(null)
+  const pwaDiscordId = auth.session?.discordId
+  useEffect(() => {
+    if (!isSupabaseConfigured || !pwaDiscordId) return
+    if (!shouldClaimPwaInstallBonus(clientMode, true, readPwaBonusClaimed(pwaDiscordId))) return
+    const key = `${clientMode}:${pwaDiscordId}`
+    if (pwaBonusAttemptedRef.current === key) return
+    pwaBonusAttemptedRef.current = key
+    void claimPwaInstallBonus().then((result) => {
+      if (result.status === 'granted') {
+        writePwaBonusClaimed(pwaDiscordId)
+        notify(PWA_BONUS_TOAST, 'success')
+      } else if (result.status === 'already') {
+        writePwaBonusClaimed(pwaDiscordId)
+      } else if (result.status === 'error' || result.status === 'missing') {
+        pwaBonusAttemptedRef.current = null
+      }
+    })
+  }, [clientMode, pwaDiscordId, notify])
 
   // 이 기기의 알림 권한은 브라우저 설정에서 바뀔 수 있다 — 다시 볼 때마다 읽는다.
   useEffect(() => {

@@ -773,10 +773,10 @@ function lazyBoundaryTests(): void {
 
   // 버전 · 스크립트
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.16.4', pkg.version, '0.16.4')
+  eq('package.json 버전 0.16.5', pkg.version, '0.16.5')
   check('test 스크립트에 test:v160 포함', pkg.scripts.test.includes('test:v160'))
   check('test:v160 — tests/v160-lighter-chart.test.ts', pkg.scripts['test:v160']?.includes('tests/v160-lighter-chart.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.16.4', read('public/sw.js').includes("const CACHE = 'groon-v0.16.4'"))
+  check('public/sw.js — 캐시 groon-v0.16.5', read('public/sw.js').includes("const CACHE = 'groon-v0.16.5'"))
   check('sw.js SHELL 에 wasm 미포함 (온디맨드)', !read('public/sw.js').includes('lighter-signer.wasm'))
 
   // env 문서

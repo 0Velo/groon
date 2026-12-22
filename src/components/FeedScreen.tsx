@@ -44,6 +44,7 @@ import { useSocial } from '../hooks/useSocial'
 import { CommentsSheet } from './CommentsSheet'
 import { OnlineUsersSheet } from './OnlineUsersSheet'
 import { InstallBanner } from './InstallBanner'
+import { PwaBonusBanner } from './PwaBonusBanner'
 import type { ClientMode } from '../lib/clientMode'
 import { RankingSheet } from './RankingSheet'
 import { TickerStrip } from './TickerStrip'
@@ -767,7 +768,7 @@ export function FeedScreen({
         </div>
       </header>
 
-      <InstallBanner mode={clientMode} />
+      {authed ? <PwaBonusBanner mode={clientMode} authed={authed} discordId={discordId} /> : <InstallBanner mode={clientMode} />}
 
       <TickerStrip onOpenSymbol={onOpenSymbol} />
 

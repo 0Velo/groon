@@ -304,10 +304,10 @@ function clientTests(): void {
 
 function versionTests(): void {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.16.4', pkg.version, '0.16.4')
+  eq('package.json 버전 0.16.5', pkg.version, '0.16.5')
   check('test 스크립트에 test:v130 포함', pkg.scripts.test.includes('test:v130'))
   check('test:v130 — tests/v130.test.ts', pkg.scripts['test:v130']?.includes('tests/v130.test.ts') ?? false)
-  check('sw.js — 캐시 groon-v0.16.4', read('public/sw.js').includes("const CACHE = 'groon-v0.16.4'"))
+  check('sw.js — 캐시 groon-v0.16.5', read('public/sw.js').includes("const CACHE = 'groon-v0.16.5'"))
 }
 
 async function main(): Promise<void> {

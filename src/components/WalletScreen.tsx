@@ -437,8 +437,15 @@ export function WalletScreen({
   for (const tx of transactions) {
     historyRows.push({
       id: `tx-${tx.id}`,
-      title: tx.kind === 'daily_mission' ? `오늘의 미션 · ${tx.reason || '보상'}` : tx.reason || '포인트 지급',
-      sub: `${dayLabelOf(tx.createdAt)} ${clockOf(tx.createdAt)} · ${tx.kind === 'daily_mission' ? '미션 보상' : '포인트'}`,
+      title:
+        tx.kind === 'daily_mission'
+          ? `오늘의 미션 · ${tx.reason || '보상'}`
+          : tx.kind === 'pwa_install'
+            ? tx.reason || '홈 화면 웹앱 추가 보상'
+            : tx.reason || '포인트 지급',
+      sub: `${dayLabelOf(tx.createdAt)} ${clockOf(tx.createdAt)} · ${
+        tx.kind === 'daily_mission' ? '미션 보상' : tx.kind === 'pwa_install' ? '웹앱 보상' : '포인트'
+      }`,
       right: fmtSignedPoints(tx.amount),
       tone: tx.amount > 0 ? 'up' : tx.amount < 0 ? 'down' : '',
       at: tx.createdAt,

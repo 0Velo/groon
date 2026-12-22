@@ -1,0 +1,227 @@
+/* ================================================================ Groon v0.16.5
+ *
+ * 홈 화면 웹앱(PWA) 추가 1회 보상
+ *   · 피드 상단 1줄 보상 배너(.pwa-bonus-banner) — 'web' 모드 + 로그인 유저만
+ *   · 홈 화면 추가 + 5,000P 안내 시트(.pwa-bonus-sheet · iOS/Android 1~2줄 + Android 바로 설치)
+ * 모노톤(iOS 화이트) — 기존 잉크·면·헤어라인 토큰만 쓴다.
+ */
+
+/* ---------------------------------------------------------------- 1줄 배너 */
+
+.pwa-bonus-banner {
+  display: flex;
+  align-items: center;
+  flex: none;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 2px 0 12px;
+  box-sizing: border-box;
+  background: var(--surface-2, #f4f4f7);
+  border-bottom: 0.5px solid var(--line, rgba(0, 0, 0, 0.09));
+  color: var(--text-2, #3f4552);
+  font-size: 11.5px;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  overflow: hidden;
+}
+
+.pwa-bonus-main {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pwa-bonus-main:active {
+  opacity: 0.62;
+}
+
+.pwa-bonus-icon {
+  flex: none;
+  color: var(--text, #111111);
+}
+
+.pwa-bonus-copy {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text, #111111);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pwa-bonus-chev {
+  flex: none;
+  color: var(--text-3, #5c636f);
+}
+
+.pwa-bonus-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-3, #5c636f);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pwa-bonus-close:active {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+/* ---------------------------------------------------------------- 보상 안내 시트 */
+
+.pwa-bonus-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 2px 0 6px;
+  color: var(--text, #111111);
+}
+
+.pwa-bonus-reward {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--text, #111111);
+  color: #ffffff;
+}
+
+.pwa-bonus-reward-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.pwa-bonus-reward-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.pwa-bonus-reward-text b {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.pwa-bonus-reward-text span {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.pwa-bonus-install-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  height: 46px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--text, #111111);
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pwa-bonus-install-btn:active {
+  opacity: 0.82;
+}
+
+.pwa-bonus-install-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pwa-bonus-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pwa-bonus-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2, #f4f4f7);
+  color: var(--text, #111111);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+.pwa-bonus-step > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pwa-bonus-step-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--text, #111111);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.pwa-bonus-note {
+  margin: 0;
+  color: var(--text-3, #5c636f);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.45;
+}

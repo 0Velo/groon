@@ -4194,3 +4194,102 @@ comment on table public.blofin_demo_accounts is
 create index if not exists feed_items_verified_weekly_idx
   on public.feed_items (created_at desc)
   where is_verified_trade = true and exchange_fill_id is not null;
+
+-- =====================================================================
+-- v0.16.5 — 홈 화면 웹앱(PWA) 추가 1회 보상 (supabase/v165_pwa_install_bonus.sql 병합)
+-- =====================================================================
+create table if not exists public.pwa_install_claims (
+  discord_id text primary key check (char_length(btrim(discord_id)) between 1 and 64),
+  user_id uuid not null,
+  points integer not null default 5000 check (points > 0),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists pwa_install_claims_user_idx
+  on public.pwa_install_claims (user_id);
+
+alter table public.pwa_install_claims enable row level security;
+
+drop policy if exists "pwa_install_claims_select_own" on public.pwa_install_claims;
+create policy "pwa_install_claims_select_own"
+  on public.pwa_install_claims for select
+  to authenticated
+  using (
+    discord_id = coalesce(public.current_discord_id(), '')
+    or user_id = auth.uid()
+  );
+
+revoke all on table public.pwa_install_claims from public, anon, authenticated;
+grant select on table public.pwa_install_claims to authenticated;
+grant select, insert, update, delete on table public.pwa_install_claims to service_role;
+
+create or replace function public.claim_pwa_install_bonus()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_discord text := public.current_discord_id();
+  v_points integer := 5000;
+  v_identity_count integer := 0;
+  v_username text;
+  v_balance integer;
+  v_tx uuid;
+  v_claimed integer;
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'error', 'not_logged_in');
+  end if;
+
+  select count(*)
+    into v_identity_count
+    from auth.identities i
+   where i.user_id = v_uid
+     and lower(i.provider) = 'discord'
+     and coalesce(
+           nullif(btrim(i.identity_data ->> 'provider_id'), ''),
+           nullif(btrim(i.identity_data ->> 'sub'), ''),
+           nullif(btrim(i.identity_data ->> 'id'), '')
+         ) is not null;
+
+  if v_identity_count = 0 or v_discord is null then
+    return jsonb_build_object('ok', false, 'error', 'not_discord_identity');
+  end if;
+
+  if exists (
+    select 1
+      from public.pwa_install_claims c
+     where c.discord_id = v_discord
+        or c.user_id = v_uid
+  ) then
+    return jsonb_build_object('ok', false, 'error', 'already_claimed', 'points', v_points);
+  end if;
+
+  v_username := coalesce(nullif(public.current_nickname(), ''), 'user-' || right(v_discord, 6));
+  insert into public.point_wallets (discord_id, username)
+  values (v_discord, left(v_username, 40))
+  on conflict (discord_id) do nothing;
+
+  insert into public.pwa_install_claims (discord_id, user_id, points)
+  values (v_discord, v_uid, v_points)
+  on conflict do nothing;
+  get diagnostics v_claimed = row_count;
+  if v_claimed = 0 then
+    return jsonb_build_object('ok', false, 'error', 'already_claimed', 'points', v_points);
+  end if;
+
+  update public.point_wallets
+     set points = points + v_points, updated_at = now()
+   where discord_id = v_discord
+  returning points into v_balance;
+
+  insert into public.point_transactions (discord_id, amount, kind, reason, ref_id)
+  values (v_discord, v_points, 'pwa_install', '홈 화면 웹앱 추가 보상', 'pwa_install')
+  returning id into v_tx;
+
+  return jsonb_build_object('ok', true, 'points', v_points, 'balance', v_balance, 'tx_id', v_tx);
+end $$;
+
+revoke all on function public.claim_pwa_install_bonus() from public, anon;
+grant execute on function public.claim_pwa_install_bonus() to authenticated, service_role;

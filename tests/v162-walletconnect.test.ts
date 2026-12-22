@@ -7,7 +7,7 @@
  *  ④ 미설정·실패 시 깨지지 않고 MetaMask / Phantom 딥링크 폴백 카드(빨간 에러 문구 제거).
  *  ⑤ window.ethereum 우선순위 → 없으면 WalletConnect 모달 → 둘 다 없으면 딥링크 카드.
  *  ⑥ CSP(vercel.json) WalletConnect relay/RPC/verify 도메인 · 초기 엔트리 청크에 @walletconnect 0바이트.
- *  ⑦ 버전 0.16.4 · sw.js groon-v0.16.4 · test:v162 등록.
+ *  ⑦ 버전 0.16.4 · sw.js groon-v0.16.5 · test:v162 등록.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -458,13 +458,13 @@ function versionTests(): void {
     dependencies: Record<string, string>
     scripts: Record<string, string>
   }
-  eq('package.json 버전 0.16.4', pkg.version, '0.16.4')
+  eq('package.json 버전 0.16.5', pkg.version, '0.16.5')
   check('@walletconnect/ethereum-provider 의존성 등록', Boolean(pkg.dependencies['@walletconnect/ethereum-provider']))
   check('test 스크립트에 test:v162 포함', pkg.scripts.test.includes('test:v162'))
   check('test:v162 — tests/v162-walletconnect.test.ts', pkg.scripts['test:v162']?.includes('tests/v162-walletconnect.test.ts') ?? false)
   check('test:v162 — import.meta.env define', pkg.scripts['test:v162']?.includes('--define:import.meta.env={}') ?? false)
-  check('public/sw.js — 캐시 groon-v0.16.4', read('public/sw.js').includes("const CACHE = 'groon-v0.16.4'"))
-  check('docs/sw.js — 캐시 groon-v0.16.4', read('docs/sw.js').includes("const CACHE = 'groon-v0.16.4'"))
+  check('public/sw.js — 캐시 groon-v0.16.5', read('public/sw.js').includes("const CACHE = 'groon-v0.16.5'"))
+  check('docs/sw.js — 캐시 groon-v0.16.5', read('docs/sw.js').includes("const CACHE = 'groon-v0.16.5'"))
   check('.env.example — VITE_WALLETCONNECT_PROJECT_ID 문서화', read('.env.example').includes('VITE_WALLETCONNECT_PROJECT_ID='))
   check('sw.js SHELL 에 wasm 미포함 유지', !read('public/sw.js').includes('lighter-signer.wasm'))
 }

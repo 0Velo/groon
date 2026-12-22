@@ -21,6 +21,8 @@ import { Toggle } from './Toggle'
 import { BloFinConnectSheet } from './BloFinConnectSheet'
 import { LighterBuilderSheet } from './LighterBuilderSheet'
 import { InstallGuideSheet } from './InstallGuideSheet'
+import { PwaBonusSheet } from './PwaBonusSheet'
+import { PWA_BONUS_EVENT_COPY, formatPwaBonusPoints } from '../lib/pwaBonus'
 import { UidVerificationSheet } from './UidVerificationSheet'
 
 const DISCORD_URL = 'https://discord.gg/groon'
@@ -433,7 +435,11 @@ export function SettingsScreen({
               </span>
               <span className="settings-row-text">
                 <span className="settings-row-label">홈 화면에 추가 안내</span>
-                <span className="settings-row-hint">전체화면·백그라운드 푸시 알림 받기</span>
+                <span className="settings-row-hint">
+                  {session
+                    ? `${formatPwaBonusPoints()} + ${PWA_BONUS_EVENT_COPY}`
+                    : '전체화면·백그라운드 푸시 알림 받기'}
+                </span>
               </span>
               <ChevronRight size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
             </button>
@@ -560,7 +566,8 @@ export function SettingsScreen({
         isMember={isMember}
         onRequireLogin={onOpenAuth}
       />
-      {webMode ? <InstallGuideSheet open={guideOpen} onClose={() => setGuideOpen(false)} /> : null}
+      {webMode && session ? <PwaBonusSheet open={guideOpen} onClose={() => setGuideOpen(false)} /> : null}
+      {webMode && !session ? <InstallGuideSheet open={guideOpen} onClose={() => setGuideOpen(false)} /> : null}
 
       {confirmOpen ? (
         <div className="confirm-root">
