@@ -728,6 +728,7 @@ export default function App() {
       myName={feed.name}
       onFeedReload={feed.reload}
       isMember={isMember}
+      liveActive={tab === 'wallet' || tab === 'chat'}
     />
   )
 
@@ -763,6 +764,7 @@ export default function App() {
           authed={!!auth.session}
           discordId={auth.session?.discordId ?? null}
           onRequireLogin={openAuth}
+          briefingItems={feed.items}
         />
         <FeedScreen
           items={feed.items}
@@ -848,6 +850,7 @@ export default function App() {
           onBack={() => setTab('chat')}
           onRequireLogin={openAuth}
           onlineCount={presence.count}
+          briefingItems={feed.items}
         />
       </div>
 

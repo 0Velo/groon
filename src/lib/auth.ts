@@ -24,8 +24,8 @@ export const NICKNAME_MAX = 12
  *
  * `trim().slice(0, 12)` 는 12번째 글자가 공백이면 **끝 공백이 남는다**
  * (예: 디스코드 global_name ': ᴡᴏʀʀʏ_ᴇ ᝣ [ 프필…' → ': ᴡᴏʀʀʏ_ᴇ ᝣ ').
- * 그 값이 JWT(user_metadata.nickname)에 실리고 앱은 trim 한 이름으로 글을 써서
- * feed_items INSERT RLS(`jwt nickname = author`)가 42501 로 거부됐다.
+ * v0.12.2(C1) 부터 RLS 는 profiles.nickname(current_nickname)만 본다. user_metadata.nickname 은
+ * 표시용(디스플레이 이름)일 뿐이며, 서버 권한·작성자 판정의 근거가 아니다.
  */
 export function normalizeNickname(value: unknown): string {
   return typeof value === 'string' ? value.trim().slice(0, NICKNAME_MAX).trim() : ''
@@ -527,7 +527,7 @@ export async function renameAccount(session: Session, nickname: string): Promise
     }
     const { data, error } = await supabase.auth.updateUser({ data: dataPatch })
     if (error || !data.user) return { error: mapServerError(error?.message ?? '') }
-    // RLS가 JWT의 nickname을 보므로 새 토큰을 받아둔다.
+    // profiles.nickname 이 먼저 갱신됐고(위 upsert), user_metadata 는 표시용 동기화다.
     await supabase.auth.refreshSession().catch(() => undefined)
     const updated = sessionFromUser(data.user, session.remember)
     writeSession(updated)
@@ -553,9 +553,8 @@ const adopting = new Set<string>()
 
 /**
  * 디스코드 첫 로그인 때 계정을 피드 규칙에 맞춘다.
- * feed_items·follows 의 RLS 는 JWT 의 user_metadata.nickname 과 author 가
- * 같아야 쓰기를 허용한다. 디스코드 메타데이터에는 nickname 이 없으므로,
- * 비어 있거나 다르면 지금 닉네임을 심고 토큰을 새로 받는다 (RLS 는 토큰을 본다).
+ * v0.12.2(C1) — DB/RLS 작성자 판정은 profiles.nickname(current_nickname) 단일 진실이다.
+ * 여기의 user_metadata.nickname 동기화는 앱 표시용이며, profiles 행이 없으면 여기서 만든다.
  * 닉네임이 이미 다른 사람 것이면 디스코드 ID 끝자리로 구분한 이름을 쓴다.
  */
 async function adoptAccount(user: User, remember: boolean): Promise<Session> {
@@ -595,8 +594,7 @@ async function adoptAccount(user: User, remember: boolean): Promise<Session> {
 }
 
 /**
- * 액세스 토큰(JWT) 안의 nickname 클레임. RLS 는 이 값을 author 와 그대로 비교한다.
- * (서버의 user_metadata 가 아니라 **지금 토큰**을 봐야 한다 — 토큰은 1시간씩 산다.)
+ * 액세스 토큰(JWT) 안의 nickname 클레임 — v0.12.2(C1) 부터 표시 동기화 확인용(권한 판정 아님).
  */
 function tokenNicknameOf(token: string | null | undefined): string | null {
   if (!token) return null
@@ -614,8 +612,8 @@ function tokenNicknameOf(token: string | null | undefined): string | null {
 }
 
 /**
- * 피드에 쓰기 직전 복구 — 지금 토큰의 nickname 이 내 이름과 다르면
- * 메타데이터를 trim 한 값으로 고치고 토큰을 새로 받는다.
+ * 피드에 쓰기 직전 표시 이름 동기화 — v0.12.2(C1) 부터 RLS 는 profiles.nickname 을 본다.
+ * user_metadata.nickname 이 내 이름과 다르면 트림한 값으로 맞춘다(표시용).
  *
  * 첫 디스코드 로그인 직후에는 서버 메타데이터에 이름이 없거나(토큰 이전)
  * 끝 공백이 남아 있어서, 로그인은 멀쩡한데 INSERT 만 42501 로 막혔다.
@@ -656,8 +654,8 @@ export async function ensureFeedNickname(nickname: string): Promise<boolean> {
  *
  * 디스코드에서 서버 별명·글로벌 이름을 바꾸면 봇이 5분마다(또는 멤버 변경 즉시)
  * `bot_sync_discord_nicknames` RPC 로 profiles.nickname 과 user_metadata.nickname 을
- * 함께 바꾼다. 그러면 여기서 profiles.nickname 의 변화를 감지해 refreshSession 으로
- * 새 JWT(user_metadata.nickname)를 받아 온다 — feed_items RLS 는 그 토큰을 본다.
+ * 함께 바꾼다. 그러면 여기서 profiles.nickname 의 변화를 감지해 세션을 새로 받아 온다.
+ * (v0.12.2(C1) — RLS 는 JWT 클레임이 아니라 profiles.nickname 을 본다.)
  * 바뀐 게 없으면 null, 새 세션이면 그 세션을 돌려준다.
  */
 export async function checkProfileNickname(current: Session): Promise<Session | null> {

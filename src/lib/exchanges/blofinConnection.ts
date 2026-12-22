@@ -149,6 +149,7 @@ export type ConnectionError =
   | 'DUPLICATE'
   | 'NOT_FOUND'
   | 'BAD_LEVELS'
+  | 'HIDDEN'
   | 'NETWORK'
 
 function edgeErrorOf(payload: Record<string, unknown> | null | undefined, status: number): ConnectionError {
@@ -158,6 +159,8 @@ function edgeErrorOf(payload: Record<string, unknown> | null | undefined, status
   switch (payload?.error) {
     case 'unauthorized':
       return 'GUEST'
+    case 'trade_hidden':
+      return 'HIDDEN'
     case 'not_read_only':
       return 'READ_ONLY'
     case 'not_connected':
@@ -340,6 +343,8 @@ export function shareErrorMessage(error: ConnectionError): string {
   switch (error) {
     case 'DUPLICATE':
       return '이미 공유한 실체결이에요'
+    case 'HIDDEN':
+      return '현재 실체결 숨김 중 — 공개로 전환 후 공유 가능'
     case 'NOT_FOUND':
       return '블로핀에서 해당 포지션·체결을 찾지 못했어요'
     case 'NOT_CONNECTED':

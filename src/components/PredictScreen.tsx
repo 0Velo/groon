@@ -3,6 +3,7 @@ import { Camera, ChevronDown, ChevronLeft } from 'lucide-react'
 import plusIcon from '../assets/icons/plus.png'
 import historyIcon from '../assets/icons/history.png'
 import { cn } from '../lib/format'
+import type { FeedItem } from '../lib/types'
 import { pushToast } from '../lib/toast'
 import { usePredictions, type CategoryFilter } from '../hooks/usePredictions'
 import { useMarket } from '../hooks/useMarket'
@@ -35,6 +36,7 @@ import { LoadBanner } from './LoadBanner'
 import { PredictCard } from './PredictCard'
 import { BetHistorySheet, CreatePredictionSheet, PayoutSheet } from './PredictSheets'
 import { HousePoolSheet } from './HousePoolSheet'
+import { MarketBriefing } from './MarketBriefing'
 
 const FILTERS: { value: CategoryFilter; label: string }[] = [
   { value: 'all', label: '전체' },
@@ -64,9 +66,11 @@ interface PredictScreenProps {
   onRequireLogin: () => void
   /** 지금 접속 중인 참여자 수 — 하단 stat-strip '참여자'. */
   onlineCount?: number | null
+  /** 1줄 시장 브리핑의 피드 롱/숏 비율 (v0.12.2). */
+  briefingItems?: FeedItem[]
 }
 
-export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, notify, onBack, onRequireLogin, onlineCount = null }: PredictScreenProps) {
+export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, notify, onBack, onRequireLogin, onlineCount = null, briefingItems = [] }: PredictScreenProps) {
   const state = usePredictions(discordId, notify)
   const [payoutOpen, setPayoutOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
@@ -200,6 +204,11 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
   }
 
   const list = useMemo(() => state.predictions, [state.predictions])
+  // 1줄 브리핑은 지금 열려 있는 자동(5분) 예측의 코인 — 없으면 BTC.
+  const briefingInstId = useMemo(() => {
+    const live = list.find((item) => item.status === 'open' && item.autoKind && autoInstIdOf(item))
+    return (live && autoInstIdOf(live)) || 'BTC-USDT-SWAP'
+  }, [list])
 
   // ── 실시간 시세 구독은 여기 한 곳에서만 한다(v0.6.6) ──────────────────
   // 카드 200장이 각자 useMarket() 을 부르면 iOS WebKit 탭이 죽는다.
@@ -266,6 +275,7 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
       <LoadBanner show={stale} onRetry={retryLoad} retrying={retrying} />
 
       <div className="predict-scroll">
+        <MarketBriefing instId={briefingInstId} active={!hidden} items={briefingItems} />
         <WalletCard
           wallet={wallet}
           bets={bets}

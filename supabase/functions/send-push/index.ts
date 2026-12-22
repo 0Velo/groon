@@ -16,16 +16,12 @@ import webpush from 'npm:web-push@3.6.7'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 
-function jwtRole(token: string): string {
-  const part = token.split('.')[1]
-  if (!part) return ''
-  try {
-    const b64 = part.replace(/-/g, '+').replace(/_/g, '/')
-    const json = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4))
-    return JSON.parse(json)?.role ?? ''
-  } catch {
-    return ''
-  }
+// v0.12.2 (M5) — JWT payload 디코드(서명 미검증) 분기 제거. service_role 키와 정확히 일치할 때만 허용.
+function timingSafeEqual(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
 }
 
 function restHeaders(key: string, extra: Record<string, string> = {}) {
@@ -37,10 +33,10 @@ Deno.serve(async (req: Request) => {
   // SUPABASE_SERVICE_ROLE_KEY was empty here), then the legacy reserved one.
   const serviceKey = (Deno.env.get('PICKT_SERVICE_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '').trim()
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim()
-  if (!token || (token !== serviceKey && jwtRole(token) !== 'service_role')) {
-    return Response.json({ error: 'forbidden', hasEnvKey: Boolean(serviceKey) }, { status: 401 })
+  if (!serviceKey || !token || !timingSafeEqual(token, serviceKey)) {
+    return Response.json({ error: 'forbidden' }, { status: 401 })
   }
-  const key = serviceKey || token
+  const key = serviceKey
   webpush.setVapidDetails(
     Deno.env.get('VAPID_SUBJECT') ?? 'mailto:admin@chartmate.app',
     Deno.env.get('VAPID_PUBLIC_KEY')!,

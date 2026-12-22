@@ -35,6 +35,8 @@ import { PollCard } from './PollCard'
 import { SignalCard } from './SignalCard'
 import { prepareChatImage, type PreparedImage } from '../lib/image'
 import { useProfiles } from '../hooks/useProfiles'
+import { useHiddenVerifiedAuthors } from '../hooks/useTradePrivacy'
+import { isVerifiedHiddenFromViewer } from '../lib/privacy'
 import type { ProfileTarget } from './ProfileDetailSheet'
 import { SignalManageSheet } from './SignalManageSheet'
 import type { CloseReason, SignalDraft } from '../hooks/useFeed'
@@ -196,6 +198,8 @@ export function FeedScreen({
   const { prices, ensureTicker } = useMarket()
   const now = useNow()
   const online = useOnline()
+  // v0.12.2 — 숨김 설정한 유저 닉네임 집합 (피드 실체결 UI 이중 잠금)
+  const hiddenAuthors = useHiddenVerifiedAuthors()
   /** 내 모의 따라타기 — 이 기기에 저장되는 종이 포지션. */
   const paper = usePaper()
   // 타점 카드 [따라타기] 실시간 집계 — 서버 + 로컬 폴백(v0.10.0).
@@ -329,16 +333,20 @@ export function FeedScreen({
   }, [attachRequest])
 
   const shown = useMemo(() => {
+    // v0.12.2 — [내 실체결 내역 숨기기] 유저의 실체결은 다른 사람 피드에서 한 번 더 걸러 낸다(DB RLS 와 이중 잠금).
+    const visible = hiddenAuthors.size
+      ? items.filter((item) => !(item.kind === 'signal' && isVerifiedHiddenFromViewer(item, name, hiddenAuthors)))
+      : items
     const mineOrFollowed = (item: FeedItem) =>
       item.author === name || follows.followingList.includes(item.author)
-    if (filter === 'following') return items.filter(mineOrFollowed)
+    if (filter === 'following') return visible.filter(mineOrFollowed)
     // '전체'는 항상 전부 보여 준다 — 팔로우 필터는 '팔로잉' 탭에서만.
-    if (filter === 'all') return items
+    if (filter === 'all') return visible
     // v0.11.0 — 실체결 서버 검증 타점만 모아 본다.
     if (filter === 'verified')
-      return items.filter((item): item is SignalItem => item.kind === 'signal' && item.isVerifiedTrade === true)
-    return items.filter((item) => item.kind === filter)
-  }, [items, filter, name, follows.followingList])
+      return visible.filter((item): item is SignalItem => item.kind === 'signal' && item.isVerifiedTrade === true)
+    return visible.filter((item) => item.kind === filter)
+  }, [items, filter, name, follows.followingList, hiddenAuthors])
 
   // 따라타기 상태 — 표식(`@원작자 타점 따라타기`)이 있는 진행 중 사본을 세어
   // 원글 카드에 "따라탄 사람 N명"을 보이고, 내 사본이 있으면 '따라탐'으로 잠근다.

@@ -210,7 +210,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   check('지갑 — 미연동 버튼', wallet.includes('API 연동하고 잔고 보기'))
   check('지갑 — 연동 카드 항목', ['총 자산', '가용 잔고', '미실현 손익', '현재 열린 포지션', '새로고침'].every((s) => wallet.includes(s)))
   check('지갑 — 포지션 종목·방향·레버리지·수익률', wallet.includes('bfb-pos-inst') && wallet.includes('bfb-side') && wallet.includes('bfb-lev') && wallet.includes('bfb-roi'))
-  check('지갑 — formatUsdt 로 0.00 USDT 표시', wallet.includes('formatUsdt(blofinSnapshot.totalEquity)') && wallet.includes('formatUsdt(blofinSnapshot.available)'))
+  check('지갑 — formatUsdt 로 0.00 USDT 표시', wallet.includes('formatUsdt(totalEquity)') && wallet.includes('formatUsdt(liveSnapshot.available)'))
   check('지갑 — Groon 포인트', wallet.includes('내 Groon 포인트') && wallet.includes('wallet.points'))
   check('지갑 — 최근 내역', wallet.includes('최근 내역') && wallet.includes('historyRows'))
   check('지갑 — 오늘의 미션', wallet.includes('오늘의 미션') && wallet.includes('DAILY_MISSIONS'))
@@ -345,10 +345,10 @@ function eq(name: string, actual: unknown, expected: unknown): void {
 
   const styles = readFileSync('src/styles.css', 'utf8')
   const imports = [...styles.matchAll(/@import\s+'\.\/styles\/([^']+)';/g)].map((m) => m[1])
-  eq('styles.css 마지막 import 가 v120.css', imports[imports.length - 1], 'v120.css')
+  eq('styles.css 마지막 import 가 v122.css', imports[imports.length - 1], 'v122.css')
 
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.12.1', pkg.version, '0.12.1')
+  eq('package.json 버전 0.12.2', pkg.version, '0.12.2')
   check('test 스크립트에 test:v104 포함', pkg.scripts.test.includes('test:v104'))
   check('test:v104 스크립트 존재', Boolean(pkg.scripts['test:v104']))
 }

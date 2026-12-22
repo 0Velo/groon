@@ -1,4 +1,4 @@
-/* Groon v0.12.1 — '톡 자라기' 진입 스플래시 · iOS 정적 시작 이미지(apple-touch-startup-image)
+/* Groon v0.12.2 — '톡 자라기' 진입 스플래시 · iOS 정적 시작 이미지(apple-touch-startup-image)
  *
  *  · index.html 인라인 크리티컬 CSS + 마크업(첫 페인트부터 흰 바탕·로고)
  *  · 목업(apps/groon-splash-mockup) 1:1 — popGrow(.8s · 46px/.5 → 1.045 오버슈트 → 1),
@@ -6,7 +6,7 @@
  *  · prefers-reduced-motion: reduce 대응
  *  · OAuth 콜백(?oauth=blofin · Supabase 해시) 즉시 스킵(콜드 스타트 1회)
  *  · public/splash/*.png 실존 + PNG 해상도 · apple-touch-startup-image media 등록
- *  · 서비스워커 캐시 v0.12.1 · package.json 버전 0.12.1 · test:v121 등록
+ *  · 서비스워커 캐시 v0.12.2 · package.json 버전 0.12.2 · test:v121 등록
  */
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -145,11 +145,11 @@ const body = html.slice(html.indexOf('<body>'))
 
 {
   const sw = readFileSync('public/sw.js', 'utf8')
-  check('sw.js — 캐시 v0.12.1 로 갱신', sw.includes("const CACHE = 'groon-v0.12.1'"))
+  check('sw.js — 캐시 v0.12.2 로 갱신', sw.includes("const CACHE = 'groon-v0.12.2'"))
   check('sw.js — SHELL 에 groon-icon.png', sw.includes("'./icons/groon-icon.png'"))
 
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.12.1', pkg.version, '0.12.1')
+  eq('package.json 버전 0.12.2', pkg.version, '0.12.2')
   check('test 스크립트에 test:v121 포함', pkg.scripts.test.includes('test:v121'))
   check('test:v121 스크립트 존재', Boolean(pkg.scripts['test:v121']))
   check('test:v121 — v121.test.ts', pkg.scripts['test:v121'].includes('tests/v121.test.ts'))

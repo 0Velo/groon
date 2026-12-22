@@ -1,7 +1,7 @@
 /* Groon service worker: fresh app shell + notifications.
    Relative paths only — GitHub Pages serves under /tcapp-/.
    Bump CACHE on every release that must evict old shells. */
-const CACHE = 'groon-v0.12.1'
+const CACHE = 'groon-v0.12.2'
 const SHELL = ['./manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/groon-icon.png']
 
 self.addEventListener('install', (event) => {
@@ -94,6 +94,21 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(staleWhileRevalidate(request))
 })
 
+// v0.12.2 (M6) — 알림 클릭 이동 주소는 같은 오리진·앱 스코프 안의 상대경로만 허용한다.
+function safeNotificationTarget(raw) {
+  const value = typeof raw === 'string' ? raw.trim() : ''
+  if (!value) return './'
+  try {
+    const scope = self.registration.scope
+    const resolved = new URL(value, scope)
+    if (resolved.origin !== self.location.origin) return './'
+    if (!resolved.href.startsWith(scope)) return './'
+    return `${resolved.pathname}${resolved.search}${resolved.hash}`
+  } catch {
+    return './'
+  }
+}
+
 self.addEventListener('push', (event) => {
   let data = {}
   try {
@@ -108,14 +123,14 @@ self.addEventListener('push', (event) => {
       icon: './icons/icon-192.png',
       badge: './icons/icon-192.png',
       tag: data.tag || 'chartmate',
-      data: { url: data.url || './' },
+      data: { url: safeNotificationTarget(data.url) },
     }),
   )
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const target = (event.notification.data && event.notification.data.url) || './'
+  const target = safeNotificationTarget(event.notification.data && event.notification.data.url)
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {

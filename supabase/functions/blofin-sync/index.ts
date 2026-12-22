@@ -1,4 +1,5 @@
-// Groon v0.11.0 — BloFin Read-Only API 실잔고·열린 포지션 프록시 + 실체결 1탭 공유 (Edge Function).
+// Groon v0.12.2 — BloFin Read-Only API 실잔고·열린 포지션 프록시 + 실체결 1탭 공유 (Edge Function).
+// v0.12.2 — 신원은 auth.identities(discord) · 닉네임은 profiles.nickname · 숨김 유저 공유 차단(trade_hidden) · 청산가/증거금 반환.
 //
 // Deploy: supabase functions deploy blofin-sync --use-api  (또는 Management API)
 // Secrets: PICKT_SERVICE_KEY (service_role) · BLOFIN_ENC_KEY (Base64 32바이트 AES-GCM 키)
@@ -238,6 +239,9 @@ function summarizePositions(raw: unknown) {
       unrealizedPnl: num(p.unrealizedPnl, 0),
       unrealizedPnlRatio: ratio,
       marginMode: p.marginMode ? String(p.marginMode) : null,
+      // v0.12.2 — 실시간 PnL·청산가 표시용
+      liquidationPrice: num(p.liquidationPrice, 0) || null,
+      margin: num(p.margin, 0) || null,
     })
   }
   return out
@@ -368,34 +372,32 @@ function verifiedLevels(
   return { tp: roundPrice(tp), sl: roundPrice(sl) }
 }
 
-function authorFromUser(user: Record<string, unknown>, discordId: string): string {
-  const meta = (user.user_metadata ?? {}) as Record<string, unknown>
-  const claims = (meta.custom_claims ?? {}) as Record<string, unknown>
-  const raw =
-    meta.nickname ??
-    meta.full_name ??
-    meta.global_name ??
-    claims.global_name ??
-    meta.username ??
-    meta.name ??
-    `user-${discordId.slice(-4)}`
-  const name = String(raw ?? '').trim().slice(0, 12)
-  return name || '트레이더'
+function discordIdOfIdentity(user: Record<string, unknown>): string {
+  const identities = Array.isArray(user.identities) ? (user.identities as Record<string, unknown>[]) : []
+  for (const ident of identities) {
+    if (String(ident?.provider ?? '').toLowerCase() !== 'discord') continue
+    const data = (ident?.identity_data ?? {}) as Record<string, unknown>
+    const pid = String(ident?.provider_id ?? data.sub ?? data.id ?? '').trim()
+    if (pid) return pid
+  }
+  return ''
 }
 
-async function profileAvatarOf(userId: string): Promise<string | null> {
+/** v0.12.2 (C1) — 작성자 닉네임은 profiles.nickname 하나만 본다 (user_metadata 신뢰 제거). */
+async function profileOf(userId: string): Promise<{ nickname: string | null; avatarUrl: string | null }> {
   try {
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=avatar_url&limit=1`,
+      `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=nickname,avatar_url&limit=1`,
       { headers: restHeaders() },
     )
-    if (!res.ok) return null
+    if (!res.ok) return { nickname: null, avatarUrl: null }
     const rows = await res.json().catch(() => [])
     const row = Array.isArray(rows) ? rows[0] : null
+    const nick = row && typeof row.nickname === 'string' ? row.nickname.trim().slice(0, 12) : ''
     const url = row && typeof row.avatar_url === 'string' ? row.avatar_url.trim() : ''
-    return url || null
+    return { nickname: nick || null, avatarUrl: url || null }
   } catch {
-    return null
+    return { nickname: null, avatarUrl: null }
   }
 }
 
@@ -694,12 +696,35 @@ async function handleDisconnect(discordId: string): Promise<Response> {
   return json({ ok: true, connection: await getConnection(discordId) })
 }
 
+async function profileHidesVerifiedTrades(userId: string): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=hide_verified_trades&limit=1`,
+      { headers: restHeaders() },
+    )
+    if (!res.ok) return false
+    const rows = await res.json().catch(() => [])
+    const row = Array.isArray(rows) ? rows[0] : null
+    return row?.hide_verified_trades === true
+  } catch {
+    return false
+  }
+}
+
 async function handleShareVerifiedTrade(
   discordId: string,
   userId: string,
   user: Record<string, unknown>,
   body: Record<string, unknown>,
 ): Promise<Response> {
+  // v0.12.2 — [내 실체결 내역 숨기기] 가 켜져 있으면 공유를 거부한다(프라이버시 이중 잠금).
+  if (await profileHidesVerifiedTrades(userId)) {
+    return json(
+      { ok: false, error: 'trade_hidden', message: '현재 실체결 숨김 중 — 공개로 전환 후 공유 가능' },
+      403,
+    )
+  }
+
   const credsRow = await getCredentials(discordId)
   if (!credsRow.exists) return json({ ok: false, error: 'not_connected' }, 400)
 
@@ -726,8 +751,9 @@ async function handleShareVerifiedTrade(
   const sideKo = trade.side === 'long' ? '롱' : '숏'
   const defaultNote = `BloFin 실체결 · ${base} ${sideKo} ${leverage}x`
   const note = (String(body.note ?? '').trim() || defaultNote).slice(0, 60)
-  const author = authorFromUser(user, discordId)
-  const avatarUrl = await profileAvatarOf(userId)
+  const profile = await profileOf(userId)
+  const author = profile.nickname || `user-${discordId.slice(-4)}`.slice(0, 12) || '트레이더'
+  const avatarUrl = profile.avatarUrl
 
   // 동일 exchange_fill_id 중복 게시 방지 (사전 조회 + 부분 유니크 인덱스).
   const dupRes = await fetch(
@@ -836,9 +862,8 @@ Deno.serve(async (req: Request) => {
   }
   if (!user || !user.id) return json({ ok: false, error: 'unauthorized' }, 401)
 
-  const meta = (user.user_metadata ?? {}) as Record<string, unknown>
-  // public.current_discord_id() 와 같은 순서: provider_id → sub → auth uid
-  const discordId = String(meta.provider_id || meta.sub || user.id || '').trim()
+  // v0.12.2 (C1) — user_metadata 금지: auth.identities 의 discord identity 에서만 디스코드 ID 를 읽는다.
+  const discordId = discordIdOfIdentity(user)
   if (!discordId) return json({ ok: false, error: 'unauthorized' }, 401)
 
   if (!service) return json({ ok: false, error: 'server_config' }, 500)

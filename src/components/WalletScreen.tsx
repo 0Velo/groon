@@ -1,8 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BadgeCheck, ChevronRight, RefreshCw, ShieldCheck } from 'lucide-react'
 import type { Session } from '../lib/auth'
 import { cn } from '../lib/format'
 import { pushToast } from '../lib/toast'
+import { useMarket } from '../hooks/useMarket'
+import { useTradePrivacy } from '../hooks/useTradePrivacy'
+import { useValueFlash, type FlashTone } from '../hooks/useValueFlash'
+import { TRADE_HIDDEN_SHARE_MESSAGE } from '../lib/privacy'
+import { applyLivePrices, type LivePosition } from '../lib/exchanges/livePnl'
+import {
+  BLOFIN_POLL_INTERVAL_MS,
+  shouldPollBloFinSync,
+  shouldSyncOnFocus,
+} from '../lib/exchanges/liveSync'
 import { DAILY_MISSIONS, kstDayKey, kstDayStart, missionProgressOf, readLocalMissionClaims, writeLocalMissionClaim, type MissionKey } from '../lib/missions'
 import { claimDailyMission, loadPointTransactions, loadTodayMissionClaims, type MissionClaim, type PointTransaction } from '../lib/missionsApi'
 import { EXCHANGE_MISSION_TITLE, liveExchanges } from '../lib/exchangeMission'
@@ -11,6 +21,7 @@ import {
   formatPnlPercent,
   formatSignedUsdt,
   formatUsdt,
+  bloFinToGroonInstId,
   type BloFinSyncSnapshot,
 } from '../lib/exchanges/blofin'
 import {
@@ -49,6 +60,8 @@ interface WalletScreenProps {
   onFeedReload?: () => void
   /** 내 계정 인증 뱃지 여부 (v0.11.0). */
   isMember?: boolean | null
+  /** 지금 지갑 탭 또는 피드 탭을 보고 있는가 — BloFin 포지션 폴링 조건 (v0.12.2). */
+  liveActive?: boolean
 }
 
 /**
@@ -68,7 +81,10 @@ export function WalletScreen({
   myName = '',
   onFeedReload,
   isMember = null,
+  liveActive,
 }: WalletScreenProps) {
+  const { prices, ensureTicker } = useMarket()
+  const bloActive = liveActive ?? (variant === 'pane' && !hidden)
   const [wallet, setWallet] = useState<PointWallet | null>(null)
   const [bets, setBets] = useState<MyBet[]>([])
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -86,6 +102,12 @@ export function WalletScreen({
   // 실체결 1탭 공유 상태 (v0.11.0)
   const [sharingKey, setSharingKey] = useState<string | null>(null)
   const [sharedKeys, setSharedKeys] = useState<string[]>([])
+  // v0.12.2 — 프라이버시 숨김 상태 · 실시간 PnL 폴링 가드
+  const tradePrivacy = useTradePrivacy(session ? session.discordId ?? session.email : null)
+  const syncingRef = useRef(false)
+  const lastSyncAtRef = useRef(0)
+  const connRef = useRef<ExchangeConnection | null>(null)
+  connRef.current = blofinConn
 
   // 오늘의 미션 — 서버 수령 기록 · 포인트 내역 · 로컬 폴백 (v0.10.0)
   const [claims, setClaims] = useState<MissionClaim[]>([])
@@ -149,10 +171,14 @@ export function WalletScreen({
 
   const runBloFinSync = useCallback(async (connection: ExchangeConnection | null) => {
     if (!connection || connection.status !== 'connected') return
+    if (syncingRef.current) return
+    syncingRef.current = true
     setBlofinSyncing(true)
     setBlofinError(null)
     const result = await syncBloFinAccount()
+    syncingRef.current = false
     setBlofinSyncing(false)
+    lastSyncAtRef.current = Date.now()
     if (result.error || !result.snapshot) {
       setBlofinError(result.error ?? 'NETWORK')
       return
@@ -166,8 +192,9 @@ export function WalletScreen({
   }, [])
 
   // 연동 상태 조회 → 연동돼 있으면 실제 잔고·열린 포지션을 바로 동기화한다.
+  // v0.12.2 — 지갑 탭·피드 탭을 보고 있을 때(bloActive)만 읽는다.
   useEffect(() => {
-    if (variant !== 'pane' || hidden) return
+    if (variant !== 'pane' || !bloActive) return
     if (!discordId) {
       setBlofinConn(null)
       setBlofinSnapshot(null)
@@ -186,7 +213,76 @@ export function WalletScreen({
     return () => {
       alive = false
     }
-  }, [variant, hidden, discordId, runBloFinSync])
+  }, [variant, bloActive, discordId, runBloFinSync])
+
+  // v0.12.2 — 포지션 보유 시 20초 간격 동기화 · 탭 포커스/복귀 시 즉시 1회 · document.hidden 이면 정지.
+  // 미연동·포지션 0건이면 이 효과는 아무 요청도 하지 않는다.
+  const blofinPositionCount = blofinSnapshot?.positions.length ?? 0
+  useEffect(() => {
+    if (variant !== 'pane' || !bloActive || !discordId) return
+    const connection = blofinConn
+    if (!connection || connection.status !== 'connected') return
+    if (blofinPositionCount <= 0) return
+    let timer = 0
+    let stopped = false
+    const conditions = (hiddenNow: boolean) => ({
+      connected: true,
+      positionCount: blofinPositionCount,
+      active: bloActive,
+      hidden: hiddenNow,
+    })
+    const schedule = () => {
+      window.clearTimeout(timer)
+      if (stopped) return
+      if (!shouldPollBloFinSync(conditions(typeof document !== 'undefined' && document.hidden))) return
+      timer = window.setTimeout(() => {
+        if (stopped) return
+        if (typeof document !== 'undefined' && document.hidden) return // 복귀(visibilitychange)를 기다린다
+        void runBloFinSync(connRef.current)
+        schedule()
+      }, BLOFIN_POLL_INTERVAL_MS)
+    }
+    schedule()
+    const onVisibility = () => {
+      const hiddenNow = typeof document !== 'undefined' && document.hidden
+      if (hiddenNow) {
+        window.clearTimeout(timer)
+        return
+      }
+      if (shouldSyncOnFocus(conditions(false), lastSyncAtRef.current, Date.now())) {
+        void runBloFinSync(connRef.current)
+      }
+      schedule()
+    }
+    const onFocus = () => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      if (shouldSyncOnFocus(conditions(false), lastSyncAtRef.current, Date.now())) {
+        void runBloFinSync(connRef.current)
+      }
+      schedule()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('focus', onFocus)
+    return () => {
+      stopped = true
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [variant, bloActive, discordId, blofinConn, blofinPositionCount, runBloFinSync])
+
+  // v0.12.2 — 포지션 종목 OKX 실시간 시세 구독(WS) → 새로고침 없이 PnL·ROI·청산가 갱신.
+  const positionKey = (blofinSnapshot?.positions ?? []).map((p) => p.instId).join(',')
+  useEffect(() => {
+    for (const instId of positionKey ? positionKey.split(',') : []) {
+      ensureTicker(bloFinToGroonInstId(instId))
+    }
+  }, [positionKey, ensureTicker])
+
+  const liveSnapshot = useMemo(
+    () => (blofinSnapshot ? applyLivePrices(blofinSnapshot, prices) : null),
+    [blofinSnapshot, prices],
+  )
 
   useEffect(() => {
     if (variant !== 'pane' || hidden) return
@@ -331,11 +427,19 @@ export function WalletScreen({
   const bloState = blofinChecking ? 'checking' : connectionStateOf(blofinConn)
   const bloConnected = bloState === 'connected'
   const bloStatusLabel = bloState === 'checking' ? '확인 중' : connectedLabelOf(blofinConn)
-  const pnl = blofinSnapshot?.unrealizedPnl ?? 0
+  // v0.12.2 — OKX 실시간 시세를 반영한 미실현 PnL·총 자산 (새로고침 없이 갱신)
+  const pnl = liveSnapshot?.liveUnrealizedPnl ?? 0
+  const totalEquity = liveSnapshot?.liveEquity ?? 0
+  const pnlFlash = useValueFlash(liveSnapshot ? pnl : null)
+  const totalFlash = useValueFlash(liveSnapshot ? totalEquity : null)
 
   /** 실체결 1탭 공유 — 서버가 BloFin 포지션/체결을 다시 조회해 검증한 뒤 피드에 올린다. */
   const shareVerified = async (target: VerifiedShareTarget) => {
     if (sharingKey) return
+    if (tradePrivacy.hidden) {
+      pushToast(TRADE_HIDDEN_SHARE_MESSAGE, 'error')
+      return
+    }
     setSharingKey(target.key)
     const result = await shareVerifiedTrade(verifiedShareRequestOf(target))
     setSharingKey(null)
@@ -390,25 +494,25 @@ export function WalletScreen({
           {bloConnected ? (
             <>
               <div className="bfb-total">
-                <span>총 자산</span>
-                <div className="bfb-total-num num" data-bfba-total>
-                  {blofinSnapshot ? formatUsdt(blofinSnapshot.totalEquity) : blofinSyncing ? '불러오는 중…' : '—'}
+                <span>총 자산{liveSnapshot?.live ? ' · 실시간' : ''}</span>
+                <div className={cn('bfb-total-num num', totalFlash)} data-bfba-total>
+                  {liveSnapshot ? formatUsdt(totalEquity) : blofinSyncing ? '불러오는 중…' : '—'}
                 </div>
               </div>
               <div className="bfb-stats">
                 <div className="bfb-stat">
                   <span>가용 잔고</span>
                   <b className="num" data-bfba-available>
-                    {blofinSnapshot ? formatUsdt(blofinSnapshot.available) : '—'}
+                    {liveSnapshot ? formatUsdt(liveSnapshot.available) : '—'}
                   </b>
                 </div>
                 <div className="bfb-stat">
                   <span>미실현 손익</span>
                   <b
-                    className={cn('num', pnl > 0 ? 'up' : pnl < 0 ? 'down' : '')}
+                    className={cn('num', pnl > 0 ? 'up' : pnl < 0 ? 'down' : '', pnlFlash, pnl > 0 ? 'is-up' : pnl < 0 ? 'is-down' : '')}
                     data-bfba-pnl
                   >
-                    {blofinSnapshot ? formatSignedUsdt(pnl) : '—'}
+                    {liveSnapshot ? formatSignedUsdt(pnl) : '—'}
                   </b>
                 </div>
               </div>
@@ -419,53 +523,34 @@ export function WalletScreen({
                 </p>
               ) : null}
 
-              {blofinSnapshot ? (
+              {liveSnapshot ? (
                 <div className="bfb-positions" data-bfba-positions>
                   <div className="bfb-pos-head">
-                    현재 열린 포지션 <b className="num">{blofinSnapshot.positions.length}</b>
+                    현재 열린 포지션 <b className="num">{liveSnapshot.positions.length}</b>
+                    {liveSnapshot.live ? (
+                      <span className="bfb-live-tag" data-bfba-live>
+                        <span className="bfb-live-dot" aria-hidden="true" />
+                        실시간
+                      </span>
+                    ) : null}
                   </div>
-                  {blofinSnapshot.positions.length === 0 ? (
+                  {liveSnapshot.positions.length === 0 ? (
                     <p className="bfb-empty">열린 포지션이 없어요</p>
                   ) : (
                     <ul className="bfb-pos-list">
-                      {blofinSnapshot.positions.map((position) => {
+                      {liveSnapshot.positions.map((position) => {
                         const target = verifiedShareFromPosition(position)
                         const done = target ? sharedKeys.includes(target.key) : false
                         const busy = target ? sharingKey === target.key : false
                         return (
-                          <li
-                            className="bfb-pos"
+                          <BloFinPositionRow
                             key={position.positionId || `${position.instId}-${position.side}`}
-                          >
-                            <span className="bfb-pos-inst">{position.instId}</span>
-                            <span className={cn('bfb-side', position.side)}>
-                              {position.side === 'long' ? '롱' : '숏'}
-                            </span>
-                            <span className="bfb-lev num">{position.leverage}x</span>
-                            <span
-                              className={cn(
-                                'bfb-roi num',
-                                (position.unrealizedPnlRatio ?? 0) > 0
-                                  ? 'up'
-                                  : (position.unrealizedPnlRatio ?? 0) < 0
-                                    ? 'down'
-                                    : '',
-                              )}
-                            >
-                              {formatPnlPercent(position.unrealizedPnlRatio)}
-                            </span>
-                            {target ? (
-                              <button
-                                type="button"
-                                className={cn('bfb-share-btn', done && 'is-done')}
-                                data-bfba-share="position"
-                                disabled={busy || done}
-                                onClick={() => void shareVerified(target)}
-                              >
-                                {busy ? '공유 중…' : done ? '공유됨' : '실체결 공유'}
-                              </button>
-                            ) : null}
-                          </li>
+                            position={position}
+                            target={target}
+                            done={done}
+                            busy={busy}
+                            onShare={() => { if (target) void shareVerified(target) }}
+                          />
                         )
                       })}
                     </ul>
@@ -514,7 +599,7 @@ export function WalletScreen({
                   {blofinSyncing
                     ? '블로핀에서 잔고를 불러오는 중…'
                     : blofinConn?.lastSyncAt
-                      ? `마지막 동기화 ${formatSyncTime(blofinConn.lastSyncAt)}`
+                      ? `${liveSnapshot?.live ? '실시간 OKX 시세 · ' : ''}마지막 동기화 ${formatSyncTime(blofinConn.lastSyncAt)}`
                       : '아직 동기화 전'}
                 </span>
                 <span className="bfb-readonly-inline">
@@ -731,4 +816,64 @@ export function WalletScreen({
 
 function connectedLabelOf(connection: ExchangeConnection | null): string {
   return connection ? connectionStatusLabel(connection) : connectionStatusLabel(null)
+}
+
+/** 청산가·진입가 — 불필요한 0 없이 짧게. */
+function compactUsdtPrice(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value) || value <= 0) return '—'
+  if (value >= 1000) return value.toLocaleString('en-US', { maximumFractionDigits: 1 })
+  if (value >= 1) return value.toLocaleString('en-US', { maximumFractionDigits: 3 })
+  return value.toLocaleString('en-US', { maximumFractionDigits: 5 })
+}
+
+interface BloFinPositionRowProps {
+  position: LivePosition
+  target: VerifiedShareTarget | null
+  done: boolean
+  busy: boolean
+  onShare: () => void
+}
+
+/**
+ * 지갑 탭 열린 포지션 한 줄 (v0.12.2).
+ * OKX 실시간 시세로 계산한 미실현 PnL·ROI 가 바뀔 때미세한 상승/하락 플래시를 준다.
+ */
+function BloFinPositionRow({ position, target, done, busy, onShare }: BloFinPositionRowProps) {
+  const roi = position.liveRoi ?? position.unrealizedPnlRatio
+  const pnl = position.livePnl
+  const roiFlash = useValueFlash(position.liveRoi)
+  const pnlFlash = useValueFlash(pnl)
+  const roiTone = (roi ?? 0) > 0 ? 'up' : (roi ?? 0) < 0 ? 'down' : ''
+  const pnlTone = pnl > 0 ? 'up' : pnl < 0 ? 'down' : ''
+  const flashClass = (tone: FlashTone) => (tone ? tone : '')
+  return (
+    <li className="bfb-pos bfb-pos--live" data-bfba-position>
+      <div className="bfb-pos-top">
+        <span className="bfb-pos-inst">{position.instId}</span>
+        <span className={cn('bfb-side', position.side)}>{position.side === 'long' ? '롱' : '숏'}</span>
+        <span className="bfb-lev num">{position.leverage}x</span>
+        <span className={cn('bfb-roi num', roiTone, flashClass(roiFlash))} data-bfba-roi>
+          {formatPnlPercent(roi)}
+        </span>
+        {target ? (
+          <button
+            type="button"
+            className={cn('bfb-share-btn', done && 'is-done')}
+            data-bfba-share="position"
+            disabled={busy || done}
+            onClick={onShare}
+          >
+            {busy ? '공유 중…' : done ? '공유됨' : '실체결 공유'}
+          </button>
+        ) : null}
+      </div>
+      <div className="bfb-pos-sub num">
+        <span className={cn('bfb-pos-pnl', pnlTone, flashClass(pnlFlash))} data-bfba-pos-pnl>
+          {formatSignedUsdt(pnl)}
+        </span>
+        <span>진입 {compactUsdtPrice(position.entryPrice)}</span>
+        <span data-bfba-liq>청산가 {compactUsdtPrice(position.liquidationPrice)}</span>
+      </div>
+    </li>
+  )
 }

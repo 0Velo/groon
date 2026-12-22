@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Pencil, RotateCw, X } from 'lucide-react'
 import targetIcon from '../assets/icons/target.png'
-import type { SignalItem, TimeframeKey } from '../lib/types'
+import type { FeedItem, SignalItem, TimeframeKey } from '../lib/types'
 import { SYMBOLS, TIMEFRAMES, baseOf, fallbackPrice } from '../lib/symbols'
 import { analyze } from '../lib/indicators'
 import { useCandles } from '../hooks/useCandles'
@@ -18,6 +18,7 @@ import { PriceChart } from './PriceChart'
 import { Sheet } from './Sheet'
 import { QuickPredictCard } from './QuickPredictCard'
 import { HousePoolSheet } from './HousePoolSheet'
+import { MarketBriefing } from './MarketBriefing'
 
 function fmtVol(value: number): string {
   if (!isFinite(value)) return '—'
@@ -46,6 +47,8 @@ interface ChartScreenProps {
   authed?: boolean
   discordId?: string | null
   onRequireLogin?: () => void
+  /** 1줄 시장 브리핑의 피드 롱/숏 비율 (v0.12.2). */
+  briefingItems?: FeedItem[]
 }
 
 export function ChartScreen({
@@ -65,6 +68,7 @@ export function ChartScreen({
   authed = false,
   discordId = null,
   onRequireLogin,
+  briefingItems = [],
 }: ChartScreenProps) {
   const { prices, status, ensureTicker } = useMarket()
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -184,6 +188,8 @@ export function ChartScreen({
             </button>
           ) : null}
         </div>
+        {/* v0.12.2 — 0원 1줄 시장 브리핑 (OKX 펀딩비·24h 변동률 + 피드 롱/숏 비율) */}
+        <MarketBriefing instId={instId} active={!hidden} items={briefingItems} fundingPct={depth.funding} />
         {prediction && onPredict ? (
           <div className="chart-predict-row">
             <button

@@ -12,6 +12,9 @@ import type { TimeframeKey } from '../lib/types'
 import type { ClientMode } from '../lib/clientMode'
 import { connectionStatusLabel, loadExchangeConnections, type ExchangeConnection } from '../lib/exchanges/blofinConnection'
 import { loadMyUidVerifications, uidVerificationSummary } from '../lib/uidVerification'
+import { tradePrivacyHint } from '../lib/privacy'
+import { pushToast } from '../lib/toast'
+import { useTradePrivacy } from '../hooks/useTradePrivacy'
 import { ProfileBadge } from './ProfileBadge'
 import { Avatar } from './Avatar'
 import { Toggle } from './Toggle'
@@ -91,6 +94,8 @@ export function SettingsScreen({
   const [uidOpen, setUidOpen] = useState(false)
   const [uidSummary, setUidSummary] = useState('미인증')
   const discordId = session?.discordId ?? null
+  // v0.12.2 — 내 실체결 내역 숨기기 (서버 profiles.hide_verified_trades · 즉시 저장)
+  const tradePrivacy = useTradePrivacy(session ? session.discordId ?? session.email : null)
 
   useEffect(() => {
     if (variant === 'pane' && hidden) return
@@ -166,6 +171,34 @@ export function SettingsScreen({
     onToggleNotify(key, value)
     if (settings.haptics) haptic()
     if (settings.sound) tone(value ? 'on' : 'off')
+  }
+
+  /** 내 실체결 내역 숨기기 — 켜거나 끄면 즉시 서버(set_trade_privacy)에 저장하고 토스트로 알린다. */
+  const toggleTradePrivacy = async (value: boolean) => {
+    if (!session) {
+      onOpenAuth()
+      pushToast('디스코드 로그인 후 설정할 수 있어요')
+      return
+    }
+    if (tradePrivacy.saving || !tradePrivacy.ready) return
+    if (settings.haptics) haptic()
+    if (settings.sound) tone(value ? 'on' : 'off')
+    const result = await tradePrivacy.update(value)
+    if (!result.ok) {
+      pushToast(
+        result.error === 'GUEST'
+          ? '디스코드 로그인 후 설정할 수 있어요'
+          : '프라이버시 설정을 저장하지 못했어요 · 잠시 뒤 다시 시도해 주세요',
+        'error',
+      )
+      return
+    }
+    pushToast(
+      result.hidden
+        ? '내 실체결 내역을 숨겼어요 · 다른 유저에게 보이지 않아요'
+        : '내 실체결 내역을 다시 공개했어요',
+      'success',
+    )
   }
 
   const notifyHint = !settings.notificationsEnabled
@@ -357,6 +390,17 @@ export function SettingsScreen({
             </span>
             <ChevronRight size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
           </button>
+        </SettingsSection>
+
+        {/* ③-1 v0.12.2 — 프라이버시: 내 실체결 내역 숨기기 (DB·UI 이중 잠금) */}
+        <SettingsSection title="프라이버시">
+          <ToggleRow
+            label="내 실체결 내역 숨기기"
+            hint={session ? tradePrivacyHint(tradePrivacy.hidden) : '디스코드 로그인 후 설정할 수 있어요'}
+            checked={tradePrivacy.hidden}
+            onChange={(value) => void toggleTradePrivacy(value)}
+            disabled={!session || !tradePrivacy.ready || tradePrivacy.saving}
+          />
         </SettingsSection>
 
         {/* ④ 홈 화면 추가 안내 — 일반 웹사이트('web') 모드에서만 */}

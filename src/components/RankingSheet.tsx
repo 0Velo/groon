@@ -4,6 +4,8 @@ import type { FeedItem, SignalItem } from '../lib/types'
 import { cn, fmtPnl } from '../lib/format'
 import { pnlPct } from '../lib/signal'
 import { buildVerifiedRanking, isVerifiedSignal, verifiedRankSub, type VerifiedRankRow } from '../lib/exchanges/verifiedRank'
+import { filterSignalsForViewer } from '../lib/privacy'
+import { useHiddenVerifiedAuthors } from '../hooks/useTradePrivacy'
 import { supabase } from '../lib/supabase'
 import { mergeFollowCount, readLocalFollows, signalScoreWithFollows } from '../lib/follows'
 import { loadFollowCounts, watchSignalFollows } from '../lib/followsApi'
@@ -56,6 +58,8 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
   /** 타점 id → 따라타는 중인 인원 (서버) · 내 기기 로컬 원장과 합쳐 보여 준다. */
   const [followCounts, setFollowCounts] = useState<Record<string, number>>({})
   const [localFollows, setLocalFollows] = useState<string[]>(() => readLocalFollows())
+  // v0.12.2 — [내 실체결 내역 숨기기] 유저의 실체결은 다른 사람 랭킹에서 한 번 더 제외한다(DB RLS 와 이중 잠금).
+  const hiddenAuthors = useHiddenVerifiedAuthors()
 
   // Server: up to 1000 recent signals so ranking is not limited to loaded feed.
   useEffect(() => {
@@ -94,11 +98,11 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
 
   const signals = useMemo<SignalItem[]>(() => {
     const local = items.filter((i): i is SignalItem => i.kind === 'signal')
-    if (!remote) return local
+    if (!remote) return filterSignalsForViewer(local, name, hiddenAuthors)
     const byId = new Map(remote.map((s) => [s.id, s]))
     for (const s of local) byId.set(s.id, s) // freshest local copy wins
-    return [...byId.values()]
-  }, [items, remote])
+    return filterSignalsForViewer([...byId.values()], name, hiddenAuthors)
+  }, [items, remote, name, hiddenAuthors])
 
   // Live prices for open positions in ranking.
   useEffect(() => {

@@ -1,0 +1,169 @@
+/* ================================================================ Groon v0.12.2
+ *   ① 0원 AI 1줄 시장 브리핑 배지 (.mkt-brief) — 차트·예측 상단 · overflow-x 0
+ *   ② 지갑 탭 BloFin 포지션 실시간 PnL/ROI/청산가 (.bfb-pos--live · .bfb-pos-sub · .bfb-live-tag)
+ *   ③ 실시간 값 변화 미세 플래시 (.is-flash-up / .is-flash-down)
+ *   ④ 실체결 숨김 시 공유 시트 안내 (.vshare-private)
+ */
+
+/* ------------------------------ ① 1줄 시장 브리핑 */
+
+.mkt-brief {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 8px 0 0;
+  padding: 8px 11px;
+  border-radius: 11px;
+  background: var(--surface-2, #f5f6f8);
+  color: var(--text-2, #4b5563);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.mkt-brief-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--text-3, #8b95a1);
+}
+
+.mkt-brief-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.predict-scroll > .mkt-brief {
+  width: auto;
+  margin: 0 12px 10px;
+}
+
+/* ------------------------------ ② BloFin 열린 포지션 실시간 */
+
+.bfb-pos--live {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
+
+.bfb-pos-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bfb-pos-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.56);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.bfb-pos-sub > span {
+  flex: none;
+  min-width: 0;
+}
+
+.bfb-pos-sub > span:last-child {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bfb-pos-pnl {
+  color: rgba(255, 255, 255, 0.86);
+  font-weight: 800;
+}
+
+.bfb-pos-pnl.up {
+  color: var(--up-dark, #30d158);
+}
+
+.bfb-pos-pnl.down {
+  color: var(--down-dark, #ff6961);
+}
+
+.bfb-live-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 10px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.bfb-live-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: #30d158;
+  animation: bfbLivePulse 1.8s ease-out infinite;
+}
+
+@keyframes bfbLivePulse {
+  0% { box-shadow: 0 0 0 0 rgba(48, 209, 88, 0.45); }
+  100% { box-shadow: 0 0 0 6px rgba(48, 209, 88, 0); }
+}
+
+/* ------------------------------ ③ 실시간 값 변화 플래시 (미세) */
+
+@keyframes liveFlashUp {
+  0% { background-color: rgba(48, 209, 88, 0.24); }
+  100% { background-color: transparent; }
+}
+
+@keyframes liveFlashDown {
+  0% { background-color: rgba(255, 105, 97, 0.24); }
+  100% { background-color: transparent; }
+}
+
+.is-flash-up {
+  border-radius: 4px;
+  animation: liveFlashUp 0.56s ease-out;
+}
+
+.is-flash-down {
+  border-radius: 4px;
+  animation: liveFlashDown 0.56s ease-out;
+}
+
+/* ------------------------------ ④ 실체결 숨김 안내 */
+
+.vshare-private {
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: var(--surface-2, #f5f6f8);
+  color: var(--text-2, #4b5563);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  word-break: keep-all;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bfb-live-dot,
+  .is-flash-up,
+  .is-flash-down {
+    animation: none;
+  }
+}

@@ -12,6 +12,7 @@ import type { MiniGrade } from '../lib/grade'
 import type { ReactionChip } from '../hooks/useReactions'
 import { Avatar } from './Avatar'
 import { useAnimatedNumber } from '../hooks/useAnimatedNumber'
+import { useValueFlash } from '../hooks/useValueFlash'
 import { SocialBar } from './SocialBar'
 import { Sparkline } from './Sparkline'
 
@@ -76,6 +77,8 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
   const current = closed ? signal.closePrice : live
   const pnl = pnlPct(signal, current)
   const animatedPnl = useAnimatedNumber(pnl)
+  // v0.12.2 — 실시간 OKX 시세로 PnL 이 바뀔 때 미세한 상승/하락 플래시(실체결 카드 포함).
+  const pnlFlash = useValueFlash(pnl)
   const tone = pnl === null ? 'flat' : pnl > 0.05 ? 'up' : pnl < -0.05 ? 'down' : 'flat'
   // Border beam (Magic UI / beam.jakubantalik, kept subtle): admin cards get
   // a slow silver beam, strongly profitable open cards a green one.
@@ -246,7 +249,7 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
               {signal.side === 'long' ? '롱' : '숏'} <span className="num">{signal.leverage}배</span>
             </span>
           </div>
-          <span className={cn('sig-pnl num', tone)}>{fmtPnl(animatedPnl)}</span>
+          <span className={cn('sig-pnl num', tone, pnlFlash)} data-sig-pnl>{fmtPnl(animatedPnl)}</span>
         </div>
 
         <div className="trade-mid">

@@ -3,6 +3,8 @@ import { RefreshCw, ShieldCheck } from 'lucide-react'
 import { Sheet } from './Sheet'
 import { cn } from '../lib/format'
 import { pushToast } from '../lib/toast'
+import { TRADE_HIDDEN_SHARE_MESSAGE } from '../lib/privacy'
+import { useTradePrivacy } from '../hooks/useTradePrivacy'
 import {
   loadExchangeConnections,
   shareErrorMessage,
@@ -48,6 +50,8 @@ export function VerifiedShareSheet({
   const [snapshot, setSnapshot] = useState<BloFinSyncSnapshot | null>(null)
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [sharedKeys, setSharedKeys] = useState<string[]>([])
+  // v0.12.2 — [내 실체결 내역 숨기기] 중이면 공유를 잠근다(서버도 trade_hidden 으로 거부).
+  const tradePrivacy = useTradePrivacy(open && authed ? 'session' : null)
 
   const load = async () => {
     if (!authed) {
@@ -92,6 +96,10 @@ export function VerifiedShareSheet({
 
   const share = async (target: VerifiedShareTarget) => {
     if (busyKey) return
+    if (tradePrivacy.hidden) {
+      pushToast(TRADE_HIDDEN_SHARE_MESSAGE, 'error')
+      return
+    }
     setBusyKey(target.key)
     const result = await shareVerifiedTrade(verifiedShareRequestOf(target))
     setBusyKey(null)
@@ -142,6 +150,11 @@ export function VerifiedShareSheet({
       }
     >
       <div className="vshare-sheet" data-vshare-sheet>
+        {state === 'ready' && tradePrivacy.hidden ? (
+          <div className="vshare-private" data-vshare-private role="status">
+            현재 실체결 숨김 중 — 공개로 전환 후 공유 가능
+          </div>
+        ) : null}
         {state === 'loading' || state === 'idle' ? (
           <p className="comments-empty">블로핀에서 실제 포지션·체결을 불러오는 중…</p>
         ) : null}

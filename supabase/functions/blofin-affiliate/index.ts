@@ -18,9 +18,10 @@
 //
 // 접근 제어 (이중 잠금):
 //   · 모든 액션은 Supabase Auth /user 로 유저 JWT 를 먼저 검증한다(401 unauthorized).
-//   · commission_summary · invitees_list 는 운영자만 — public.is_operator() 와 같은 규칙
-//     (운영자 이메일 · 디스코드 username the_d0rian · app_admins 등록 디스코드 ID)으로 확인하고
+//   · commission_summary · invitees_list 는 운영자만 — v0.12.2(C1) 부터 user_metadata 금지:
+//     사용자 JWT 로 public.is_operator() RPC · 또는 app_admins(서버 파생 discordId)만 신뢰하고
 //     비운영자는 403 { ok:false, error:'forbidden' }.
+//   · verify_uid 는 본인 exchange_connections.uid(키/OAuth 검증 UID) 와 일치할 때만 자동 인증(H1).
 //   · verify_uid 는 로그인한 본인의 BloFin UID 만 조회한다 — 산하 가입자면
 //     affiliate_auto_verify_uid RPC 로 uid_verifications='verified' + point_wallets.is_member=true (인증 뱃지).
 //     어필리에이트 세팅 전(80006)이거나 산하 가입자가 아니면 pending 상태를 유지해 운영자 수동 승인 폴백.
@@ -33,9 +34,6 @@ const BLOFIN_REST_BASE = 'https://openapi.blofin.com'
 const BLOFIN_AFFILIATE_MISSING_CODE = '80006'
 const AFFILIATE_PENDING_MESSAGE = '블로핀 어필리에이트 세팅 반영 대기 중 · 반영 즉시 자동 집계됩니다'
 
-const OPERATOR_EMAILS = ['hwangjunseong970@gmail.com']
-const OPERATOR_USERNAMES = ['the_d0rian']
-const OPERATOR_DISCORD_IDS = ['1185166784005947432']
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
@@ -311,41 +309,38 @@ async function saveSnapshot(payload: {
 /* ------------------------------------------------------------------ */
 
 function discordIdOf(user: Record<string, unknown>): string {
-  const meta = (user.user_metadata ?? {}) as Record<string, unknown>
-  return str(meta.provider_id || meta.sub || user.id)
-}
-
-function nicknameOf(user: Record<string, unknown>, discordId: string): string {
-  const meta = (user.user_metadata ?? {}) as Record<string, unknown>
-  const claims = (meta.custom_claims ?? {}) as Record<string, unknown>
-  const raw =
-    meta.nickname ??
-    meta.full_name ??
-    meta.global_name ??
-    claims.global_name ??
-    meta.username ??
-    meta.name ??
-    `user-${discordId.slice(-4)}`
-  return str(raw).slice(0, 12) || '트레이더'
-}
-
-async function isOperator(user: Record<string, unknown>, discordId: string): Promise<boolean> {
-  const email = str(user.email).toLowerCase()
-  if (email && OPERATOR_EMAILS.includes(email)) return true
-  const meta = (user.user_metadata ?? {}) as Record<string, unknown>
-  const claims = (meta.custom_claims ?? {}) as Record<string, unknown>
-  for (const value of [
-    meta.username,
-    meta.preferred_username,
-    meta.user_name,
-    claims.username,
-    claims.preferred_username,
-  ]) {
-    if (OPERATOR_USERNAMES.includes(str(value).toLowerCase())) return true
+  // v0.12.2 (C1) — user_metadata 금지: auth.identities 의 discord identity 에서만 읽는다.
+  const identities = Array.isArray(user.identities) ? (user.identities as Record<string, unknown>[]) : []
+  for (const ident of identities) {
+    if (str(ident?.provider).toLowerCase() !== 'discord') continue
+    const data = (ident?.identity_data ?? {}) as Record<string, unknown>
+    const pid = str(ident?.provider_id) || str(data.sub) || str(data.id)
+    if (pid) return pid
   }
-  if (discordId && OPERATOR_DISCORD_IDS.includes(discordId)) return true
+  return ''
+}
+
+/** v0.12.2 (C1) — 표시 닉네임은 profiles.nickname 하나만 본다. */
+async function profileNicknameOf(userId: string, discordId: string): Promise<string> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=nickname&limit=1`,
+      { headers: restHeaders() },
+    )
+    if (res.ok) {
+      const rows = await res.json().catch(() => [])
+      const row = Array.isArray(rows) ? rows[0] : null
+      const nick = str(row?.nickname).slice(0, 12)
+      if (nick) return nick
+    }
+  } catch {
+    /* fall through */
+  }
+  return `user-${discordId.slice(-4)}`.slice(0, 12) || '트레이더'
+}
+
+async function appAdminOf(discordId: string): Promise<boolean> {
   if (!discordId) return false
-  // app_admins 허용목록 (service_role 로 읽는다 — RLS 우회)
   try {
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/app_admins?discord_id=eq.${encodeURIComponent(discordId)}&select=discord_id&limit=1`,
@@ -356,6 +351,49 @@ async function isOperator(user: Record<string, unknown>, discordId: string): Pro
     return Array.isArray(rows) && rows.length > 0
   } catch {
     return false
+  }
+}
+
+/**
+ * v0.12.2 (C1) — 운영자 판정은 user_metadata 를 절대 보지 않는다.
+ * 사용자 JWT 로 public.is_operator() RPC 를 호출하고(서버 측 신원 기준),
+ * 실패하면 service_role 로 app_admins 를 서버 파생 discordId 로 확인한다.
+ */
+async function isOperator(token: string, discordId: string): Promise<boolean> {
+  if (token) {
+    try {
+      const anonKey = (Deno.env.get('SUPABASE_ANON_KEY') || Deno.env.get('SUPABASE_PUBLISHABLE_KEY') || serviceKey()).trim()
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/is_operator`, {
+        method: 'POST',
+        headers: { apikey: anonKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: '{}',
+      })
+      if (res.ok) {
+        const value = await res.json().catch(() => false)
+        if (value === true) return true
+      }
+    } catch {
+      /* fall through to app_admins */
+    }
+  }
+  return appAdminOf(discordId)
+}
+
+/** v0.12.2 (H1) — BloFin API 키/OAuth 로 검증된 본인 연결 UID. */
+async function connectedBloFinUidOf(discordId: string): Promise<string> {
+  if (!discordId) return ''
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/exchange_connections?discord_id=eq.${encodeURIComponent(discordId)}&exchange=eq.blofin&select=uid,status&limit=1`,
+      { headers: restHeaders() },
+    )
+    if (!res.ok) return ''
+    const rows = await res.json().catch(() => [])
+    const row = Array.isArray(rows) ? rows[0] : null
+    if (!row || str(row.status) !== 'connected') return ''
+    return str(row.uid)
+  } catch {
+    return ''
   }
 }
 
@@ -499,6 +537,13 @@ async function handleVerifyUid(creds: AffiliateCreds | null, user: Record<string
   if (!/^[A-Za-z0-9_-]{3,64}$/.test(uid)) return json({ ok: false, error: 'bad_uid' }, 400)
   if (!creds) return json({ ok: false, error: 'server_config' }, 500)
 
+  // v0.12.2 (H1) — 본인 BloFin 연동 UID 와 제출 UID 가 같을 때만 자동 인증을 시도한다.
+  // (불일치·미연동·비초대 모두 같은 pending 응답 — UID 열거 방지)
+  const ownUid = await connectedBloFinUidOf(discordId)
+  if (!ownUid || ownUid !== uid) {
+    return json({ ok: true, verified: false, status: 'pending' })
+  }
+
   const result = await blofinGet(
     `/api/v1/affiliate/invitees?uid=${encodeURIComponent(uid)}&needEquity=false&limit=10`,
     creds,
@@ -520,8 +565,8 @@ async function handleVerifyUid(creds: AffiliateCreds | null, user: Record<string
   const rows = Array.isArray(result.body?.data) ? (result.body?.data as Record<string, unknown>[]) : []
   const match = rows.find((row) => str(row.uid) === uid) ?? null
   if (!match) {
-    // 산하 가입자가 아니면 pending 유지 — 운영자 수동 승인 폴백.
-    return json({ ok: true, verified: false, status: 'pending', reason: 'not_invitee', uid })
+    // 산하 가입자가 아니어도 pending 유지 — 응답을 단일화한다(UID 열거 방지).
+    return json({ ok: true, verified: false, status: 'pending' })
   }
 
   const invitee = parseInvitee(match)
@@ -535,7 +580,7 @@ async function handleVerifyUid(creds: AffiliateCreds | null, user: Record<string
         p_uid: uid,
         p_deposit: num(invitee.totalDeposit, 0),
         p_volume: num(invitee.totalTradingVolume, 0),
-        p_nickname: nicknameOf(user, discordId),
+        p_nickname: await profileNicknameOf(str(user.id), discordId),
       }),
     })
   } catch {
@@ -543,7 +588,8 @@ async function handleVerifyUid(creds: AffiliateCreds | null, user: Record<string
   }
   const rpcBody = (await rpcRes.json().catch(() => null)) as Record<string, unknown> | null
   if (!rpcRes.ok || !rpcBody || rpcBody.ok !== true) {
-    return json({ ok: false, error: 'verify_failed' }, 500)
+    // uid_mismatch / uid_unavailable(중복 인증) 모두 같은 pending 응답 — 열거 방지.
+    return json({ ok: true, verified: false, status: 'pending' })
   }
 
   return json({
@@ -613,7 +659,7 @@ Deno.serve(async (req: Request) => {
     if (!operatorOnly) return json({ ok: false, error: 'bad_action' }, 400)
 
     // 운영자 이중 잠금 — JWT 는 이미 검증됐고, 여기서 운영자 여부를 다시 본다.
-    const operator = await isOperator(user, discordId)
+    const operator = await isOperator(token, discordId)
     if (!operator) return json({ ok: false, error: 'forbidden' }, 403)
 
     if (!creds) return json({ ok: false, error: 'server_config' }, 500)

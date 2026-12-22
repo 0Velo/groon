@@ -448,6 +448,17 @@ async function handleCallback(
 /* Entry                                                               */
 /* ------------------------------------------------------------------ */
 
+function discordIdOfIdentity(user: Record<string, unknown>): string {
+  const identities = Array.isArray(user.identities) ? (user.identities as Record<string, unknown>[]) : []
+  for (const ident of identities) {
+    if (String(ident?.provider ?? '').toLowerCase() !== 'discord') continue
+    const data = (ident?.identity_data ?? {}) as Record<string, unknown>
+    const pid = String(ident?.provider_id ?? data.sub ?? data.id ?? '').trim()
+    if (pid) return pid
+  }
+  return ''
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS })
   if (req.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405)
@@ -469,8 +480,8 @@ Deno.serve(async (req: Request) => {
   }
   if (!user || !user.id) return json({ ok: false, error: 'unauthorized' }, 401)
 
-  const meta = (user.user_metadata ?? {}) as Record<string, unknown>
-  const discordId = String(meta.provider_id || meta.sub || user.id || '').trim()
+  // v0.12.2 (C1) — user_metadata 금지: auth.identities 의 discord identity 에서만 디스코드 ID 를 읽는다.
+  const discordId = discordIdOfIdentity(user)
   if (!discordId) return json({ ok: false, error: 'unauthorized' }, 401)
   if (!service) return json({ ok: false, error: 'server_config' }, 500)
 

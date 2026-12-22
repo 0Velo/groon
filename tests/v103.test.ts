@@ -384,10 +384,10 @@ function media(matches: boolean) {
 
   const styles = readFileSync('src/styles.css', 'utf8')
   const imports = [...styles.matchAll(/@import\s+'\.\/styles\/([^']+)';/g)].map((m) => m[1])
-  eq('styles.css 마지막 import 가 v120.css', imports[imports.length - 1], 'v120.css')
+  eq('styles.css 마지막 import 가 v122.css', imports[imports.length - 1], 'v122.css')
 
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.12.1', pkg.version, '0.12.1')
+  eq('package.json 버전 0.12.2', pkg.version, '0.12.2')
   check('test 스크립트에 test:v103 포함', pkg.scripts.test.includes('test:v103'))
   check('test:v103 스크립트 존재', Boolean(pkg.scripts['test:v103']))
 }

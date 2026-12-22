@@ -46,6 +46,8 @@ export interface PublicProfile {
   /** 디스코드 `가입회원`(VIP) 역할 = 인증 배지. 뷰가 아직 is_member 를 안 내주면 false. */
   isMember: boolean
   joinedAt: number | null
+  /** [내 실체결 내역 숨기기] — 다른 유저 화면에서 이 사람의 실체결을 한 번 더 거른다 (v0.12.2). */
+  hideVerifiedTrades: boolean
 }
 
 function escapeIlike(value: string): string {
@@ -74,6 +76,7 @@ interface PublicProfileRow {
   avatar_url: string | null
   is_admin?: boolean | null
   is_member?: boolean | null
+  hide_verified_trades?: boolean | null
   created_at?: string | null
 }
 
@@ -82,6 +85,7 @@ interface PublicProfileRow {
  * 반영되지 않은 DB 에서도 앱이 사진·운영자 뱃지를 그대로 보여 줄 수 있게.
  */
 const PROFILE_FIELD_SETS = [
+  'id, nickname, avatar_url, is_admin, is_member, created_at, hide_verified_trades',
   'id, nickname, avatar_url, is_admin, is_member, created_at',
   'id, nickname, avatar_url, is_admin, created_at',
   'id, nickname, avatar_url',
@@ -112,6 +116,7 @@ function toPublicProfile(row: PublicProfileRow): PublicProfile {
     isAdmin: row.is_admin === true,
     isMember: row.is_member === true,
     joinedAt: Number.isNaN(joined) ? null : joined,
+    hideVerifiedTrades: row.hide_verified_trades === true,
   }
 }
 

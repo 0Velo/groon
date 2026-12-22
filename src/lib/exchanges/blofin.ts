@@ -150,6 +150,10 @@ export interface BloFinSummaryPosition {
   /** 수익률(비율, 예: 0.0123 = +1.23%). */
   unrealizedPnlRatio: number | null
   marginMode: string | null
+  /** 청산가 — BloFin /account/positions 의 liquidationPrice (v0.12.2). */
+  liquidationPrice?: number | null
+  /** 증거금(USDT) — 있으면 실시간 PnL = 증거금 × ROI 로 정확히 계산한다 (v0.12.2). */
+  margin?: number | null
 }
 
 /** 잔고 요약 — 항상 숫자(0 이면 실제 0.00 USDT 로 표시). */
@@ -234,6 +238,10 @@ export function summarizeBloFinPositions(raw: unknown): BloFinSummaryPosition[] 
     const ratio = ratioRaw === undefined || ratioRaw === null || ratioRaw === '' ? null : bloFinNumber(ratioRaw, 0)
     const entryRaw = p.entryPrice !== undefined ? p.entryPrice : p.averagePrice
     const markRaw = p.markPrice
+    const liqRaw = p.liquidationPrice
+    const liq = liqRaw !== undefined && liqRaw !== null && bloFinNumber(liqRaw, 0) ? bloFinNumber(liqRaw, 0) : null
+    const marginRaw = p.margin
+    const margin = marginRaw !== undefined && marginRaw !== null && bloFinNumber(marginRaw, 0) ? bloFinNumber(marginRaw, 0) : null
     out.push({
       positionId: String(p.positionId ?? ''),
       instId,
@@ -245,6 +253,8 @@ export function summarizeBloFinPositions(raw: unknown): BloFinSummaryPosition[] 
       unrealizedPnl: bloFinNumber(p.unrealizedPnl, 0),
       unrealizedPnlRatio: ratio,
       marginMode: p.marginMode ? String(p.marginMode) : null,
+      liquidationPrice: liq,
+      margin,
     })
   }
   return out

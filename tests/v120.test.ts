@@ -289,11 +289,11 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   check('affiliate 엣지 — 80006 non exist affiliate 대기 처리', aff.includes("BLOFIN_AFFILIATE_MISSING_CODE = '80006'") && aff.includes('pending_affiliate') && aff.includes(AFFILIATE_PENDING_MESSAGE))
   check('affiliate 엣지 — 서버 키 시크릿 3종(원문 노출 없음)', aff.includes("Deno.env.get('BLOFIN_AFFILIATE_API_KEY')") && aff.includes("Deno.env.get('BLOFIN_AFFILIATE_API_SECRET')") && aff.includes("Deno.env.get('BLOFIN_AFFILIATE_PASSPHRASE')"))
   check('affiliate 엣지 — JWT 검증(/auth/v1/user)', aff.includes('/auth/v1/user') && aff.includes("error: 'unauthorized' }, 401"))
-  check('affiliate 엣지 — 운영자 확인(app_admins + is_operator 규칙)', aff.includes('/rest/v1/app_admins?discord_id=eq.') && aff.includes('isOperator') && aff.includes("OPERATOR_EMAILS = ['hwangjunseong970@gmail.com']") && aff.includes("OPERATOR_DISCORD_IDS = ['1185166784005947432']"))
+  check('affiliate 엣지 — 운영자 확인(app_admins + is_operator RPC · v0.12.2 user_metadata 제거)', aff.includes('/rest/v1/app_admins?discord_id=eq.') && aff.includes('/rest/v1/rpc/is_operator') && aff.includes('isOperator(token, discordId)') && !aff.includes('OPERATOR_USERNAMES'))
   check('affiliate 엣지 — 비운영자 403 forbidden', aff.includes('if (!operator) return json({ ok: false, error: \'forbidden\' }, 403)'))
   check('affiliate 엣지 — commission_summary·invitees_list 는 운영자 전용', aff.includes("action === 'commission_summary' || action === 'invitees_list'") && aff.includes("if (!operatorOnly) return json({ ok: false, error: 'bad_action' }, 400)"))
   check('affiliate 엣지 — verify_uid 자동 승인 RPC', aff.includes("action === 'verify_uid'") && aff.includes('/rest/v1/rpc/affiliate_auto_verify_uid') && aff.includes('p_discord_id: discordId') && aff.includes("error: 'affiliate_not_ready'"))
-  check('affiliate 엣지 — 산하 가입자 아니면 pending 폴백', aff.includes("reason: 'not_invitee'") && aff.includes("status: 'pending'"))
+  check('affiliate 엣지 — 산하 가입자 아니면 pending 폴백(열거 방지 단일 응답)', aff.includes("return json({ ok: true, verified: false, status: 'pending' })") && !aff.includes("reason: 'not_invitee'"))
   check('affiliate 엣지 — 일별 커미션 합산(KST)', aff.includes('kstDay(') && aff.includes('aggregateDaily(') && aff.includes('function handleCommissionSummary'))
   check('affiliate 엣지 — 스냅샷 저장(운영자만 조회)', aff.includes('/rest/v1/blofin_affiliate_snapshots') && aff.includes("status: 'pending_affiliate'"))
   check('affiliate 엣지 — 콘솔 로그 없음(시크릿 유출 방지)', !/console\.(log|error|warn)/.test(aff))
@@ -391,10 +391,10 @@ function eq(name: string, actual: unknown, expected: unknown): void {
 
   const styles = readFileSync('src/styles.css', 'utf8')
   const imports = [...styles.matchAll(/@import\s+'\.\/styles\/([^']+)';/g)].map((m) => m[1])
-  eq('styles.css 마지막 import 가 v120.css', imports[imports.length - 1], 'v120.css')
+  eq('styles.css 마지막 import 가 v122.css', imports[imports.length - 1], 'v122.css')
 
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.12.1', pkg.version, '0.12.1')
+  eq('package.json 버전 0.12.2', pkg.version, '0.12.2')
   check('test 스크립트에 test:v120 포함', pkg.scripts.test.includes('test:v120'))
   check('test:v120 스크립트 존재', Boolean(pkg.scripts['test:v120']))
 

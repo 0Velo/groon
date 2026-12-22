@@ -61,6 +61,9 @@ interface SignalRow {
   close_reason?: string | null
   closed_at?: string | null
   created_at: string
+  is_verified_trade?: boolean | null
+  verified_exchange?: string | null
+  exchange_fill_id?: string | null
 }
 
 function rowToSignal(row: SignalRow): SignalItem | null {
@@ -86,6 +89,11 @@ function rowToSignal(row: SignalRow): SignalItem | null {
         ? row.close_reason
         : undefined,
     closedAt: row.closed_at ? new Date(row.closed_at).getTime() : undefined,
+  }
+  if (row.is_verified_trade === true && typeof row.verified_exchange === 'string' && row.verified_exchange.trim()) {
+    signal.isVerifiedTrade = true
+    signal.verifiedExchange = row.verified_exchange.trim().toLowerCase()
+    signal.exchangeFillId = row.exchange_fill_id ?? null
   }
   if (!signal.instId || Number.isNaN(createdAt)) return null
   if (![signal.entry, signal.tp, signal.sl, signal.leverage].every((v) => Number.isFinite(v))) return null
@@ -120,6 +128,8 @@ export function ProfileDetailSheet({
   const [loading, setLoading] = useState(false)
   const [profile, setProfile] = useState<ProfileTarget | null>(null)
   const [listMode, setListMode] = useState<'followers' | 'following' | null>(null)
+  // v0.12.2 — 이 유저가 [내 실체결 내역 숨기기] 중인가 (public_profiles.hide_verified_trades).
+  const [hideVerified, setHideVerified] = useState(false)
 
   const author = target?.author ?? null
 
@@ -132,6 +142,7 @@ export function ProfileDetailSheet({
     }
     setListMode(null)
     setProfile(target)
+    setHideVerified(false)
     // Instant stats from whatever is already loaded, then the full fetch.
     setSignals(
       items
@@ -141,6 +152,7 @@ export function ProfileDetailSheet({
     let alive = true
     void fetchPublicProfile(target.author).then((pub) => {
       if (!alive || !pub) return
+      setHideVerified(pub.hideVerifiedTrades === true)
       setProfile((prev) =>
         prev
           ? {
@@ -181,14 +193,21 @@ export function ProfileDetailSheet({
     for (const signal of signals) ensureTicker(signal.instId)
   }, [signals, ensureTicker])
 
+  // v0.12.2 — 다른 사람이 실체결을 숨겼으면 그 실체결 타점은 통계·목록에서도 뺀다(본인 화면은 그대로).
+  const viewerIsSelf = ((profile ?? target)?.mine === true) || (author ?? '').trim() === me.trim()
+  const visibleSignals = useMemo(
+    () => (hideVerified && !viewerIsSelf ? signals.filter((signal) => signal.isVerifiedTrade !== true) : signals),
+    [signals, hideVerified, viewerIsSelf],
+  )
+
   const stats = useMemo(() => {
     // Closed signals count at their frozen close price, open at live.
-    const pnls = signals
+    const pnls = visibleSignals
       .map((signal) =>
         pnlPct(signal, signal.status === 'closed' ? signal.closePrice : prices[signal.instId]?.last),
       )
       .filter((value): value is number => value !== null)
-    const closedSignals = signals.filter((signal) => signal.status === 'closed')
+    const closedSignals = visibleSignals.filter((signal) => signal.status === 'closed')
     const closedPnls = closedSignals
       .map((signal) => pnlPct(signal, signal.closePrice))
       .filter((value): value is number => value !== null)
@@ -196,21 +215,21 @@ export function ProfileDetailSheet({
       ? Math.round((closedPnls.filter((value) => value > 0).length / closedPnls.length) * 100)
       : null
     const total = pnls.reduce((sum, value) => sum + value, 0)
-    const longs = signals.filter((signal) => signal.side === 'long').length
-    const open = signals.filter((signal) => signal.status !== 'closed').length
+    const longs = visibleSignals.filter((signal) => signal.side === 'long').length
+    const open = visibleSignals.filter((signal) => signal.status !== 'closed').length
     return {
-      count: signals.length,
+      count: visibleSignals.length,
       priced: pnls.length,
       total,
       avg: pnls.length ? total / pnls.length : null,
       best: pnls.length ? Math.max(...pnls) : null,
       worst: pnls.length ? Math.min(...pnls) : null,
-      longPct: signals.length ? Math.round((longs / signals.length) * 100) : null,
+      longPct: visibleSignals.length ? Math.round((longs / visibleSignals.length) * 100) : null,
       open,
       closed: closedSignals.length,
       winRate,
     }
-  }, [signals, prices])
+  }, [visibleSignals, prices])
 
   const animTotal = useAnimatedNumber(stats.priced ? stats.total : null, 650, true)
   const animAvg = useAnimatedNumber(stats.avg, 650, true)
@@ -393,14 +412,20 @@ export function ProfileDetailSheet({
             수익률입니다.
           </p>
 
+          {hideVerified && !viewerIsSelf ? (
+            <p className="sheet-hint" data-profile-private-note>
+              이 사용자는 실체결 내역을 비공개로 설정했어요. 일반 타점만 보여 드려요.
+            </p>
+          ) : null}
+
           <h3 className="profile-recent-title">최근 타점</h3>
-          {loading && signals.length === 0 ? (
+          {loading && visibleSignals.length === 0 ? (
             <p className="sheet-hint">불러오는 중…</p>
-          ) : signals.length === 0 ? (
+          ) : visibleSignals.length === 0 ? (
             <p className="sheet-hint">아직 공유한 타점이 없습니다.</p>
           ) : (
             <div className="profile-recent">
-              {signals.slice(0, 10).map((signal) => {
+              {visibleSignals.slice(0, 10).map((signal) => {
                 const pnl = pnlPct(
                   signal,
                   signal.status === 'closed' ? signal.closePrice : prices[signal.instId]?.last,
