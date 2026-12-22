@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { ArrowUpRight, FlaskConical, Lock, ShieldCheck, Wallet, Zap } from 'lucide-react'
 import { Sheet } from './Sheet'
 import { LighterDepositSheet } from './LighterDepositSheet'
+import { WalletConnectFallback } from './WalletConnectFallback'
 import {
   LIGHTER_APPROVAL_DAYS_DEFAULT,
   approvalExpiryFromNow,
@@ -63,6 +64,14 @@ import {
   type LighterTicket,
 } from '../lib/exchanges/lighterTicket'
 import { DEMO_START_BALANCE, readDemoAccount } from '../lib/demoTrading'
+import {
+  connectWalletConnect,
+  getActiveEvmProvider,
+  isWalletConnectConfigured,
+  restoreWalletConnectSession,
+  walletConnectErrorMessage,
+  type WalletConnectStatus,
+} from '../lib/exchanges/walletConnect'
 
 type LighterTradeMode = 'demo' | 'lighter'
 type TradeSide = 'long' | 'short'
@@ -175,6 +184,13 @@ export function LighterTradePanel({ instId = '', active, variant = 'chart', onSy
   /* ------------------------------ 모드 (데모 | 실전) */
   const [mode, setMode] = useState<LighterTradeMode>('demo')
 
+  // v0.16.2 — window.ethereum 없이 WalletConnect(Project ID 설정) / 딥링크 폴백을 고르는 기준.
+  const [mobileHelp, setMobileHelp] = useState<{ message: string | null } | null>(null)
+  const [walletEnv] = useState<{ injected: boolean; walletConnect: WalletConnectStatus }>(() => ({
+    injected: getInjectedEvmProvider() !== null,
+    walletConnect: isWalletConnectConfigured() ? 'configured' : 'unconfigured',
+  }))
+
   /* ------------------------------ 데모 요약 */
   const [demoBalance, setDemoBalance] = useState(() => readDemoAccount().balance)
   const [demoPositions, setDemoPositions] = useState(() => readDemoAccount().positions.length)
@@ -248,6 +264,12 @@ export function LighterTradePanel({ instId = '', active, variant = 'chart', onSy
     if (!openLighterMode) return
     void ensureLighterSigner().catch(() => undefined)
   }, [openLighterMode, isWalletVariant])
+
+  // v0.16.2 — 이전에 WalletConnect 로 연결한 세션이 있으면 모달 없이 조용히 되살린다(지연 로딩 유지).
+  useEffect(() => {
+    if (walletEnv.injected || walletEnv.walletConnect !== 'configured') return
+    void restoreWalletConnectSession().catch(() => undefined)
+  }, [walletEnv])
 
   /* ------------------------------ 지갑 · 계정 · 티어 · 세션(메모리) */
   const [walletAddress, setWalletAddress] = useState<string | null>(null)
@@ -441,14 +463,30 @@ export function LighterTradePanel({ instId = '', active, variant = 'chart', onSy
   /* ------------------------------ 1탭 연결 (지갑 → 계정 → 서명키 → 등록 → 티어) */
   // v0.16.1 — 연결(지갑 주소·Lighter 계정 조회·API 키 등록·티어 확인)은 킬스위치와 무관하게 진행한다.
   //   킬스위치·빌더 미설정은 빌더 승인(0.03%)과 주문만 잠근다 (v0.15.0 게이트와 같은 경계).
+  // v0.16.2 — 지갑 provider 선택: ① window.ethereum 우선 → ② 없으면 WalletConnect 모달(지연 로딩)
+  //   → ③ Project ID 도 없으면 빨간 에러 대신 모바일 안내 카드(MetaMask/Phantom 딥링크).
   const runOneTapConnect = useCallback(async () => {
     setFlowError(null)
-    const provider = getInjectedEvmProvider()
-    if (!provider) {
-      setFlowError('이 브라우저에는 EVM 지갑(메타마스크 등)이 없어요 — Lighter 앱에서 지갑을 연결해 주세요')
-      return
-    }
+    setMobileHelp(null)
     try {
+      let provider = getInjectedEvmProvider()
+      if (!provider) {
+        if (walletEnv.walletConnect !== 'configured') {
+          setMobileHelp({ message: null })
+          return
+        }
+        setBusy('connect')
+        try {
+          provider = await connectWalletConnect()
+        } catch (error) {
+          setMobileHelp({ message: walletConnectErrorMessage(error) })
+          return
+        }
+        if (!provider) {
+          setMobileHelp({ message: null })
+          return
+        }
+      }
       setBusy('connect')
       const address = walletAddress ?? (await connectEvmWallet(provider))
       if (!address) throw new LighterSignerError('지갑 주소를 받지 못했어요')
@@ -523,6 +561,7 @@ export function LighterTradePanel({ instId = '', active, variant = 'chart', onSy
     refreshAccount,
     refreshTierWithRetry,
     walletAddress,
+    walletEnv.walletConnect,
   ])
 
   const connectWithManualKey = useCallback(async () => {
@@ -563,7 +602,8 @@ export function LighterTradePanel({ instId = '', active, variant = 'chart', onSy
   /* ------------------------------ 빌더 수수료 0.03% 승인 */
   const approveBuilder = useCallback(async () => {
     setFlowError(null)
-    const provider = getInjectedEvmProvider()
+    // 주입 지갑이 없으면 WalletConnect 세션 provider 로 personal_sign 을 보낸다.
+    const provider = getActiveEvmProvider()
     const active = getLighterSignerSession()
     if (!gate.approvalAllowed) {
       setFlowError(prerequisiteLockText || '승인이 잠겨 있어요')
@@ -842,6 +882,13 @@ export function LighterTradePanel({ instId = '', active, variant = 'chart', onSy
               <i aria-hidden="true">·</i>
               <span>0.03% 승인</span>
             </p>
+            {mobileHelp ? (
+              <WalletConnectFallback
+                variant="wallet"
+                status={walletEnv.walletConnect}
+                message={mobileHelp.message}
+              />
+            ) : null}
           </div>
         ) : (
           <div className="gtp-connected" data-lighter-connected>
@@ -1159,6 +1206,13 @@ export function LighterTradePanel({ instId = '', active, variant = 'chart', onSy
                     <i aria-hidden="true">·</i>
                     <span>0.03% 승인</span>
                   </p>
+                  {mobileHelp ? (
+                    <WalletConnectFallback
+                      variant="chart"
+                      status={walletEnv.walletConnect}
+                      message={mobileHelp.message}
+                    />
+                  ) : null}
                 </div>
               ) : (
                 <div className="gtp-connected" data-lighter-connected>

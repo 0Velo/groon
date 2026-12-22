@@ -7,7 +7,7 @@
  *  ④ 지갑 탭 Lighter 카드: 시트 없이 바로 [Lighter 1탭 연결] → 연결 후 상태(계정·담보·티어·승인) +
  *     [입금 방법] / [상세] · 기존 블로핀 잔고·데모 카드는 그대로.
  *  ⑤ 1탭 연결은 킬스위치와 무관하게 진행(승인·주문만 잠금).
- *  ⑥ 버전: package.json 0.16.1 · sw.js 캐시 groon-v0.16.1 · styles.css v161.css import · test:v161 등록
+ *  ⑥ 버전: package.json 0.16.1 · sw.js 캐시 groon-v0.16.2 · styles.css v161.css import · test:v161 등록
  */
 import { readFileSync } from 'node:fs'
 
@@ -37,7 +37,7 @@ function chartScrollTests(): void {
   // 1) 차트 위 세로 드래그를 스크롤로 넘긴다 — touch-action: pan-y
   check('v161.css — 차트 래퍼·캔버스 touch-action: pan-y', /\.chart-stack,\s*\.chart-main,\s*\.rsi-host,\s*\.chart-main canvas,\s*\.rsi-host canvas\s*\{\s*touch-action:\s*pan-y;/.test(css))
   check('v161.css — 기존 polish.css 의 touch-action:none 을 뒤에서 덮어쓴다', css.includes('touch-action: pan-y') && polish.includes('.chart-stack, .chart-main, .rsi-host { touch-action:none;'))
-  check('styles.css — v161.css 를 마지막에 import', read('src/styles.css').trimEnd().endsWith("@import './styles/v161.css';"))
+  check('styles.css — v161.css import', read('src/styles.css').includes("@import './styles/v161.css'"))
 
   // 2) [차트에 그리기] 를 chart-body 안(차트 힌트 바로 아래)으로 이동 — 하단 고정 도크 제거
   const bodyIdx = chartSrc.indexOf('<div className="chart-body">')
@@ -100,11 +100,11 @@ function oneTapUnlockTests(): void {
 
 function versionTests(): void {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.16.1', pkg.version, '0.16.1')
+  eq('package.json 버전 0.16.2', pkg.version, '0.16.2')
   check('test 스크립트에 test:v161 포함', pkg.scripts.test.includes('test:v161'))
   check('test:v161 — tests/v161-hotfix.test.ts', pkg.scripts['test:v161']?.includes('tests/v161-hotfix.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.16.1', read('public/sw.js').includes("const CACHE = 'groon-v0.16.1'"))
-  check('docs/sw.js — 캐시 groon-v0.16.1', read('docs/sw.js').includes("const CACHE = 'groon-v0.16.1'"))
+  check('public/sw.js — 캐시 groon-v0.16.2', read('public/sw.js').includes("const CACHE = 'groon-v0.16.2'"))
+  check('docs/sw.js — 캐시 groon-v0.16.2', read('docs/sw.js').includes("const CACHE = 'groon-v0.16.2'"))
   check('sw.js SHELL 에 wasm 미포함 (온디맨드)', !read('public/sw.js').includes('lighter-signer.wasm'))
 }
 

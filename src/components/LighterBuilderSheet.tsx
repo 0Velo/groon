@@ -11,6 +11,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { Sheet } from './Sheet'
+import { WalletConnectFallback } from './WalletConnectFallback'
 import {
   LIGHTER_APPROVAL_DAYS_DEFAULT,
   LIGHTER_TIER_RATES,
@@ -45,6 +46,13 @@ import {
   type LighterMarket,
   type LighterSystemConfig,
 } from '../lib/exchanges/lighter'
+import {
+  connectWalletConnect,
+  isWalletConnectConfigured,
+  restoreWalletConnectSession,
+  walletConnectErrorMessage,
+  type WalletConnectStatus,
+} from '../lib/exchanges/walletConnect'
 
 interface LighterBuilderSheetProps {
   open: boolean
@@ -102,6 +110,12 @@ export function LighterBuilderSheet({ open, onClose, layer = 80 }: LighterBuilde
   const [walletAddress, setWalletAddress] = useState<string | null>(null)
   const [walletError, setWalletError] = useState<string | null>(null)
   const [connecting, setConnecting] = useState(false)
+  // v0.16.2 — window.ethereum 없이 WalletConnect(Project ID 설정) / 딥링크 폴백을 고르는 기준.
+  const [mobileHelp, setMobileHelp] = useState<{ message: string | null } | null>(null)
+  const [walletEnv] = useState<{ injected: boolean; walletConnect: WalletConnectStatus }>(() => ({
+    injected: getInjectedEvmProvider() !== null,
+    walletConnect: isWalletConnectConfigured() ? 'configured' : 'unconfigured',
+  }))
   const [accounts, setAccounts] = useState<LighterAccountRef[]>([])
   const [accountsLoading, setAccountsLoading] = useState(false)
   const [accountsError, setAccountsError] = useState<string | null>(null)
@@ -205,14 +219,29 @@ export function LighterBuilderSheet({ open, onClose, layer = 80 }: LighterBuilde
   }, [side, market, config.network])
 
   const connectWallet = useCallback(async () => {
-    const provider = getInjectedEvmProvider()
-    if (!provider) {
-      setWalletError('브라우저에 EVM 지갑이 설치돼 있지 않아요')
-      return
-    }
     setConnecting(true)
     setWalletError(null)
+    setMobileHelp(null)
     try {
+      // 1) window.ethereum(인앱 브라우저·확장 지갑) 우선 → 2) WalletConnect 모달(지연 로딩)
+      //   → 3) 둘 다 없으면 모바일 안내 카드 + MetaMask/Phantom 딥링크.
+      let provider = getInjectedEvmProvider()
+      if (!provider) {
+        if (walletEnv.walletConnect !== 'configured') {
+          setMobileHelp({ message: null })
+          return
+        }
+        try {
+          provider = await connectWalletConnect()
+        } catch (error) {
+          setMobileHelp({ message: walletConnectErrorMessage(error) })
+          return
+        }
+        if (!provider) {
+          setMobileHelp({ message: null })
+          return
+        }
+      }
       const address = await connectEvmWallet(provider)
       if (!address) {
         setWalletError('지갑 주소를 받지 못했어요')
@@ -230,7 +259,14 @@ export function LighterBuilderSheet({ open, onClose, layer = 80 }: LighterBuilde
     } finally {
       setConnecting(false)
     }
-  }, [])
+  }, [walletEnv.walletConnect])
+
+  // v0.16.2 — 이전 WalletConnect 세션이 있으면 시트를 열 때 조용히 되살린다(모달 없이).
+  useEffect(() => {
+    if (!open) return
+    if (walletEnv.injected || walletEnv.walletConnect !== 'configured') return
+    void restoreWalletConnectSession().catch(() => undefined)
+  }, [open, walletEnv])
 
   const loadAccounts = useCallback(
     async (address: string) => {
@@ -369,7 +405,7 @@ export function LighterBuilderSheet({ open, onClose, layer = 80 }: LighterBuilde
     }
   }
 
-  const providerAvailable = typeof window !== 'undefined' && getInjectedEvmProvider() !== null
+  const providerAvailable = walletEnv.injected || walletEnv.walletConnect === 'configured'
   const maxLeverage = validation?.maxLeverage ?? 10
   const leverageChoices = LEVERAGE_OPTIONS.filter((value) => value <= maxLeverage)
   const effectiveTier = tier ?? 'plus'
@@ -513,7 +549,11 @@ export function LighterBuilderSheet({ open, onClose, layer = 80 }: LighterBuilde
             <div className="lgb-wallet-off">
               {providerAvailable ? (
                 <>
-                  <p className="lgb-muted">메타마스크 같은 EVM 지갑이 감지됐어요. 주소만 읽고 트랜잭션은 보내지 않아요.</p>
+                  <p className="lgb-muted">
+                    {walletEnv.injected
+                      ? '메타마스크 같은 EVM 지갑이 감지됐어요. 주소만 읽고 트랜잭션은 보내지 않아요.'
+                      : 'WalletConnect로 지갑을 연결해요. 주소만 읽고 트랜잭션은 보내지 않아요.'}
+                  </p>
                   <button
                     type="button"
                     className="lgb-btn lgb-btn--dark"
@@ -523,13 +563,27 @@ export function LighterBuilderSheet({ open, onClose, layer = 80 }: LighterBuilde
                   >
                     {connecting ? '지갑 연결 중…' : '지갑 연결'}
                   </button>
+                  {walletError ? <p className="lgb-inline-error">{walletError}</p> : null}
+                  {mobileHelp ? (
+                    <WalletConnectFallback
+                      variant="sheet"
+                      status={walletEnv.walletConnect}
+                      message={mobileHelp.message}
+                    />
+                  ) : null}
                 </>
               ) : (
-                <p className="lgb-muted" data-lighter-no-wallet>
-                  이 브라우저에는 EVM 지갑(메타마스크 등)이 없어요. Lighter 앱에서 지갑을 연결해 계정을 먼저 만들어 주세요.
-                </p>
+                <>
+                  <div data-lighter-no-wallet>
+                    <WalletConnectFallback
+                      variant="sheet"
+                      status={walletEnv.walletConnect}
+                      message={mobileHelp?.message ?? null}
+                    />
+                  </div>
+                  {walletError ? <p className="lgb-inline-error">{walletError}</p> : null}
+                </>
               )}
-              {walletError ? <p className="lgb-inline-error">{walletError}</p> : null}
               <a
                 className="lgb-link"
                 href={endpoint.appUrl}

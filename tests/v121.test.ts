@@ -145,11 +145,11 @@ const body = html.slice(html.indexOf('<body>'))
 
 {
   const sw = readFileSync('public/sw.js', 'utf8')
-  check('sw.js — 캐시 v0.16.1 로 갱신', sw.includes("const CACHE = 'groon-v0.16.1'"))
+  check('sw.js — 캐시 v0.16.1 로 갱신', sw.includes("const CACHE = 'groon-v0.16.2'"))
   check('sw.js — SHELL 에 groon-icon.png', sw.includes("'./icons/groon-icon.png'"))
 
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.16.1', pkg.version, '0.16.1')
+  eq('package.json 버전 0.16.2', pkg.version, '0.16.2')
   check('test 스크립트에 test:v121 포함', pkg.scripts.test.includes('test:v121'))
   check('test:v121 스크립트 존재', Boolean(pkg.scripts['test:v121']))
   check('test:v121 — v121.test.ts', pkg.scripts['test:v121'].includes('tests/v121.test.ts'))
