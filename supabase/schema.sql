@@ -95,7 +95,7 @@ on conflict (discord_id) do nothing;
 create table if not exists public.feed_items (
   id uuid primary key default gen_random_uuid(),
   kind text not null check (kind in ('chat', 'signal', 'poll')),
-  author text not null check (char_length(btrim(author)) between 1 and 12),
+  author text not null check (char_length(btrim(author)) between 1 and 32),
   text text check (text is null or char_length(text) <= 280),
   inst_id text check (inst_id is null or char_length(inst_id) <= 40),
   side text check (side in ('long', 'short')),
@@ -197,7 +197,7 @@ create policy "feed_items_delete_admin"
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   email text not null,
-  nickname text not null check (char_length(btrim(nickname)) between 1 and 12),
+  nickname text not null check (char_length(btrim(nickname)) between 1 and 32),
   created_at timestamptz not null default now(),
   last_seen_at timestamptz,
   last_client_mode text check (last_client_mode is null or last_client_mode in ('pwa', 'web')),
@@ -508,7 +508,7 @@ create policy "feed_likes_delete_own"
 create table if not exists public.feed_comments (
   id uuid primary key default gen_random_uuid(),
   item_id uuid not null references public.feed_items (id) on delete cascade,
-  author text not null check (char_length(btrim(author)) between 1 and 12),
+  author text not null check (char_length(btrim(author)) between 1 and 32),
   author_avatar text check (author_avatar is null or char_length(author_avatar) <= 500),
   author_is_admin boolean not null default false,
   text text not null check (char_length(btrim(text)) between 1 and 280),
@@ -559,8 +559,8 @@ end $$;
 -- 조회는 누구나(공개 소셜 그래프), 쓰기는 인증 유저가 자기 닉네임으로만.
 -- =====================================================================
 create table if not exists public.follows (
-  follower_name text not null check (char_length(btrim(follower_name)) between 1 and 16),
-  following_name text not null check (char_length(btrim(following_name)) between 1 and 16),
+  follower_name text not null check (char_length(btrim(follower_name)) between 1 and 32),
+  following_name text not null check (char_length(btrim(following_name)) between 1 and 32),
   created_at timestamptz not null default now(),
   primary key (follower_name, following_name),
   constraint follows_no_self check (btrim(follower_name) <> btrim(following_name))
@@ -773,7 +773,7 @@ end $$;
 alter table public.feed_items add column if not exists reply_to_id uuid
   references public.feed_items (id) on delete set null;
 alter table public.feed_items add column if not exists reply_to_author text
-  check (reply_to_author is null or char_length(reply_to_author) <= 16);
+  check (reply_to_author is null or char_length(reply_to_author) <= 32);
 alter table public.feed_items add column if not exists reply_to_text text
   check (reply_to_text is null or char_length(reply_to_text) <= 120);
 
@@ -2645,8 +2645,8 @@ begin
   loop
     v_did := btrim(coalesce(v_item ->> 'discord_id', ''));
     v_raw := coalesce(v_item ->> 'nickname', '');
-    -- normalizeNickname 과 같은 규칙: trim → 12자 → trim
-    v_nick := btrim(left(btrim(v_raw), 12));
+    -- normalizeNickname 과 같은 규칙: trim → 32자 → trim
+    v_nick := btrim(left(btrim(v_raw), 32));
     if v_did = '' or v_nick = '' then
       v_skipped := v_skipped + 1;
       continue;

@@ -4,6 +4,7 @@ import photoIcon from '../assets/icons/photo.png'
 import { AdminBadge } from './AdminBadge'
 import { Avatar } from './Avatar'
 import { Sheet } from './Sheet'
+import { NICKNAME_MAX } from '../lib/auth'
 
 interface ProfileSheetProps {
   open: boolean
@@ -114,7 +115,7 @@ export function ProfileSheet({
           id="profile-name"
           className="field-input"
           autoComplete="off"
-          maxLength={authed ? 12 : 16}
+          maxLength={NICKNAME_MAX}
           value={value}
           onChange={(event) => {
             setValue(event.target.value)

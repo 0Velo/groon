@@ -1,8 +1,8 @@
 /* Groon v0.11.2 — 디스코드 닉네임 자동 동기화
  *
- *  · discordNicknameOf: custom_claims.global_name → full_name → 12자 정규화
+ *  · discordNicknameOf: custom_claims.global_name → full_name → 32자 정규화 (v0.16.4)
  *  · nicknameOf: 디스코드 계정은 디스코드 글로벌 이름이 우선, 이메일 계정은 앱 닉네임
- *  · withDiscordTag: 중복 충돌 시 디스코드 ID 끝 3자리 폴백 (항상 12자 이하)
+ *  · withDiscordTag: 중복 충돌 시 디스코드 ID 끝 3자리 폴백 (항상 32자 이하)
  *  · auth.ts: 세션 복원·포커스 확인에서 프로필 닉네임 변화를 refreshSession 으로 반영
  *  · SQL(v112) · schema.sql 병합 · package.json 버전
  */
@@ -52,7 +52,7 @@ function userOf(meta: Record<string, unknown>, app: Record<string, unknown> = { 
     custom_claims: { global_name: '!        MOOD' },
     provider_id: '1473598137989075037',
   })
-  eq('12자 규칙(자른 뒤 trim) — !        MOO', discordNicknameOf(longName), '!        MOO')
+  eq('v0.16.4 32자 규칙 — !        MOOD 그대로', discordNicknameOf(longName), '!        MOOD')
 
   const noGlobal = userOf({ full_name: 'fallbackname', provider_id: '1' })
   eq('global_name 이 없으면 full_name', discordNicknameOf(noGlobal), 'fallbackname')
@@ -67,9 +67,10 @@ function userOf(meta: Record<string, unknown>, app: Record<string, unknown> = { 
 {
   eq('중복이면 디스코드 ID 끝 3자리 태그', withDiscordTag('규모', '1355174309106159688'), '규모·688')
   const tagged = withDiscordTag('아주아주긴디스코드닉네임입니다', '1234567890')
-  check('태그 붙인 결과도 12자 이하', normalizeNickname(tagged).length <= 12, tagged)
+  check('태그 붙인 결과도 32자 이하', normalizeNickname(tagged).length <= 32, tagged)
   eq('디스코드 ID 가 없으면 000', withDiscordTag('이름', null), '이름·000')
-  check('normalizeNickname 은 trim 후 12자', normalizeNickname('  abcdefghijklmnop  ') === 'abcdefghijkl')
+  check('normalizeNickname 은 trim 후 32자', normalizeNickname('  abcdefghijklmnopqrstuvwxyz0123456789  ') === 'abcdefghijklmnopqrstuvwxyz012345')
+  check('normalizeNickname 은 16자도 그대로', normalizeNickname('  abcdefghijklmnop  ') === 'abcdefghijklmnop')
 }
 
 /* ------------------------------------------------------------ 3. auth.ts 소스 흐름 */
@@ -100,7 +101,7 @@ function userOf(meta: Record<string, unknown>, app: Record<string, unknown> = { 
   check('SQL — auth.users raw_user_meta_data.nickname 갱신', sql.includes("'{nickname}', to_jsonb(v_nick)"))
   check('SQL — custom_claims.global_name 도 맞춘다', sql.includes("'{global_name}', to_jsonb(v_nick)"))
   check('SQL — 같은 닉네임(대소문자 무시) 중복이면 기존 유지', sql.includes('lower(btrim(p2.nickname)) = lower(v_nick)'))
-  check('SQL — 12자 정규화(trim → 12자 → trim)', sql.includes('v_nick := btrim(left(btrim(v_raw), 12))'))
+  check('SQL — 32자 정규화(trim → 32자 → trim)', sql.includes('v_nick := btrim(left(btrim(v_raw), 32))'))
   check('SQL — 과거 글(feed_items.author) 갱신', sql.includes('update public.feed_items set author = v_nick'))
   check('SQL — 댓글·팔로우·예측·환전·따라타기 기록 갱신', sql.includes('update public.feed_comments set author = v_nick')
     && sql.includes('update public.follows set follower_name = v_nick')
@@ -118,7 +119,7 @@ function userOf(meta: Record<string, unknown>, app: Record<string, unknown> = { 
 
 {
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.16.3', pkg.version, '0.16.3')
+  eq('package.json 버전 0.16.4', pkg.version, '0.16.4')
   check('test 스크립트에 test:v112 포함', pkg.scripts.test.includes('test:v112'))
   check('test:v112 스크립트 존재', Boolean(pkg.scripts['test:v112']))
 }

@@ -36,7 +36,7 @@ import { ProfileSheet } from './components/ProfileSheet'
 import { ProfileDetailSheet, type ProfileTarget } from './components/ProfileDetailSheet'
 import { useOwnMembership } from './hooks/useProfiles'
 import { PredictScreen } from './components/PredictScreen'
-import { isLocalNicknameTaken } from './lib/auth'
+import { isLocalNicknameTaken, NICKNAME_MAX } from './lib/auth'
 import { isNicknameTaken } from './lib/avatarRemote'
 import { SettingsScreen } from './components/SettingsScreen'
 import { WalletScreen } from './components/WalletScreen'
@@ -453,7 +453,7 @@ export default function App() {
   // Returns an error message to show in the sheet, or null on success.
   const saveName = useCallback(
     async (name: string): Promise<string | null> => {
-      const next = name.trim().slice(0, auth.session ? 12 : 16)
+      const next = name.trim().slice(0, NICKNAME_MAX)
       if (!next) return '닉네임을 입력해 주세요'
       const previous = feed.name
       if (auth.session) {

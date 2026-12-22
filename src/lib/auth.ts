@@ -17,12 +17,12 @@ const SESSION_KEY = 'tcapp.session.v1'
 
 export const PASSWORD_MIN = 8
 export const NICKNAME_MIN = 2
-export const NICKNAME_MAX = 12
+export const NICKNAME_MAX = 32
 
 /**
  * 닉네임 정규화 — **자른 뒤에 다시 trim** 한다.
  *
- * `trim().slice(0, 12)` 는 12번째 글자가 공백이면 **끝 공백이 남는다**
+ * `trim().slice(0, 32)` 는 32번째 글자가 공백이면 **끝 공백이 남는다**
  * (예: 디스코드 global_name ': ᴡᴏʀʀʏ_ᴇ ᝣ [ 프필…' → ': ᴡᴏʀʀʏ_ᴇ ᝣ ').
  * v0.12.2(C1) 부터 RLS 는 profiles.nickname(current_nickname)만 본다. user_metadata.nickname 은
  * 표시용(디스플레이 이름)일 뿐이며, 서버 권한·작성자 판정의 근거가 아니다.
@@ -279,7 +279,7 @@ function customClaimsOf(user: Pick<User, 'user_metadata'>): Record<string, unkno
 
 /**
  * 디스코드 OAuth 메타데이터의 글로벌 표시 이름 (v0.11.2).
- * custom_claims.global_name → full_name 순으로 읽어 12자 규칙으로 정규화한다.
+ * custom_claims.global_name → full_name 순으로 읽어 32자 규칙으로 정규화한다.
  * 서버 별명(서버 전용 닉네임)은 OAuth 로 오지 않으므로 글로벌 이름이 기준이고,
  * 서버 별명까지 쓰는 경로는 봇 동기화(bot_sync_discord_nicknames)가 맡는다.
  */
@@ -542,7 +542,7 @@ export async function renameAccount(session: Session, nickname: string): Promise
 /* 디스코드 로그인 후 계정 준비                                        */
 /* ------------------------------------------------------------------ */
 
-/** 닉네임이 겹칠 때 디스코드 ID 끝 3자리로 구분한다 (항상 12자 이하). */
+/** 닉네임이 겹칠 때 디스코드 ID 끝 3자리로 구분한다 (항상 32자 이하). */
 export function withDiscordTag(nickname: string, discordId: string | null | undefined): string {
   const tag = (discordId ?? '').slice(-3).padStart(3, '0')
   const base = normalizeNickname(nickname).slice(0, Math.max(1, NICKNAME_MAX - 4)) || '디스코드'

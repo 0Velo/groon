@@ -5,7 +5,7 @@
 -- 닉네임도 자동으로 따라 바뀌게 한다.
 --
 --  1) 봇 → Supabase : bot_sync_discord_nicknames(p_rows)
---       p_rows = [{ "discord_id": "...", "nickname": "12자 이내 표시 이름" }, ...]
+--       p_rows = [{ "discord_id": "...", "nickname": "32자 이내 표시 이름" }, ...]
 --       service_role 전용(security definer).
 --       · discord_id(provider_id / sub)로 auth.users 를 찾아
 --         profiles.nickname 과 auth.users.raw_user_meta_data.nickname,
@@ -91,8 +91,8 @@ begin
   loop
     v_did := btrim(coalesce(v_item ->> 'discord_id', ''));
     v_raw := coalesce(v_item ->> 'nickname', '');
-    -- normalizeNickname 과 같은 규칙: trim → 12자 → trim
-    v_nick := btrim(left(btrim(v_raw), 12));
+    -- normalizeNickname 과 같은 규칙: trim → 32자 → trim
+    v_nick := btrim(left(btrim(v_raw), 32));
     if v_did = '' or v_nick = '' then
       v_skipped := v_skipped + 1;
       continue;

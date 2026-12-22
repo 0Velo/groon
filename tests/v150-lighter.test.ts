@@ -6,7 +6,7 @@
  *  ④ 주문 검증: 소수점·최소 수량/금액·슬리피지 상한·승인 상태·만료
  *  ⑤ 요청 빌더: CreateOrder(txType 14 · self-trade (0,0) 강제 · integrator 3필드) · ApproveIntegrator(txType 45 · L1 서명 요건)
  *  ⑥ 공식 문서 fixture 파서 · UI/배선/버전 회귀 검사
- *  + 버전: package.json 0.15.0 · sw.js 캐시 groon-v0.16.3 · test:v150 등록
+ *  + 버전: package.json 0.15.0 · sw.js 캐시 groon-v0.16.4 · test:v150 등록
  */
 import { readFileSync } from 'node:fs'
 import {
@@ -830,11 +830,11 @@ function wiringTests(): void {
   check('v150.css — 가로 넘침 방지 규칙', read('src/styles/v150.css').includes('.lgb-order-grid') && read('src/styles/v150.css').includes('min-width: 0'))
 
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.16.3', pkg.version, '0.16.3')
+  eq('package.json 버전 0.16.4', pkg.version, '0.16.4')
   check('test 스크립트에 test:v150 포함', pkg.scripts.test.includes('test:v150'))
   check('test:v150 — tests/v150-lighter.test.ts', pkg.scripts['test:v150']?.includes('tests/v150-lighter.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.16.3', read('public/sw.js').includes("const CACHE = 'groon-v0.16.3'"))
-  check('docs/sw.js — 캐시 groon-v0.16.3', read('docs/sw.js').includes("const CACHE = 'groon-v0.16.3'"))
+  check('public/sw.js — 캐시 groon-v0.16.4', read('public/sw.js').includes("const CACHE = 'groon-v0.16.4'"))
+  check('docs/sw.js — 캐시 groon-v0.16.4', read('docs/sw.js').includes("const CACHE = 'groon-v0.16.4'"))
 }
 
 function main(): void {

@@ -1,0 +1,78 @@
+/* Groon v0.16.4 — 닉네임 32자(Discord 최대치) 완화에 따른 말줄임 가드
+   좁은 모바일(390px)에서도 긴 닉네임이 가로로 넘치지 않도록, 이름은 한 줄
+   말줄임(ellipsis)으로 줄이고 시간·배지·버튼은 잘리지 않게 고정한다. */
+
+.chat-meta {
+  min-width: 0;
+}
+
+.chat-meta .author-name-btn {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.chat-name {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-meta .chat-time,
+.chat-meta .me-suffix {
+  flex: none;
+}
+
+.chat-meta .chat-meta-actions {
+  flex: none;
+}
+
+.comment-meta {
+  min-width: 0;
+}
+
+.comment-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comment-meta .comment-time,
+.comment-meta .comment-delete {
+  flex: none;
+}
+
+.profile-detail-name-row {
+  max-width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.profile-detail-name {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.account-name {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-row-label--inline,
+.profile-preview .account-name {
+  flex-wrap: wrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.follow-row-name {
+  min-width: 0;
+}

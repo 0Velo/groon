@@ -1,11 +1,11 @@
-/* Groon v0.16.3 — 🌐 WalletConnect 주요 EVM 체인 전체로 확장 (BNB·Polygon·Avalanche·zkSync·Linea·Scroll·HyperEVM)
+/* Groon v0.16.4 — 🌐 WalletConnect 주요 EVM 체인 전체로 확장 (BNB·Polygon·Avalanche·zkSync·Linea·Scroll·HyperEVM)
  *
  *  ① WALLETCONNECT_OPTIONAL_CHAINS = [1, 42161, 8453, 10, 56, 137, 43114, 324, 59144, 534352, 999]
  *     — 중복 없음 · 필수 체인 [42161, 1] 은 그대로(연결 실패 위험 없음).
  *  ② EthereumProvider.init 에 확장된 optionalChains 가 그대로 전달된다 — 필수 체인·모달·메타데이터 유지.
  *  ③ 확장 후에도 연결·세션 재사용·해제·Lighter 서명(personal_sign) 플로우가 그대로 동작한다.
  *  ④ walletConnect.ts 는 여전히 동적 import() 경계 — 정적 import 없음.
- *  ⑤ 버전 0.16.3 · sw.js 캐시 groon-v0.16.3 · test:v163 등록.
+ *  ⑤ 버전 0.16.4 · sw.js 캐시 groon-v0.16.4 · test:v163 등록.
  */
 import { readFileSync } from 'node:fs'
 import {
@@ -108,7 +108,7 @@ function makeLoader(provider: ReturnType<typeof makeFakeProvider>, initCalls: Wa
 /* ------------------------------------------------------------ 1. 체인 목록 */
 
 function chainListTests(): void {
-  eq('선택 체인 — v0.16.3 주요 EVM 체인 11종', [...WALLETCONNECT_OPTIONAL_CHAINS], EXPECTED_OPTIONAL)
+  eq('선택 체인 — v0.16.4 주요 EVM 체인 11종', [...WALLETCONNECT_OPTIONAL_CHAINS], EXPECTED_OPTIONAL)
   check('선택 체인 — 중복 없음', new Set(WALLETCONNECT_OPTIONAL_CHAINS).size === WALLETCONNECT_OPTIONAL_CHAINS.length)
   check('필수 체인 — [42161, 1] 그대로', JSON.stringify([...WALLETCONNECT_CHAINS]) === JSON.stringify([42161, 1]))
   for (const [id, name] of [
@@ -185,11 +185,11 @@ function sourceTests(): void {
 
 function versionTests(): void {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.16.3', pkg.version, '0.16.3')
+  eq('package.json 버전 0.16.4', pkg.version, '0.16.4')
   check('test 스크립트에 test:v163 포함', pkg.scripts.test.includes('test:v163'))
   check('test:v163 — tests/v163-walletconnect-chains.test.ts', pkg.scripts['test:v163']?.includes('tests/v163-walletconnect-chains.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.16.3', read('public/sw.js').includes("const CACHE = 'groon-v0.16.3'"))
-  check('docs/sw.js — 캐시 groon-v0.16.3', read('docs/sw.js').includes("const CACHE = 'groon-v0.16.3'"))
+  check('public/sw.js — 캐시 groon-v0.16.4', read('public/sw.js').includes("const CACHE = 'groon-v0.16.4'"))
+  check('docs/sw.js — 캐시 groon-v0.16.4', read('docs/sw.js').includes("const CACHE = 'groon-v0.16.4'"))
 }
 
 async function main(): Promise<void> {
@@ -202,7 +202,7 @@ async function main(): Promise<void> {
     console.error(`\n${failures} of ${checks} checks failed`)
     process.exit(1)
   }
-  console.log(`v0.16.3 walletconnect chains: ${checks} checks passed`)
+  console.log(`v0.16.4 walletconnect chains: ${checks} checks passed`)
 }
 
 main().catch((error) => {

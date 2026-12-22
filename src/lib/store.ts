@@ -82,7 +82,7 @@ export function readName(): string {
 
 export function writeName(name: string): void {
   try {
-    localStorage.setItem(NAME_KEY, name.trim().slice(0, 16))
+    localStorage.setItem(NAME_KEY, name.trim().slice(0, 32))
   } catch {
     /* ignore */
   }

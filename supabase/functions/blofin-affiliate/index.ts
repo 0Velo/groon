@@ -332,13 +332,13 @@ async function profileNicknameOf(userId: string, discordId: string): Promise<str
     if (res.ok) {
       const rows = await res.json().catch(() => [])
       const row = Array.isArray(rows) ? rows[0] : null
-      const nick = str(row?.nickname).slice(0, 12)
+      const nick = str(row?.nickname).slice(0, 32)
       if (nick) return nick
     }
   } catch {
     /* fall through */
   }
-  return `user-${discordId.slice(-4)}`.slice(0, 12) || '트레이더'
+  return `user-${discordId.slice(-4)}`.slice(0, 32) || '트레이더'
 }
 
 async function appAdminOf(discordId: string): Promise<boolean> {

@@ -396,7 +396,7 @@ async function profileOf(userId: string): Promise<{ nickname: string | null; ava
     if (!res.ok) return { nickname: null, avatarUrl: null }
     const rows = await res.json().catch(() => [])
     const row = Array.isArray(rows) ? rows[0] : null
-    const nick = row && typeof row.nickname === 'string' ? row.nickname.trim().slice(0, 12) : ''
+    const nick = row && typeof row.nickname === 'string' ? row.nickname.trim().slice(0, 32) : ''
     const url = row && typeof row.avatar_url === 'string' ? row.avatar_url.trim() : ''
     return { nickname: nick || null, avatarUrl: url || null }
   } catch {
@@ -718,7 +718,7 @@ async function notifyFreshFills(
     if (!claimed) return { fresh: fresh.length, notified: false, sent: 0 }
 
     const profile = await profileOf(userId)
-    const author = profile.nickname || `user-${discordId.slice(-4)}`.slice(0, 12) || '트레이더'
+    const author = profile.nickname || `user-${discordId.slice(-4)}`.slice(0, 32) || '트레이더'
     const userIds = await fillPushTargets(author, userId)
     if (!userIds.length) return { fresh: fresh.length, notified: true, sent: 0 }
 
@@ -953,7 +953,7 @@ async function handleShareVerifiedTrade(
   const defaultNote = `BloFin 실체결 · ${base} ${sideKo} ${leverage}x`
   const note = (String(body.note ?? '').trim() || defaultNote).slice(0, 60)
   const profile = await profileOf(userId)
-  const author = profile.nickname || `user-${discordId.slice(-4)}`.slice(0, 12) || '트레이더'
+  const author = profile.nickname || `user-${discordId.slice(-4)}`.slice(0, 32) || '트레이더'
   const avatarUrl = profile.avatarUrl
 
   // 동일 exchange_fill_id 중복 게시 방지 (사전 조회 + 부분 유니크 인덱스).

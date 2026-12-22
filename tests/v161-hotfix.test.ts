@@ -7,7 +7,7 @@
  *  ④ 지갑 탭 Lighter 카드: 시트 없이 바로 [Lighter 1탭 연결] → 연결 후 상태(계정·담보·티어·승인) +
  *     [입금 방법] / [상세] · 기존 블로핀 잔고·데모 카드는 그대로.
  *  ⑤ 1탭 연결은 킬스위치와 무관하게 진행(승인·주문만 잠금).
- *  ⑥ 버전: package.json 0.16.1 · sw.js 캐시 groon-v0.16.3 · styles.css v161.css import · test:v161 등록
+ *  ⑥ 버전: package.json 0.16.1 · sw.js 캐시 groon-v0.16.4 · styles.css v161.css import · test:v161 등록
  */
 import { readFileSync } from 'node:fs'
 
@@ -100,11 +100,11 @@ function oneTapUnlockTests(): void {
 
 function versionTests(): void {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.16.3', pkg.version, '0.16.3')
+  eq('package.json 버전 0.16.4', pkg.version, '0.16.4')
   check('test 스크립트에 test:v161 포함', pkg.scripts.test.includes('test:v161'))
   check('test:v161 — tests/v161-hotfix.test.ts', pkg.scripts['test:v161']?.includes('tests/v161-hotfix.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.16.3', read('public/sw.js').includes("const CACHE = 'groon-v0.16.3'"))
-  check('docs/sw.js — 캐시 groon-v0.16.3', read('docs/sw.js').includes("const CACHE = 'groon-v0.16.3'"))
+  check('public/sw.js — 캐시 groon-v0.16.4', read('public/sw.js').includes("const CACHE = 'groon-v0.16.4'"))
+  check('docs/sw.js — 캐시 groon-v0.16.4', read('docs/sw.js').includes("const CACHE = 'groon-v0.16.4'"))
   check('sw.js SHELL 에 wasm 미포함 (온디맨드)', !read('public/sw.js').includes('lighter-signer.wasm'))
 }
 

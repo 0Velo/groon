@@ -154,7 +154,7 @@ export function useFeedItems(
   }, [items])
 
   const rename = useCallback((next: string) => {
-    const trimmed = next.trim().slice(0, 16)
+    const trimmed = next.trim().slice(0, 32)
     if (!trimmed) return
     writeName(trimmed)
     setName(trimmed)
