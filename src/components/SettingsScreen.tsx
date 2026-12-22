@@ -19,6 +19,7 @@ import { ProfileBadge } from './ProfileBadge'
 import { Avatar } from './Avatar'
 import { Toggle } from './Toggle'
 import { BloFinConnectSheet } from './BloFinConnectSheet'
+import { LighterBuilderSheet } from './LighterBuilderSheet'
 import { InstallGuideSheet } from './InstallGuideSheet'
 import { UidVerificationSheet } from './UidVerificationSheet'
 
@@ -89,6 +90,7 @@ export function SettingsScreen({
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [testing, setTesting] = useState(false)
   const [blofinOpen, setBlofinOpen] = useState(false)
+  const [lighterOpen, setLighterOpen] = useState(false)
   const [blofinConn, setBlofinConn] = useState<ExchangeConnection | null>(null)
   const [guideOpen, setGuideOpen] = useState(false)
   const [uidOpen, setUidOpen] = useState(false)
@@ -378,6 +380,19 @@ export function SettingsScreen({
           <button
             type="button"
             className="settings-row settings-row--link"
+            data-lighter-entry
+            onClick={() => setLighterOpen(true)}
+            aria-label="Lighter 빌더 연동 설정"
+          >
+            <span className="settings-row-text">
+              <span className="settings-row-label">Lighter 빌더 연동</span>
+              <span className="settings-row-hint">Perp DEX · 빌더 수수료 0.03% · 안전 잠금</span>
+            </span>
+            <ChevronRight size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="settings-row settings-row--link"
             data-uid-entry
             onClick={() => setUidOpen(true)}
             aria-label="거래소 UID 인증 신청·상태 보기"
@@ -537,6 +552,7 @@ export function SettingsScreen({
         onRequireLogin={onOpenAuth}
         onConnectionChange={setBlofinConn}
       />
+      <LighterBuilderSheet open={lighterOpen} onClose={() => setLighterOpen(false)} />
       <UidVerificationSheet
         open={uidOpen}
         onClose={() => setUidOpen(false)}

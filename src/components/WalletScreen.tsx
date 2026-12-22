@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BadgeCheck, ChevronRight, FlaskConical, RefreshCw, ShieldCheck, X } from 'lucide-react'
+import { BadgeCheck, ChevronRight, FlaskConical, RefreshCw, ShieldCheck, X, Zap } from 'lucide-react'
 import type { Session } from '../lib/auth'
 import { cn } from '../lib/format'
 import { pushToast } from '../lib/toast'
@@ -59,6 +59,7 @@ import type { FeedItem } from '../lib/types'
 import { BetHistorySheet } from './PredictSheets'
 import { ExchangeMissionSheet } from './ExchangeMissionSheet'
 import { BloFinConnectSheet } from './BloFinConnectSheet'
+import { LighterBuilderSheet } from './LighterBuilderSheet'
 import { UidVerificationSheet } from './UidVerificationSheet'
 
 interface WalletScreenProps {
@@ -105,6 +106,7 @@ export function WalletScreen({
   const [historyOpen, setHistoryOpen] = useState(false)
   const [exchangeOpen, setExchangeOpen] = useState(false)
   const [blofinOpen, setBlofinOpen] = useState(false)
+  const [lighterOpen, setLighterOpen] = useState(false)
   const [uidOpen, setUidOpen] = useState(false)
   const [uidSummary, setUidSummary] = useState('미인증')
 
@@ -735,6 +737,24 @@ export function WalletScreen({
           <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
         </button>
 
+        {/* v0.15.0 — Lighter 빌더 연동 (안전 잠금 · 읽기·준비 모드) */}
+        <button
+          type="button"
+          className="demo-entry-card lighter-entry-card"
+          data-wallet-lighter-entry
+          onClick={() => setLighterOpen(true)}
+          aria-label="Lighter 빌더 연동 열기"
+        >
+          <span className="demo-entry-icon" aria-hidden="true">
+            <Zap size={18} strokeWidth={2} />
+          </span>
+          <span className="demo-entry-text">
+            <b>Lighter 빌더 연동</b>
+            <span>Perp DEX · 빌더 수수료 0.03% · 안전 잠금</span>
+          </span>
+          <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+        </button>
+
         {/* 거래소 UID 인증 카드 (v0.11.0) */}
         <button
           type="button"
@@ -903,6 +923,7 @@ export function WalletScreen({
         isMember={isMember}
         onRequireLogin={onOpenAuth}
       />
+      <LighterBuilderSheet open={lighterOpen} onClose={() => setLighterOpen(false)} />
       <BloFinConnectSheet
         open={blofinOpen}
         onClose={() => setBlofinOpen(false)}
