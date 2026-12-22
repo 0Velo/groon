@@ -1,5 +1,9 @@
 /**
- * Groon v0.16.2 — WalletConnect v2 (EIP-1193 provider) + 모바일 딥링크 폴백.
+ * Groon v0.16.3 — WalletConnect v2 (EIP-1193 provider) + 모바일 딥링크 폴백.
+ *
+ *  v0.16.3 — optionalChains 를 주요 EVM 체인 전체(BNB Smart Chain·Polygon·Avalanche C-Chain·
+ *    zkSync Era·Linea·Scroll·HyperEVM 포함)로 확장한다. 필수 체인 [42161, 1] 은 그대로라
+ *    지갑이 일부 체인을 지원하지 않아도 세션 승인·Lighter 서명(eth_requestAccounts·personal_sign)에 영향이 없다.
  *
  *  · `@walletconnect/ethereum-provider` 는 **동적 import()** 로만 불러온다 —
  *    앱 첫 엔트리 번들에는 0바이트이고, [Lighter 1탭 연결]을 누르거나
@@ -23,8 +27,17 @@ import { getInjectedEvmProvider, type Eip1193Provider } from './lighter'
 /** 필수 체인 — Arbitrum One(42161, Lighter L1 서명 체인) · Ethereum(1). */
 export const WALLETCONNECT_CHAINS = [42161, 1] as const
 
-/** 선택 체인 — Ethereum · Arbitrum One · Base(8453) · Optimism(10). */
-export const WALLETCONNECT_OPTIONAL_CHAINS = [1, 42161, 8453, 10] as const
+/**
+ * 선택 체인 — Ethereum(1) · Arbitrum One(42161) · Base(8453) · Optimism(10) · BNB Smart Chain(56) ·
+ * Polygon(137) · Avalanche C-Chain(43114) · zkSync Era(324) · Linea(59144) · Scroll(534352) · HyperEVM(999).
+ *
+ *  v0.16.3 — 주요 EVM 체인 전체로 확장(사용자 요청 "bnb랑 다 넣어").
+ *  · HyperEVM(999): WalletConnect 프로토콜 세션은 eip155:999 를 그대로 쓰지만, Reown 레지스트리에는
+ *    같은 chainId 999 가 Wanchain Testnet 으로도 등록돼 있어 AppKit 임베디드 지갑 계열에서 이름이 바뀌어 보일 수 있다.
+ *    Groon 은 EthereumProvider(EIP-1193)만 쓰고 eth_requestAccounts·personal_sign 외 RPC 읽기를 하지 않으므로
+ *    프로토콜 수준에서는 문제없고, 999 를 모르는 지갑은 승인 시 그냥 건너뛴다(필수 체인 [42161, 1] 유지).
+ */
+export const WALLETCONNECT_OPTIONAL_CHAINS = [1, 42161, 8453, 10, 56, 137, 43114, 324, 59144, 534352, 999] as const
 
 export const WALLETCONNECT_APP_URL = 'https://groon-steel.vercel.app'
 

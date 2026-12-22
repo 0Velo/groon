@@ -1,4 +1,4 @@
-/* Groon v0.16.2 — 🔗 WalletConnect 연동 + 모바일 지갑 딥링크 폴백
+/* Groon v0.16.3 — 🔗 WalletConnect 연동 + 모바일 지갑 딥링크 폴백
  *
  *  ① walletConnect.ts: VITE_WALLETCONNECT_PROJECT_ID 가 있을 때만 @walletconnect/ethereum-provider 를
  *     동적 import() 로 불러와 EthereumProvider.init({ projectId, chains:[42161,1], optionalChains, showQrModal, metadata }).
@@ -7,7 +7,7 @@
  *  ④ 미설정·실패 시 깨지지 않고 MetaMask / Phantom 딥링크 폴백 카드(빨간 에러 문구 제거).
  *  ⑤ window.ethereum 우선순위 → 없으면 WalletConnect 모달 → 둘 다 없으면 딥링크 카드.
  *  ⑥ CSP(vercel.json) WalletConnect relay/RPC/verify 도메인 · 초기 엔트리 청크에 @walletconnect 0바이트.
- *  ⑦ 버전 0.16.2 · sw.js groon-v0.16.2 · test:v162 등록.
+ *  ⑦ 버전 0.16.3 · sw.js groon-v0.16.3 · test:v162 등록.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -148,7 +148,7 @@ function configTests(): void {
 
   // 체인 · 메타데이터 · 딥링크 (plan.md 고정값)
   eq('필수 체인 — [42161, 1]', [...WALLETCONNECT_CHAINS], [42161, 1])
-  eq('선택 체인 — [1, 42161, 8453, 10]', [...WALLETCONNECT_OPTIONAL_CHAINS], [1, 42161, 8453, 10])
+  eq('선택 체인 — v0.16.3 주요 EVM 체인 전체', [...WALLETCONNECT_OPTIONAL_CHAINS], [1, 42161, 8453, 10, 56, 137, 43114, 324, 59144, 534352, 999])
   eq('메타데이터 name — Groon', WALLETCONNECT_METADATA.name, 'Groon')
   eq('메타데이터 description', WALLETCONNECT_METADATA.description, 'Groon — Crypto Chart & Lighter Trading')
   eq('메타데이터 url', WALLETCONNECT_METADATA.url, 'https://groon-steel.vercel.app')
@@ -188,7 +188,7 @@ async function connectTests(): Promise<void> {
   eq('init 1회 호출', initCalls.length, 1)
   eq('init — projectId', initCalls[0]?.projectId, 'proj-1234567890')
   eq('init — chains [42161, 1]', initCalls[0]?.chains, [42161, 1])
-  eq('init — optionalChains [1, 42161, 8453, 10]', initCalls[0]?.optionalChains, [1, 42161, 8453, 10])
+  eq('init — optionalChains v0.16.3 전체 체인', initCalls[0]?.optionalChains, [1, 42161, 8453, 10, 56, 137, 43114, 324, 59144, 534352, 999])
   eq('init — showQrModal true', initCalls[0]?.showQrModal, true)
   eq('init — metadata', initCalls[0]?.metadata, WALLETCONNECT_METADATA)
   check('connect() 호출됨', fake.calls.some((call) => call.method === 'connect'))
@@ -458,13 +458,13 @@ function versionTests(): void {
     dependencies: Record<string, string>
     scripts: Record<string, string>
   }
-  eq('package.json 버전 0.16.2', pkg.version, '0.16.2')
+  eq('package.json 버전 0.16.3', pkg.version, '0.16.3')
   check('@walletconnect/ethereum-provider 의존성 등록', Boolean(pkg.dependencies['@walletconnect/ethereum-provider']))
   check('test 스크립트에 test:v162 포함', pkg.scripts.test.includes('test:v162'))
   check('test:v162 — tests/v162-walletconnect.test.ts', pkg.scripts['test:v162']?.includes('tests/v162-walletconnect.test.ts') ?? false)
   check('test:v162 — import.meta.env define', pkg.scripts['test:v162']?.includes('--define:import.meta.env={}') ?? false)
-  check('public/sw.js — 캐시 groon-v0.16.2', read('public/sw.js').includes("const CACHE = 'groon-v0.16.2'"))
-  check('docs/sw.js — 캐시 groon-v0.16.2', read('docs/sw.js').includes("const CACHE = 'groon-v0.16.2'"))
+  check('public/sw.js — 캐시 groon-v0.16.3', read('public/sw.js').includes("const CACHE = 'groon-v0.16.3'"))
+  check('docs/sw.js — 캐시 groon-v0.16.3', read('docs/sw.js').includes("const CACHE = 'groon-v0.16.3'"))
   check('.env.example — VITE_WALLETCONNECT_PROJECT_ID 문서화', read('.env.example').includes('VITE_WALLETCONNECT_PROJECT_ID='))
   check('sw.js SHELL 에 wasm 미포함 유지', !read('public/sw.js').includes('lighter-signer.wasm'))
 }
@@ -481,7 +481,7 @@ async function main(): Promise<void> {
     console.error(`\n${failures} of ${checks} checks failed`)
     process.exit(1)
   }
-  console.log(`v0.16.2 walletconnect: ${checks} checks passed`)
+  console.log(`v0.16.3 walletconnect: ${checks} checks passed`)
 }
 
 main().catch((error) => {

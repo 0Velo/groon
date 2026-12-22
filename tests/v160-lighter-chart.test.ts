@@ -773,10 +773,10 @@ function lazyBoundaryTests(): void {
 
   // 버전 · 스크립트
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.16.2', pkg.version, '0.16.2')
+  eq('package.json 버전 0.16.3', pkg.version, '0.16.3')
   check('test 스크립트에 test:v160 포함', pkg.scripts.test.includes('test:v160'))
   check('test:v160 — tests/v160-lighter-chart.test.ts', pkg.scripts['test:v160']?.includes('tests/v160-lighter-chart.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.16.2', read('public/sw.js').includes("const CACHE = 'groon-v0.16.2'"))
+  check('public/sw.js — 캐시 groon-v0.16.3', read('public/sw.js').includes("const CACHE = 'groon-v0.16.3'"))
   check('sw.js SHELL 에 wasm 미포함 (온디맨드)', !read('public/sw.js').includes('lighter-signer.wasm'))
 
   // env 문서
@@ -968,7 +968,7 @@ function bundleTests(): void {
   const indexHtml = read('docs/index.html')
   check('docs/index.html — wasm preload 없음', !indexHtml.includes('lighter-signer.wasm') && !indexHtml.includes('wasm_exec'))
   const assets = readdirSync('docs/assets')
-  // v0.16.2 — 지연 청크도 index-*.js 이름을 가질 수 있어(WalletConnect 동적 import) 엔트리는 docs/index.html 의 script 로 찾는다.
+  // v0.16.3 — 지연 청크도 index-*.js 이름을 가질 수 있어(WalletConnect 동적 import) 엔트리는 docs/index.html 의 script 로 찾는다.
   const entryName = indexHtml.match(/assets\/(index-[A-Za-z0-9_-]+\.js)/)?.[1]
   check('docs/assets/index-*.js 엔트리 존재', Boolean(entryName) && assets.includes(entryName as string))
   check('docs/assets 에 .wasm 번들 없음', !assets.some((name) => name.endsWith('.wasm')))
