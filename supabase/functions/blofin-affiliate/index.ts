@@ -27,22 +27,24 @@
 //     어필리에이트 세팅 전(80006)이거나 산하 가입자가 아니면 pending 상태를 유지해 운영자 수동 승인 폴백.
 //   · 시크릿 원문은 응답·로그 어디에도 남기지 않는다.
 // No supabase-js import — PostgREST 를 직접 호출한다(send-push · blofin-sync 와 같은 방식).
+// v0.13.0 (M2) — CORS 오리진 화이트리스트(동적 반사 + Vary: Origin) · DB 기반 Rate Limit.
 // @ts-nocheck Deno runtime
+
+import {
+  serveWithCors,
+  hitRateLimit,
+  clientIpHash,
+  rateLimitedResponse,
+} from '../_shared/security.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const BLOFIN_REST_BASE = 'https://openapi.blofin.com'
 const BLOFIN_AFFILIATE_MISSING_CODE = '80006'
 const AFFILIATE_PENDING_MESSAGE = '블로핀 어필리에이트 세팅 반영 대기 중 · 반영 즉시 자동 집계됩니다'
 
-
-const CORS_HEADERS: Record<string, string> = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
-
-function json(body: unknown, status = 200): Response {
-  return Response.json(body, { status, headers: CORS_HEADERS })
+// CORS 헤더는 맨 바깥 serveWithCors 래퍼가 허용 오리진만 반사해 붙인다.
+function json(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
+  return Response.json(body, { status, headers: extraHeaders })
 }
 
 function serviceKey(): string {
@@ -613,14 +615,34 @@ async function handleVerifyUid(creds: AffiliateCreds | null, user: Record<string
 /* Entry                                                               */
 /* ------------------------------------------------------------------ */
 
-Deno.serve(async (req: Request) => {
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS })
+// v0.13.0 (M2) — 로그인 사용자·액션별 레이트리밋.
+async function actionRateLimit(discordId: string, action: string, service: string) {
+  switch (action) {
+    case 'verify_uid':
+      return await hitRateLimit(SUPABASE_URL, service, `u:${discordId}:blofin-affiliate:verify`, 3600, 5)
+    case 'commission_summary':
+      return await hitRateLimit(SUPABASE_URL, service, `u:${discordId}:blofin-affiliate:summary`, 60, 30)
+    case 'invitees_list':
+      return await hitRateLimit(SUPABASE_URL, service, `u:${discordId}:blofin-affiliate:invitees`, 60, 30)
+    default:
+      return null
+  }
+}
+
+async function handleRequest(req: Request): Promise<Response> {
   if (req.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405)
+
+  const service = serviceKey()
+  if (!service) return json({ ok: false, error: 'server_config' }, 500)
+
+  // v0.13.0 (M2) — IP 기준 1차 레이트리밋 (토큰 브루트포스·대량 남용 차단).
+  const ipHash = await clientIpHash(req)
+  const ipLimit = await hitRateLimit(SUPABASE_URL, service, `ip:blofin-affiliate:${ipHash}`, 60, 120)
+  if (!ipLimit.allowed) return rateLimitedResponse(ipLimit, json)
 
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim()
   if (!token) return json({ ok: false, error: 'unauthorized' }, 401)
 
-  const service = serviceKey()
   const anonKey = (Deno.env.get('SUPABASE_ANON_KEY') || Deno.env.get('SUPABASE_PUBLISHABLE_KEY') || service).trim()
 
   // 유저 JWT 검증 — Supabase Auth /user 가 유효한 토큰만 통과시킨다.
@@ -637,7 +659,6 @@ Deno.serve(async (req: Request) => {
 
   const discordId = discordIdOf(user)
   if (!discordId) return json({ ok: false, error: 'unauthorized' }, 401)
-  if (!service) return json({ ok: false, error: 'server_config' }, 500)
 
   let body: Record<string, unknown> = {}
   try {
@@ -647,6 +668,10 @@ Deno.serve(async (req: Request) => {
     body = {}
   }
   const action = str(body.action)
+
+  // v0.13.0 (M2) — 유저·액션별 레이트리밋 (verify_uid 5회/시간 — UID 탐색 방지).
+  const actionLimit = await actionRateLimit(discordId, action, service)
+  if (actionLimit && !actionLimit.allowed) return rateLimitedResponse(actionLimit, json)
 
   try {
     const creds = affiliateCreds()
@@ -668,4 +693,7 @@ Deno.serve(async (req: Request) => {
   } catch {
     return json({ ok: false, error: 'server_error' }, 500)
   }
-})
+}
+
+// v0.13.0 (M2) — CORS 오리진 화이트리스트 래퍼 (미허용 오리진 403 · OPTIONS 204).
+Deno.serve((req: Request) => serveWithCors(req, handleRequest))

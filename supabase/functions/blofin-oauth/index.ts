@@ -23,7 +23,15 @@
 //   · 승인 전(환경변수 미설정)에는 { ok:false, error:'oauth_pending' } 만 돌려주고
 //     앱은 기존 수동 Read-Only API 키 입력 폼을 그대로 쓴다.
 // No supabase-js import — PostgREST 를 직접 호출한다.
+// v0.13.0 (M2) — CORS 오리진 화이트리스트(동적 반사 + Vary: Origin) · DB 기반 Rate Limit.
 // @ts-nocheck Deno runtime
+
+import {
+  serveWithCors,
+  hitRateLimit,
+  clientIpHash,
+  rateLimitedResponse,
+} from '../_shared/security.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const BLOFIN_AUTHORIZE_URL = 'https://blofin.com/oauth'
@@ -33,14 +41,9 @@ const BLOFIN_OAUTH_DEFAULT_REDIRECT = 'https://groon-steel.vercel.app/?oauth=blo
 const STATE_TTL_MS = 10 * 60 * 1000
 const PENDING_MESSAGE = 'OAuth 브로커 승인 대기 중 — 지금은 Read-Only API 키로 바로 연동할 수 있어요'
 
-const CORS_HEADERS: Record<string, string> = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
-
-function json(body: unknown, status = 200): Response {
-  return Response.json(body, { status, headers: CORS_HEADERS })
+// CORS 헤더는 맨 바깥 serveWithCors 래퍼가 허용 오리진만 반사해 붙인다.
+function json(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
+  return Response.json(body, { status, headers: extraHeaders })
 }
 
 function serviceKey(): string {
@@ -459,14 +462,34 @@ function discordIdOfIdentity(user: Record<string, unknown>): string {
   return ''
 }
 
-Deno.serve(async (req: Request) => {
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS })
+// v0.13.0 (M2) — 로그인 사용자·액션별 레이트리밋.
+async function actionRateLimit(discordId: string, action: string, service: string) {
+  switch (action) {
+    case 'status':
+      return await hitRateLimit(SUPABASE_URL, service, `u:${discordId}:blofin-oauth:status`, 60, 60)
+    case 'start':
+      return await hitRateLimit(SUPABASE_URL, service, `u:${discordId}:blofin-oauth:start`, 3600, 10)
+    case 'callback':
+      return await hitRateLimit(SUPABASE_URL, service, `u:${discordId}:blofin-oauth:callback`, 3600, 20)
+    default:
+      return null
+  }
+}
+
+async function handleRequest(req: Request): Promise<Response> {
   if (req.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405)
+
+  const service = serviceKey()
+  if (!service) return json({ ok: false, error: 'server_config' }, 500)
+
+  // v0.13.0 (M2) — IP 기준 1차 레이트리밋 (토큰 브루트포스·대량 남용 차단).
+  const ipHash = await clientIpHash(req)
+  const ipLimit = await hitRateLimit(SUPABASE_URL, service, `ip:blofin-oauth:${ipHash}`, 60, 120)
+  if (!ipLimit.allowed) return rateLimitedResponse(ipLimit, json)
 
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim()
   if (!token) return json({ ok: false, error: 'unauthorized' }, 401)
 
-  const service = serviceKey()
   const anonKey = (Deno.env.get('SUPABASE_ANON_KEY') || Deno.env.get('SUPABASE_PUBLISHABLE_KEY') || service).trim()
 
   let user: Record<string, unknown> | null = null
@@ -483,7 +506,6 @@ Deno.serve(async (req: Request) => {
   // v0.12.2 (C1) — user_metadata 금지: auth.identities 의 discord identity 에서만 디스코드 ID 를 읽는다.
   const discordId = discordIdOfIdentity(user)
   if (!discordId) return json({ ok: false, error: 'unauthorized' }, 401)
-  if (!service) return json({ ok: false, error: 'server_config' }, 500)
 
   let body: Record<string, unknown> = {}
   try {
@@ -495,6 +517,10 @@ Deno.serve(async (req: Request) => {
   const action = String(body.action ?? '').trim()
   const cfg = oauthConfig()
 
+  // v0.13.0 (M2) — 유저·액션별 레이트리밋 (start 10회/시간 등).
+  const actionLimit = await actionRateLimit(discordId, action, service)
+  if (actionLimit && !actionLimit.allowed) return rateLimitedResponse(actionLimit, json)
+
   try {
     if (action === 'status') return await handleStatus(cfg)
     if (action === 'start') return await handleStart(cfg, discordId, body)
@@ -503,4 +529,7 @@ Deno.serve(async (req: Request) => {
   } catch {
     return json({ ok: false, error: 'server_error' }, 500)
   }
-})
+}
+
+// v0.13.0 (M2) — CORS 오리진 화이트리스트 래퍼 (미허용 오리진 403 · OPTIONS 204).
+Deno.serve((req: Request) => serveWithCors(req, handleRequest))

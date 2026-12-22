@@ -294,7 +294,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   check('엣지 — Read 전용 키만 허용', fn.includes("error: 'not_read_only'"))
   check('엣지 — 응답에 시크릿 원문 없음', !/return json\([^\n]*\b(secretKey|passphrase)\b/.test(fn) && !/console\.(log|error|warn)/.test(fn) && fn.includes('return json({ ok: true, uid, readOnly: true, connection })'))
   check('엣지 — service_role 키 사용', fn.includes('PICKT_SERVICE_KEY') && fn.includes('SUPABASE_SERVICE_ROLE_KEY'))
-  check('엣지 — CORS', fn.includes('Access-Control-Allow-Origin') && fn.includes("req.method === 'OPTIONS'"))
+  check('엣지 — CORS', fn.includes('serveWithCors') && readFileSync('supabase/functions/_shared/security.ts', 'utf8').includes('Access-Control-Allow-Origin') && readFileSync('supabase/functions/_shared/security.ts', 'utf8').includes("req.method === 'OPTIONS'"))
 }
 
 {
@@ -348,7 +348,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   eq('styles.css 마지막 import 가 v122.css', imports[imports.length - 1], 'v122.css')
 
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.12.2', pkg.version, '0.12.2')
+  eq('package.json 버전 0.13.0', pkg.version, '0.13.0')
   check('test 스크립트에 test:v104 포함', pkg.scripts.test.includes('test:v104'))
   check('test:v104 스크립트 존재', Boolean(pkg.scripts['test:v104']))
 }

@@ -4,7 +4,7 @@
  *  · briefing: 0원 1줄 브리핑 포맷(실제 계산 숫자만) · 피드 롱/숏 비율 · 외부 유료 AI 없음
  *  · livePnl: OKX 실시간 시세 기반 PnL·ROI·청산가 계산 · 합계 · blofin-sync 주기 조건
  *  · 보안: SQL(v122/v122_security_patch/schema) · Edge Functions · vercel.json · sw.js
- *  · 버전: package.json 0.12.2 · sw.js 캐시 groon-v0.12.2 · v122.css import
+ *  · 버전: package.json 0.12.2 · sw.js 캐시 groon-v0.13.0 · v122.css import
  */
 import { existsSync, readFileSync } from 'node:fs'
 import {
@@ -345,10 +345,10 @@ function signal(partial: Partial<SignalItem> & Pick<SignalItem, 'id' | 'author'>
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.12.2', pkg.version, '0.12.2')
+  eq('package.json 버전 0.13.0', pkg.version, '0.13.0')
   check('test 스크립트에 test:v122 포함', pkg.scripts.test.includes('test:v122'))
   check('test:v122 — tests/v122.test.ts', pkg.scripts['test:v122']?.includes('tests/v122.test.ts') ?? false)
-  check('sw.js — 캐시 groon-v0.12.2', read('public/sw.js').includes("const CACHE = 'groon-v0.12.2'"))
+  check('sw.js — 캐시 groon-v0.13.0', read('public/sw.js').includes("const CACHE = 'groon-v0.13.0'"))
   check('styles.css — v122.css import', read('src/styles.css').includes("@import './styles/v122.css'"))
   check('v122.css 실존', existsSync('src/styles/v122.css'))
   check('App — liveActive 를 WalletScreen 에 전달', read('src/App.tsx').includes("liveActive={tab === 'wallet' || tab === 'chat'}"))

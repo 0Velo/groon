@@ -24,20 +24,23 @@
 //      ACCESS-NONCE     = crypto.randomUUID() (요청마다 새 UUID)
 //      ACCESS-SIGN      = Base64( hex( HMAC-SHA256(secret, requestPath + METHOD + timestamp + nonce + body) ) )
 // No supabase-js import — PostgREST 를 직접 호출한다(send-push 와 같은 방식).
+// v0.13.0 (M2) — CORS 오리진 화이트리스트(동적 반사 + Vary: Origin) · DB 기반 Rate Limit.
 // @ts-nocheck Deno runtime
+
+import {
+  serveWithCors,
+  hitRateLimit,
+  clientIpHash,
+  rateLimitedResponse,
+} from '../_shared/security.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const BLOFIN_REST_BASE = 'https://openapi.blofin.com'
 const BLOFIN_FILLS_LIMIT = 10
 
-const CORS_HEADERS: Record<string, string> = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
-
-function json(body: unknown, status = 200): Response {
-  return Response.json(body, { status, headers: CORS_HEADERS })
+// CORS 헤더는 맨 바깥 serveWithCors 래퍼가 허용 오리진만 반사해 붙인다.
+function json(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
+  return Response.json(body, { status, headers: extraHeaders })
 }
 
 function serviceKey(): string {
@@ -545,6 +548,9 @@ async function notifyFollowers(
         body: `${author}님이 ${base} ${sideKo} 타점을 공유했어요`,
         tag: `feed-${itemId}`,
         url: './',
+        // v0.13.0 (M3) — send-push 가 작성자·이벤트 종류별 쿨다운/상한을 걸 수 있게 식별자를 싣는다.
+        kind: 'verified_trade',
+        author,
         userIds,
         excludeUserId: authorUserId,
       }),
@@ -840,14 +846,36 @@ async function handleShareVerifiedTrade(
 /* Entry                                                               */
 /* ------------------------------------------------------------------ */
 
-Deno.serve(async (req: Request) => {
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS })
+// v0.13.0 (M2) — 로그인 사용자·액션별 레이트리밋 (정상 폴링 20초=3회/분의 10배 여유).
+async function actionRateLimit(discordId: string, action: string, service: string) {
+  switch (action) {
+    case 'sync':
+      return await hitRateLimit(SUPABASE_URL, service, `u:${discordId}:blofin-sync:sync`, 60, 30)
+    case 'connect':
+      return await hitRateLimit(SUPABASE_URL, service, `u:${discordId}:blofin-sync:connect`, 3600, 20)
+    case 'disconnect':
+      return await hitRateLimit(SUPABASE_URL, service, `u:${discordId}:blofin-sync:disconnect`, 3600, 20)
+    case 'share_verified_trade':
+      return await hitRateLimit(SUPABASE_URL, service, `u:${discordId}:blofin-sync:share`, 60, 12)
+    default:
+      return null
+  }
+}
+
+async function handleRequest(req: Request): Promise<Response> {
   if (req.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405)
+
+  const service = serviceKey()
+  if (!service) return json({ ok: false, error: 'server_config' }, 500)
+
+  // v0.13.0 (M2) — IP 기준 1차 레이트리밋 (토큰 브루트포스·대량 남용 차단).
+  const ipHash = await clientIpHash(req)
+  const ipLimit = await hitRateLimit(SUPABASE_URL, service, `ip:blofin-sync:${ipHash}`, 60, 120)
+  if (!ipLimit.allowed) return rateLimitedResponse(ipLimit, json)
 
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim()
   if (!token) return json({ ok: false, error: 'unauthorized' }, 401)
 
-  const service = serviceKey()
   const anonKey = (Deno.env.get('SUPABASE_ANON_KEY') || Deno.env.get('SUPABASE_PUBLISHABLE_KEY') || service).trim()
 
   // 유저 JWT 검증 — Supabase Auth /user 가 유효한 토큰만 통과시킨다.
@@ -866,8 +894,6 @@ Deno.serve(async (req: Request) => {
   const discordId = discordIdOfIdentity(user)
   if (!discordId) return json({ ok: false, error: 'unauthorized' }, 401)
 
-  if (!service) return json({ ok: false, error: 'server_config' }, 500)
-
   let body: Record<string, unknown> = {}
   try {
     const parsed = await req.json()
@@ -876,6 +902,10 @@ Deno.serve(async (req: Request) => {
     body = {}
   }
   const action = String(body.action ?? '').trim()
+
+  // v0.13.0 (M2) — 유저·액션별 레이트리밋.
+  const actionLimit = await actionRateLimit(discordId, action, service)
+  if (actionLimit && !actionLimit.allowed) return rateLimitedResponse(actionLimit, json)
 
   try {
     if (action === 'connect') return await handleConnect(discordId, body)
@@ -886,4 +916,7 @@ Deno.serve(async (req: Request) => {
   } catch {
     return json({ ok: false, error: 'server_error' }, 500)
   }
-})
+}
+
+// v0.13.0 (M2) — CORS 오리진 화이트리스트 래퍼 (미허용 오리진 403 · OPTIONS 204).
+Deno.serve((req: Request) => serveWithCors(req, handleRequest))
