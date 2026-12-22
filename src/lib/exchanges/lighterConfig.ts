@@ -287,7 +287,7 @@ export interface LighterGateContext {
   systemMaxFeeValue?: number | null
   /** accountLimits 로 확인한 계정 티어. 모르면 null. */
   tier?: LighterTier | null
-  /** 서명 엔진(WASM signer)이 연결돼 실제 전송 가능한 상태인가. v0.15.0 은 항상 false. */
+  /** 서명 엔진(WASM signer)이 연결돼 실제 전송 가능한 상태인가. v0.16.0 부터 ensureLighterSigner() ready 여부를 넣는다. */
   signerConnected?: boolean
 }
 
@@ -364,7 +364,7 @@ export function evaluateLighterGate(config: LighterConfig, ctx: LighterGateConte
   if (ctx.signerConnected !== true) {
     signerLocks.push({
       code: 'SIGNER_NOT_CONNECTED',
-      message: '주문 서명 엔진이 연결되지 않아 v0.15.0은 읽기·준비 모드예요',
+      message: '주문 서명기(WASM)가 아직 준비되지 않았어요',
     })
   }
 

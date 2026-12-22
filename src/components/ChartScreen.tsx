@@ -28,6 +28,7 @@ import { Sheet } from './Sheet'
 import { QuickPredictCard } from './QuickPredictCard'
 import { HousePoolSheet } from './HousePoolSheet'
 import { MarketBriefing } from './MarketBriefing'
+import { LighterTradePanel } from './LighterTradePanel'
 
 function fmtVol(value: number): string {
   if (!isFinite(value)) return '—'
@@ -391,6 +392,8 @@ export function ChartScreen({
       </div>
 
       <div className="chart-extra">
+        {/* v0.16.0 — 차트 바로 아래 [데모 | 실전(Lighter)] 원스톱 매매 티켓 */}
+        <LighterTradePanel instId={instId} active={!hidden} onSymbol={onSymbol} onOpenDemo={onOpenDemo} />
         <div className="pressure">
           <div className="pr-head">
             <span>호가 압력</span>
