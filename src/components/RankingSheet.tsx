@@ -1,9 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Crown } from 'lucide-react'
 import trophyIcon from '../assets/icons/trophy.png'
 import type { FeedItem, SignalItem } from '../lib/types'
 import { cn, fmtPnl } from '../lib/format'
 import { pnlPct } from '../lib/signal'
-import { buildVerifiedRanking, isVerifiedSignal, verifiedRankSub, type VerifiedRankRow } from '../lib/exchanges/verifiedRank'
+import {
+  KST_OFFSET_MS,
+  buildVerifiedRanking,
+  buildWeeklyKings,
+  isVerifiedSignal,
+  verifiedRankSub,
+  weeklyKingSub,
+  weeklyKingWindow,
+  type VerifiedRankRow,
+  type WeeklyKingRow,
+} from '../lib/exchanges/verifiedRank'
 import { filterSignalsForViewer } from '../lib/privacy'
 import { useHiddenVerifiedAuthors } from '../hooks/useTradePrivacy'
 import { supabase } from '../lib/supabase'
@@ -20,7 +31,7 @@ import type { FollowsState } from '../hooks/useFollows'
 
 type Period = 'all' | 'week' | 'month'
 type Mode = 'all' | 'closed'
-type RankKind = 'signals' | 'verified'
+type RankKind = 'signals' | 'verified' | 'weekly'
 
 interface RankRow {
   author: string
@@ -188,8 +199,30 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
     return buildVerifiedRanking(verifiedSignals.filter((s) => s.createdAt >= since), prices)
   }, [verifiedSignals, period, prices])
 
+  // v0.14.0 — 주간 실체결 수익왕 (최근 7일 KST · 실체결 검증 + exchangeFillId + 숨김 유저 0건).
+  const weekly = useMemo(() => {
+    const window = weeklyKingWindow(Date.now())
+    const rows = buildWeeklyKings(signals, prices, {
+      now: window.end,
+      hiddenAuthors,
+      viewerName: name,
+    })
+    return { window, rows }
+  }, [signals, prices, hiddenAuthors, name, rankKind])
+  const weeklyRows = weekly.rows
+  const kstDayLabel = (ms: number) => {
+    const d = new Date(ms + KST_OFFSET_MS)
+    return `${d.getUTCMonth() + 1}.${d.getUTCDate()}`
+  }
+
   // 랭킹에 오른 작성자들의 가입회원 여부 (public_profiles 뷰).
-  const allAuthors = [...new Set([...rows.map((row) => row.author), ...verifiedRows.map((row) => row.author)])]
+  const allAuthors = [
+    ...new Set([
+      ...rows.map((row) => row.author),
+      ...verifiedRows.map((row) => row.author),
+      ...weeklyRows.map((row) => row.author),
+    ]),
+  ]
   const profiles = useProfiles(allAuthors)
 
   const podiumSlots = rows.length >= 3
@@ -275,7 +308,72 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
         >
           실체결
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={rankKind === 'weekly'}
+          className={cn('rank-tab', rankKind === 'weekly' && 'is-active')}
+          data-rank-tab="weekly"
+          onClick={() => setRankKind('weekly')}
+        >
+          주간 수익왕
+        </button>
       </div>
+      {rankKind === 'weekly' ? (
+        <div className="wk-board" data-weekly-board>
+          <div className="wk-window">
+            <span className="wk-window-badge">
+              <Crown size={12} strokeWidth={2.2} aria-hidden="true" />
+              최근 7일 · KST
+            </span>
+            <span className="wk-window-range num">
+              {kstDayLabel(weekly.window.start)} – {kstDayLabel(weekly.window.end)}
+            </span>
+          </div>
+          {loading && weeklyRows.length === 0 ? (
+            <p className="comments-empty">불러오는 중…</p>
+          ) : weeklyRows.length === 0 ? (
+            <div className="rank-verified-empty" data-weekly-empty>
+              <span className="wk-empty-icon" aria-hidden="true">
+                <Crown size={20} strokeWidth={1.9} />
+              </span>
+              <b>이번 주 실체결 수익왕이 아직 없어요</b>
+              <span>최근 7일(KST) 동안 블로핀 실체결 타점을 공유하면 여기서 주간 1~3위가 가려져요.</span>
+              <button type="button" className="rank-cta" data-weekly-cta onClick={() => onOpenBloFin?.()}>
+                실체결 연동하고 도전하기
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="wk-kings" data-weekly-list>
+                {weeklyRows.map((row, index) => (
+                  <WeeklyKingCard
+                    key={row.author}
+                    row={row}
+                    mine={row.author === name}
+                    isMember={profiles[row.author]?.isMember}
+                    following={follows.isFollowing(row.author)}
+                    onToggleFollow={() => onToggleFollow(row.author)}
+                    onOpen={() =>
+                      onOpenProfile?.({
+                        author: row.author,
+                        avatarUrl: row.avatarUrl,
+                        isAdmin: row.isAdmin,
+                        isMember: profiles[row.author]?.isMember,
+                        mine: row.author === name,
+                      })
+                    }
+                    index={index}
+                  />
+                ))}
+              </div>
+              <p className="rank-note">
+                주간 실체결 수익왕은 최근 7일(KST) 동안 블로핀에서 서버로 검증된 실체결 타점(exchange_fill_id 있음)만 집계해요. 점수는 누적 실거래 수익률(ROI) 합산이고 진행 중 타점은 현재가 기준, 실체결 숨김 설정 유저는 제외됩니다.
+              </p>
+            </>
+          )}
+        </div>
+      ) : null}
       {rankKind === 'verified' ? (
         <>
           <div className="rank-controls">
@@ -358,7 +456,7 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
             </>
           )}
         </>
-      ) : (
+      ) : rankKind === 'signals' ? (
       <>
       <div className="rank-controls">
         <Segmented
@@ -413,7 +511,81 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
         </>
       )}
       </>
-      )}
+      ) : null}
     </Sheet>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* v0.14.0 — 주간 실체결 수익왕 카드 (1~3위 왕관 · 4위~ 목록)            */
+/* ------------------------------------------------------------------ */
+
+interface WeeklyKingCardProps {
+  row: WeeklyKingRow
+  index: number
+  mine: boolean
+  isMember: boolean | null | undefined
+  following: boolean
+  onToggleFollow: () => void
+  onOpen: () => void
+}
+
+function WeeklyKingCard({ row, index, mine, isMember, following, onToggleFollow, onOpen }: WeeklyKingCardProps) {
+  const top3 = index < 3
+  const rank = index + 1
+  const tone = row.roiTotal > 0 ? 'up' : row.roiTotal < 0 ? 'down' : ''
+  return (
+    <div
+      className={cn(
+        'wk-king',
+        top3 && `wk-king--top wk-king--r${rank}`,
+        mine && 'is-mine',
+      )}
+      data-weekly-row={rank}
+      role="button"
+      tabIndex={0}
+      aria-label={`${row.author} 주간 실체결 수익왕 ${rank}위 프로필 보기`}
+      onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          onOpen()
+        }
+      }}
+    >
+      <span className={cn('wk-rank', top3 && `wk-rank--${rank}`)}>
+        {top3 ? <Crown size={rank === 1 ? 15 : 13} strokeWidth={2.2} aria-hidden="true" /> : null}
+        <span className="num">{rank}</span>
+      </span>
+      <Avatar name={row.author} size={top3 ? 36 : 30} mine={mine} photo={row.avatarUrl} />
+      <span className="rank-main">
+        <span className="rank-name">
+          {row.author}
+          {mine ? <span className="me-suffix">(나)</span> : null}
+          <ProfileBadge isAdmin={row.isAdmin} isMember={isMember} />
+          <span className="verified-tag">실체결</span>
+        </span>
+        <span className="rank-sub num">{weeklyKingSub(row)}</span>
+      </span>
+      <span className={cn('wk-roi num', tone)}>
+        <em>누적 ROI</em>
+        {fmtPnl(row.roiTotal)}
+      </span>
+      {!mine ? (
+        <button
+          type="button"
+          className={cn('follow-pill', following ? 'is-following' : 'is-follow')}
+          aria-pressed={following}
+          aria-label={following ? `${row.author} 팔로우 취소` : `${row.author} 팔로우`}
+          onClick={(event) => {
+            event.stopPropagation()
+            onToggleFollow()
+          }}
+        >
+          {following ? '팔로잉' : '팔로우'}
+        </button>
+      ) : null}
+    </div>
   )
 }

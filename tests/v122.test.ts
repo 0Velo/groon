@@ -4,7 +4,7 @@
  *  · briefing: 0원 1줄 브리핑 포맷(실제 계산 숫자만) · 피드 롱/숏 비율 · 외부 유료 AI 없음
  *  · livePnl: OKX 실시간 시세 기반 PnL·ROI·청산가 계산 · 합계 · blofin-sync 주기 조건
  *  · 보안: SQL(v122/v122_security_patch/schema) · Edge Functions · vercel.json · sw.js
- *  · 버전: package.json 0.12.2 · sw.js 캐시 groon-v0.13.0 · v122.css import
+ *  · 버전: package.json 0.12.2 · sw.js 캐시 groon-v0.14.0 · v122.css import
  */
 import { existsSync, readFileSync } from 'node:fs'
 import {
@@ -264,7 +264,7 @@ function signal(partial: Partial<SignalItem> & Pick<SignalItem, 'id' | 'author'>
 
   const wallet = read('src/components/WalletScreen.tsx')
   check('지갑 — OKX 실시간 시세 + applyLivePrices', wallet.includes('applyLivePrices(blofinSnapshot, prices)') && wallet.includes('ensureTicker'))
-  check('지갑 — 주기 동기화 + hidden 정지', wallet.includes('BLOFIN_POLL_INTERVAL_MS') && wallet.includes('document.hidden') && wallet.includes('shouldPollBloFinSync'))
+  check('지갑 — 주기 동기화 + hidden 정지', wallet.includes('bloFinPollIntervalMs') && wallet.includes('document.hidden') && wallet.includes('shouldPollBloFinSync'))
   check('지갑 — 청산가 표시', wallet.includes('data-bfba-liq') && wallet.includes('청산가'))
   check('지갑 — 실시간 플래시', wallet.includes('useValueFlash') && read('src/styles/v122.css').includes('.is-flash-up'))
   check('피드 실체결 카드 — 실시간 PnL 플래시', read('src/components/SignalCard.tsx').includes('useValueFlash(pnl)'))
@@ -345,10 +345,10 @@ function signal(partial: Partial<SignalItem> & Pick<SignalItem, 'id' | 'author'>
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.13.0', pkg.version, '0.13.0')
+  eq('package.json 버전 0.14.0', pkg.version, '0.14.0')
   check('test 스크립트에 test:v122 포함', pkg.scripts.test.includes('test:v122'))
   check('test:v122 — tests/v122.test.ts', pkg.scripts['test:v122']?.includes('tests/v122.test.ts') ?? false)
-  check('sw.js — 캐시 groon-v0.13.0', read('public/sw.js').includes("const CACHE = 'groon-v0.13.0'"))
+  check('sw.js — 캐시 groon-v0.14.0', read('public/sw.js').includes("const CACHE = 'groon-v0.14.0'"))
   check('styles.css — v122.css import', read('src/styles.css').includes("@import './styles/v122.css'"))
   check('v122.css 실존', existsSync('src/styles/v122.css'))
   check('App — liveActive 를 WalletScreen 에 전달', read('src/App.tsx').includes("liveActive={tab === 'wallet' || tab === 'chat'}"))

@@ -56,3 +56,49 @@ export function shouldSyncOnFocus(
 export function shouldPauseBloFinSync(c: Pick<BloFinSyncConditions, 'active' | 'hidden'>): boolean {
   return !c.active || c.hidden
 }
+
+/* ------------------------------------------------------------------ */
+/* v0.14.0 — 열린 포지션이 없어도 연동 계정의 신규 체결을 감지한다          */
+/* ------------------------------------------------------------------ */
+
+/** 포지션 0건일 때 신규 체결 감지 폴링 간격 — 30초(15~60초 범위 유지). */
+export const BLOFIN_FILL_WATCH_MS = 30_000
+
+export interface BloFinFillWatchConditions {
+  connected: boolean
+  active: boolean
+  hidden: boolean
+}
+
+/** 연동 + 화면 활성 + 문서 보임이면 신규 체결 감지 폴링을 돌린다(포지션 유무 무관). */
+export function shouldWatchBloFinFills(c: BloFinFillWatchConditions): boolean {
+  return c.connected && c.active && !c.hidden
+}
+
+/** 다음 신규 체결 감지 동기화까지 남은 ms — 감시하지 않으면 null. */
+export function nextBloFinFillWatchDelay(
+  c: BloFinFillWatchConditions,
+  lastSyncAt: number,
+  now: number,
+  intervalMs: number = BLOFIN_FILL_WATCH_MS,
+): number | null {
+  if (!shouldWatchBloFinFills(c)) return null
+  const elapsed = Math.max(0, now - lastSyncAt)
+  return Math.max(0, intervalMs - elapsed)
+}
+
+/** 탭 포커스/가시성 복귀 시 신규 체결 감지를 위해 즉시 동기화할지. */
+export function shouldWatchFillsOnFocus(
+  c: BloFinFillWatchConditions,
+  lastSyncAt: number,
+  now: number,
+  minGapMs: number = BLOFIN_FOCUS_MIN_GAP_MS,
+): boolean {
+  if (!shouldWatchBloFinFills(c)) return false
+  return Math.max(0, now - lastSyncAt) >= minGapMs
+}
+
+/** 현재 조건에 맞는 폴링 간격 — 포지션이 있으면 20초 PnL 폴링, 없으면 30초 체결 감시. */
+export function bloFinPollIntervalMs(positionCount: number): number {
+  return positionCount > 0 ? BLOFIN_POLL_INTERVAL_MS : BLOFIN_FILL_WATCH_MS
+}

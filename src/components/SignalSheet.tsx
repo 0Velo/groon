@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, ShieldCheck } from 'lucide-react'
 import type { Side, Ticker } from '../lib/types'
-import { SYMBOLS, baseOf, fallbackPrice } from '../lib/symbols'
+import { SYMBOLS, TRADITIONAL_QUICK, baseOf, fallbackPrice } from '../lib/symbols'
 import { cn, fmtInput, fmtPct, fmtPrice, precisionFor, roundTo } from '../lib/format'
 import { defaultTpSl, riskReward } from '../lib/signal'
 import type { SignalDraft } from '../hooks/useFeed'
@@ -180,7 +180,7 @@ export function SignalSheet({ open, initialInstId, initialSide, initialLeverage,
     >
       <div className="sheet-section">
         <div className="chips chips--sheet" role="group" aria-label="종목">
-          {SYMBOLS.some((symbol) => symbol.instId === instId) ? null : (
+          {SYMBOLS.some((symbol) => symbol.instId === instId) || TRADITIONAL_QUICK.some((symbol) => symbol.instId === instId) ? null : (
             <button type="button" className="chip is-active" aria-pressed="true">
               {baseOf(instId)}
             </button>
@@ -196,8 +196,19 @@ export function SignalSheet({ open, initialInstId, initialSide, initialLeverage,
               {symbol.base}
             </button>
           ))}
+          {TRADITIONAL_QUICK.map((symbol) => (
+            <button
+              key={symbol.instId}
+              type="button"
+              className={cn('chip', symbol.instId === instId && 'is-active')}
+              aria-pressed={symbol.instId === instId}
+              onClick={() => chooseSymbol(symbol.instId)}
+            >
+              {symbol.nameKo ?? symbol.base}
+            </button>
+          ))}
           <button type="button" className="chip" onClick={() => setPickerOpen(true)}>
-            전체 코인
+            전체 종목
           </button>
         </div>
         <p className="sheet-hint num">

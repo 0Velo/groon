@@ -1,5 +1,5 @@
 import type { Candle, Ticker, TimeframeKey } from './types'
-import { BAR } from './symbols'
+import { BAR, assetClassFromOkx, type AssetClass } from './symbols'
 
 const REST = 'https://www.okx.com'
 
@@ -115,48 +115,60 @@ interface RawInstrument {
   instCategory?: string
 }
 
-const INSTRUMENTS_CACHE_KEY = 'tcapp.instruments.v1'
+/** v0.14.0 — OKX 실시간 종목 + 자산군. */
+export interface OkxInstrument {
+  instId: string
+  assetClass: AssetClass
+}
+
+const INSTRUMENTS_CACHE_KEY = 'tcapp.instruments.v2'
 const INSTRUMENTS_TTL_MS = 12 * 60 * 60 * 1000
 
-function readInstrumentsCache(): string[] | null {
+function readInstrumentsCache(): OkxInstrument[] | null {
   try {
     const raw = localStorage.getItem(INSTRUMENTS_CACHE_KEY)
     if (!raw) return null
-    const parsed = JSON.parse(raw) as { at?: number; instIds?: string[] }
-    if (!Array.isArray(parsed.instIds) || !parsed.instIds.length) return null
+    const parsed = JSON.parse(raw) as { at?: number; items?: Array<{ instId?: string; assetClass?: string }> }
+    if (!Array.isArray(parsed.items) || !parsed.items.length) return null
     if (!parsed.at || Date.now() - parsed.at > INSTRUMENTS_TTL_MS) return null
-    return parsed.instIds.filter((id) => typeof id === 'string' && id.endsWith('-USDT-SWAP'))
+    const items = parsed.items
+      .filter((row) => typeof row?.instId === 'string' && row.instId.endsWith('-USDT-SWAP'))
+      .map((row) => ({
+        instId: String(row.instId),
+        assetClass: row.assetClass === 'stock' || row.assetClass === 'macro' ? row.assetClass : ('crypto' as AssetClass),
+      }))
+    return items.length ? items : null
   } catch {
     return null
   }
 }
 
 /**
- * Every live OKX USDT perpetual swap coin (instCategory '1' = crypto;
- * stock/commodity swaps excluded). Cached in localStorage for 12h so new
- * listings appear without an app update. Throws when unreachable and no
- * fresh cache exists — callers fall back to the popular list.
+ * v0.14.0 — Every live OKX USDT perpetual swap: crypto ('1'), stocks ('3'),
+ * commodities ('4'). Cached in localStorage for 12h so new listings appear
+ * without an app update. Throws when unreachable and no fresh cache exists —
+ * callers fall back to the static list.
  */
-export async function fetchInstruments(): Promise<string[]> {
+export async function fetchInstruments(): Promise<OkxInstrument[]> {
   const cached = readInstrumentsCache()
   if (cached) return cached
   const data = await getJson<RawInstrument[]>('/api/v5/public/instruments?instType=SWAP')
-  const instIds = data
+  const items: OkxInstrument[] = data
     .filter(
       (row) =>
         row.instId?.endsWith('-USDT-SWAP') &&
         row.settleCcy === 'USDT' &&
         row.state === 'live' &&
-        (row.instCategory === undefined || row.instCategory === '1'),
+        (row.instCategory === undefined || row.instCategory === '1' || row.instCategory === '3' || row.instCategory === '4'),
     )
-    .map((row) => row.instId)
-  if (!instIds.length) throw new Error('OKX instruments empty')
+    .map((row) => ({ instId: row.instId, assetClass: assetClassFromOkx(row.instId, row.instCategory) }))
+  if (!items.length) throw new Error('OKX instruments empty')
   try {
-    localStorage.setItem(INSTRUMENTS_CACHE_KEY, JSON.stringify({ at: Date.now(), instIds }))
+    localStorage.setItem(INSTRUMENTS_CACHE_KEY, JSON.stringify({ at: Date.now(), items }))
   } catch {
     /* cache is best-effort */
   }
-  return instIds
+  return items
 }
 
 /**

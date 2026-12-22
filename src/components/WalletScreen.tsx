@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BadgeCheck, ChevronRight, RefreshCw, ShieldCheck } from 'lucide-react'
+import { BadgeCheck, ChevronRight, FlaskConical, RefreshCw, ShieldCheck, X } from 'lucide-react'
 import type { Session } from '../lib/auth'
 import { cn } from '../lib/format'
 import { pushToast } from '../lib/toast'
@@ -9,15 +9,27 @@ import { useValueFlash, type FlashTone } from '../hooks/useValueFlash'
 import { TRADE_HIDDEN_SHARE_MESSAGE } from '../lib/privacy'
 import { applyLivePrices, type LivePosition } from '../lib/exchanges/livePnl'
 import {
-  BLOFIN_POLL_INTERVAL_MS,
+  bloFinPollIntervalMs,
   shouldPollBloFinSync,
   shouldSyncOnFocus,
+  shouldWatchBloFinFills,
+  shouldWatchFillsOnFocus,
 } from '../lib/exchanges/liveSync'
+import { useBloFinLiveFills } from '../hooks/useBloFinLiveFills'
+import {
+  fillTradeIdOf,
+  liveFillGroonInstId,
+  liveFillLabelOf,
+  liveFillNameOf,
+  liveFillToastMessage,
+} from '../lib/exchanges/liveFills'
+import { baseOf } from '../lib/symbols'
 import { DAILY_MISSIONS, kstDayKey, kstDayStart, missionProgressOf, readLocalMissionClaims, writeLocalMissionClaim, type MissionKey } from '../lib/missions'
 import { claimDailyMission, loadPointTransactions, loadTodayMissionClaims, type MissionClaim, type PointTransaction } from '../lib/missionsApi'
 import { EXCHANGE_MISSION_TITLE, liveExchanges } from '../lib/exchangeMission'
 import { fmtPoints, fmtSignedPoints, loadPredictionFeed, summarizeBets, todayNet, type MyBet, type PointWallet } from '../lib/predictions'
 import {
+  bloFinNumber,
   formatPnlPercent,
   formatSignedUsdt,
   formatUsdt,
@@ -62,6 +74,8 @@ interface WalletScreenProps {
   isMember?: boolean | null
   /** 지금 지갑 탭 또는 피드 탭을 보고 있는가 — BloFin 포지션 폴링 조건 (v0.12.2). */
   liveActive?: boolean
+  /** v0.14.0 — 데모 트레이딩 연습장 열기 (지갑 1탭 진입). */
+  onOpenDemo?: () => void
 }
 
 /**
@@ -82,6 +96,7 @@ export function WalletScreen({
   onFeedReload,
   isMember = null,
   liveActive,
+  onOpenDemo,
 }: WalletScreenProps) {
   const { prices, ensureTicker } = useMarket()
   const bloActive = liveActive ?? (variant === 'pane' && !hidden)
@@ -216,49 +231,53 @@ export function WalletScreen({
   }, [variant, bloActive, discordId, runBloFinSync])
 
   // v0.12.2 — 포지션 보유 시 20초 간격 동기화 · 탭 포커스/복귀 시 즉시 1회 · document.hidden 이면 정지.
-  // 미연동·포지션 0건이면 이 효과는 아무 요청도 하지 않는다.
+  // v0.14.0 — 포지션 0건이어도 연동 상태면 30초 간격으로 신규 체결을 감시한다(미연동·비활성·숨김 0요청).
   const blofinPositionCount = blofinSnapshot?.positions.length ?? 0
   useEffect(() => {
     if (variant !== 'pane' || !bloActive || !discordId) return
     const connection = blofinConn
     if (!connection || connection.status !== 'connected') return
-    if (blofinPositionCount <= 0) return
     let timer = 0
     let stopped = false
+    const isHidden = () => typeof document !== 'undefined' && document.hidden
     const conditions = (hiddenNow: boolean) => ({
       connected: true,
       positionCount: blofinPositionCount,
       active: bloActive,
       hidden: hiddenNow,
     })
+    const watchConditions = (hiddenNow: boolean) => ({ connected: true, active: bloActive, hidden: hiddenNow })
+    const canPoll = (hiddenNow: boolean) =>
+      blofinPositionCount > 0
+        ? shouldPollBloFinSync(conditions(hiddenNow))
+        : shouldWatchBloFinFills(watchConditions(hiddenNow))
+    const shouldFocusSync = () =>
+      blofinPositionCount > 0
+        ? shouldSyncOnFocus(conditions(false), lastSyncAtRef.current, Date.now())
+        : shouldWatchFillsOnFocus(watchConditions(false), lastSyncAtRef.current, Date.now())
     const schedule = () => {
       window.clearTimeout(timer)
       if (stopped) return
-      if (!shouldPollBloFinSync(conditions(typeof document !== 'undefined' && document.hidden))) return
+      if (!canPoll(isHidden())) return
       timer = window.setTimeout(() => {
         if (stopped) return
-        if (typeof document !== 'undefined' && document.hidden) return // 복귀(visibilitychange)를 기다린다
+        if (isHidden()) return // 복귀(visibilitychange)를 기다린다
         void runBloFinSync(connRef.current)
         schedule()
-      }, BLOFIN_POLL_INTERVAL_MS)
+      }, bloFinPollIntervalMs(blofinPositionCount))
     }
     schedule()
     const onVisibility = () => {
-      const hiddenNow = typeof document !== 'undefined' && document.hidden
-      if (hiddenNow) {
+      if (isHidden()) {
         window.clearTimeout(timer)
         return
       }
-      if (shouldSyncOnFocus(conditions(false), lastSyncAtRef.current, Date.now())) {
-        void runBloFinSync(connRef.current)
-      }
+      if (shouldFocusSync()) void runBloFinSync(connRef.current)
       schedule()
     }
     const onFocus = () => {
-      if (typeof document !== 'undefined' && document.hidden) return
-      if (shouldSyncOnFocus(conditions(false), lastSyncAtRef.current, Date.now())) {
-        void runBloFinSync(connRef.current)
-      }
+      if (isHidden()) return
+      if (shouldFocusSync()) void runBloFinSync(connRef.current)
       schedule()
     }
     document.addEventListener('visibilitychange', onVisibility)
@@ -283,6 +302,20 @@ export function WalletScreen({
     () => (blofinSnapshot ? applyLivePrices(blofinSnapshot, prices) : null),
     [blofinSnapshot, prices],
   )
+
+  // v0.14.0 — 신규 체결 감지(클라이언트): 첫 스냅샷은 기준선, 이후 새 tradeId 만 카드·토스트로.
+  const liveFillsState = useBloFinLiveFills(blofinConn?.status === 'connected' ? discordId : null, blofinSnapshot)
+  useEffect(() => {
+    const latest = liveFillsState.latest
+    if (!latest) return
+    pushToast(liveFillToastMessage(latest), 'success')
+    ensureTicker(liveFillGroonInstId(latest))
+  }, [liveFillsState.latest, ensureTicker])
+  const liveFillInstKey = liveFillsState.liveFills.map((fill) => liveFillGroonInstId(fill)).join(',')
+  useEffect(() => {
+    if (!liveFillInstKey) return
+    for (const id of [...new Set(liveFillInstKey.split(','))]) ensureTicker(id)
+  }, [liveFillInstKey, ensureTicker])
 
   useEffect(() => {
     if (variant !== 'pane' || hidden) return
@@ -626,6 +659,81 @@ export function WalletScreen({
             </>
           )}
         </section>
+
+        {/* v0.14.0 — 신규 체결 즉시 피드 카드 (새 tradeId 만 · 실체결 1탭 공유) */}
+        {liveFillsState.liveFills.length > 0 ? (
+          <section className="live-fill-card" data-live-fill-card aria-label="방금 체결">
+            <header className="lf-head">
+              <span className="lf-kicker">
+                <span className="lf-dot" aria-hidden="true" />
+                방금 체결
+              </span>
+              <span className="lf-count num">{liveFillsState.liveFills.length}건</span>
+            </header>
+            <ul className="lf-list">
+              {liveFillsState.liveFills.map((fill) => {
+                const tradeId = fillTradeIdOf(fill) ?? ''
+                const target = verifiedShareFromFill(fill)
+                const done = target ? sharedKeys.includes(target.key) : false
+                const busy = target ? sharingKey === target.key : false
+                const nameKo = liveFillNameOf(fill)
+                const base = baseOf(liveFillGroonInstId(fill))
+                const label = liveFillLabelOf(fill)
+                const price = bloFinNumber(fill.fillPrice, 0)
+                return (
+                  <li className="lf-row" key={tradeId} data-live-fill-row>
+                    <span className="lf-main">
+                      <b>{base}</b>
+                      {nameKo !== base ? <em className="lf-name">{nameKo}</em> : null}
+                      <span className={cn('bfb-side', target?.side ?? 'long')}>{(target?.side ?? 'long') === 'long' ? '롱' : '숏'}</span>
+                      <span className="lf-lev num">{(target?.leverage ?? 1)}x</span>
+                      <span className="lf-price num">{price > 0 ? price : '—'}</span>
+                    </span>
+                    <span className="lf-actions">
+                      {target ? (
+                        <button
+                          type="button"
+                          className={cn('bfb-share-btn', done && 'is-done')}
+                          data-live-fill-share
+                          disabled={busy || done}
+                          onClick={() => void shareVerified(target)}
+                        >
+                          {busy ? '공유 중…' : done ? '공유됨' : '실체결 공유'}
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="lf-dismiss"
+                        aria-label={`${label} 새 체결 카드 닫기`}
+                        onClick={() => liveFillsState.dismiss(tradeId)}
+                      >
+                        <X size={13} strokeWidth={2.2} aria-hidden="true" />
+                      </button>
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        ) : null}
+
+        {/* v0.14.0 — 데모 트레이딩 연습장 1탭 진입 */}
+        <button
+          type="button"
+          className="demo-entry-card"
+          data-wallet-demo-entry
+          onClick={() => onOpenDemo?.()}
+          aria-label="데모 트레이딩 연습장 열기"
+        >
+          <span className="demo-entry-icon" aria-hidden="true">
+            <FlaskConical size={18} strokeWidth={2} />
+          </span>
+          <span className="demo-entry-text">
+            <b>데모 트레이딩 연습장</b>
+            <span>실제 돈 0원 · 10,000 USDT로 롱/숏 연습</span>
+          </span>
+          <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+        </button>
 
         {/* 거래소 UID 인증 카드 (v0.11.0) */}
         <button

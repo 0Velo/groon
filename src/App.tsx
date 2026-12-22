@@ -46,6 +46,7 @@ import { bioOf, moveBio, saveBio, syncBio } from './lib/profile'
 import type { ToastTone } from './lib/toast'
 import { SignalSheet } from './components/SignalSheet'
 import { PollSheet } from './components/PollSheet'
+import { DemoTradingSheet } from './components/DemoTradingSheet'
 import { TabBar, type Tab } from './components/TabBar'
 import { TopBar } from './components/TopBar'
 
@@ -88,6 +89,8 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [authOpen, setAuthOpen] = useState(false)
   const [adminOpen, setAdminOpen] = useState(false)
+  /** v0.14.0 — 블로핀 데모 트레이딩 연습장 (차트·지갑 1탭 진입). */
+  const [demoOpen, setDemoOpen] = useState(false)
   const [toast, setToast] = useState<{ message: string; tone: ToastTone } | null>(null)
   const [hitPrompt, setHitPrompt] = useState<{ signal: SignalItem; reason: 'tp' | 'sl'; price: number } | null>(null)
   const hitPromptedRef = useRef<Set<string>>(new Set())
@@ -729,6 +732,7 @@ export default function App() {
       onFeedReload={feed.reload}
       isMember={isMember}
       liveActive={tab === 'wallet' || tab === 'chat'}
+      onOpenDemo={() => setDemoOpen(true)}
     />
   )
 
@@ -741,7 +745,11 @@ export default function App() {
             status={status}
             authed={!!auth.session}
             desktop={false}
-            onOpenRanking={() => setRankingOpen(true)}
+            onOpenRanking={() => {
+              // v0.14.0 — 랭킹 시트는 피드 패널 안에 있다. 다른 탭에서 열면 피드로 돌아가서 띄운다.
+              if (!desktop) setTab('chat')
+              setRankingOpen(true)
+            }}
             onLogin={openAuth}
           />
         </header>
@@ -765,6 +773,7 @@ export default function App() {
           discordId={auth.session?.discordId ?? null}
           onRequireLogin={openAuth}
           briefingItems={feed.items}
+          onOpenDemo={() => setDemoOpen(true)}
         />
         <FeedScreen
           items={feed.items}
@@ -873,6 +882,14 @@ export default function App() {
       />
 
       <PollSheet open={pollOpen} onClose={() => setPollOpen(false)} onSubmit={submitPoll} />
+
+      <DemoTradingSheet
+        open={demoOpen}
+        initialInstId={instId}
+        onClose={() => setDemoOpen(false)}
+        authed={!!auth.session}
+        onRequireLogin={openAuth}
+      />
 
       <ProfileDetailSheet
         target={profileTarget}

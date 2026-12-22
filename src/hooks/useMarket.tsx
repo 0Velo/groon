@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { SocketStatus, Ticker } from '../lib/types'
-import { SYMBOLS, registerInstruments } from '../lib/symbols'
+import { ALL_STATIC_SYMBOLS, SYMBOLS, TRADITIONAL_QUICK, registerInstruments } from '../lib/symbols'
 import { fetchAllTickers, fetchInstruments, fetchTicker, mapTicker } from '../lib/okx'
 import { OkxSocket } from '../lib/okxSocket'
 
@@ -24,10 +24,12 @@ interface MarketValue {
   refreshSnapshot: () => void
 }
 
+const STATIC_INSTRUMENTS = ALL_STATIC_SYMBOLS.map((s) => s.instId)
+
 const MarketContext = createContext<MarketValue>({
   prices: {},
   status: 'connecting',
-  instruments: SYMBOLS.map((s) => s.instId),
+  instruments: STATIC_INSTRUMENTS,
   ensureTicker: () => {},
   refreshSnapshot: () => {},
 })
@@ -35,7 +37,7 @@ const MarketContext = createContext<MarketValue>({
 export function MarketProvider({ children }: { children: ReactNode }) {
   const [prices, setPrices] = useState<Record<string, Ticker>>({})
   const [status, setStatus] = useState<SocketStatus>('connecting')
-  const [instruments, setInstruments] = useState<string[]>(() => SYMBOLS.map((s) => s.instId))
+  const [instruments, setInstruments] = useState<string[]>(() => STATIC_INSTRUMENTS)
   const socketRef = useRef<OkxSocket | null>(null)
   const ensuredRef = useRef<Set<string>>(new Set())
   const snapshotAtRef = useRef(0)
@@ -90,7 +92,7 @@ export function MarketProvider({ children }: { children: ReactNode }) {
     }
 
     socket.start()
-    for (const symbol of SYMBOLS) {
+    for (const symbol of [...SYMBOLS, ...TRADITIONAL_QUICK]) {
       ensuredRef.current.add(symbol.instId)
       socket.subscribe('tickers', symbol.instId)
     }
@@ -101,9 +103,10 @@ export function MarketProvider({ children }: { children: ReactNode }) {
     // Subscribing to every coin over the socket would flood re-renders, so
     // live streaming is per-coin on demand via ensureTicker.
     fetchInstruments()
-      .then((instIds) => {
+      .then((list) => {
         if (!alive) return
-        registerInstruments(instIds)
+        registerInstruments(list)
+        const instIds = list.map((item) => item.instId)
         setInstruments(instIds)
         return fetchAllTickers(new Set(instIds))
       })

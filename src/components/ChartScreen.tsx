@@ -1,8 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Pencil, RotateCw, X } from 'lucide-react'
+import { FlaskConical, Pencil, RotateCw, X } from 'lucide-react'
 import targetIcon from '../assets/icons/target.png'
 import type { FeedItem, SignalItem, TimeframeKey } from '../lib/types'
-import { SYMBOLS, TIMEFRAMES, baseOf, fallbackPrice } from '../lib/symbols'
+import {
+  SYMBOLS,
+  TIMEFRAMES,
+  TRADITIONAL_QUICK,
+  assetClassLabel,
+  assetClassOf,
+  baseOf,
+  displayNameOf,
+  fallbackPrice,
+} from '../lib/symbols'
 import { analyze } from '../lib/indicators'
 import { useCandles } from '../hooks/useCandles'
 import { useChartDrawings } from '../hooks/useChartDrawings'
@@ -49,6 +58,8 @@ interface ChartScreenProps {
   onRequireLogin?: () => void
   /** 1줄 시장 브리핑의 피드 롱/숏 비율 (v0.12.2). */
   briefingItems?: FeedItem[]
+  /** v0.14.0 — 블로핀 데모 트레이딩 연습장 1탭 진입 (현재 종목으로). */
+  onOpenDemo?: () => void
 }
 
 export function ChartScreen({
@@ -69,6 +80,7 @@ export function ChartScreen({
   discordId = null,
   onRequireLogin,
   briefingItems = [],
+  onOpenDemo,
 }: ChartScreenProps) {
   const { prices, status, ensureTicker } = useMarket()
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -139,7 +151,7 @@ export function ChartScreen({
     <section className={cn('pane chart-pane', hidden && 'is-hidden')} aria-hidden={hidden || undefined}>
       <header className="chart-head">
         <div className="chips" role="group" aria-label="종목 선택">
-          {SYMBOLS.some((symbol) => symbol.instId === instId) ? null : (
+          {SYMBOLS.some((symbol) => symbol.instId === instId) || TRADITIONAL_QUICK.some((symbol) => symbol.instId === instId) ? null : (
             <button type="button" className="chip is-active" aria-pressed="true">
               {baseOf(instId)}
             </button>
@@ -155,15 +167,33 @@ export function ChartScreen({
               {symbol.base}
             </button>
           ))}
-          <button type="button" className="chip" onClick={() => setPickerOpen(true)}>
-            전체 코인
+          {TRADITIONAL_QUICK.map((symbol) => (
+            <button
+              key={symbol.instId}
+              type="button"
+              className={cn('chip', symbol.instId === instId && 'is-active')}
+              aria-pressed={symbol.instId === instId}
+              data-traditional-chip={symbol.base}
+              onClick={() => onSymbol(symbol.instId)}
+            >
+              {symbol.nameKo ?? symbol.base}
+            </button>
+          ))}
+          <button type="button" className="chip" data-open-picker onClick={() => setPickerOpen(true)}>
+            전체 종목
           </button>
         </div>
 
         <div className="quote-row">
           <div className="quote">
             <span className="chart-name">
-              {baseOf(instId)} / USDT <span className="perp">영구</span>
+              {baseOf(instId)} / USDT{' '}
+              <span className="perp">
+                {assetClassOf(instId) === 'crypto' ? '영구' : assetClassLabel(instId)}
+              </span>
+              {assetClassOf(instId) !== 'crypto' && displayNameOf(instId) !== baseOf(instId) ? (
+                <span className="chart-name-ko">{displayNameOf(instId)}</span>
+              ) : null}
             </span>
             <div className="quote-line">
               <span className="quote-price num">{price === undefined ? '—' : fmtPrice(price, precision)}</span>
@@ -176,17 +206,31 @@ export function ChartScreen({
               ) : null}
             </div>
           </div>
-          {onShareSignal ? (
-            <button
-              type="button"
-              className="chart-share-btn"
-              onClick={onShareSignal}
-              aria-label={`${baseOf(instId)} 타점 공유`}
-            >
-              <img className="share-icon" src={targetIcon} alt="" aria-hidden="true" width={15} height={15} draggable={false} />
-              타점 공유
-            </button>
-          ) : null}
+          <div className="chart-head-actions">
+            {onOpenDemo ? (
+              <button
+                type="button"
+                className="chart-demo-btn"
+                data-chart-demo
+                onClick={onOpenDemo}
+                aria-label={`${displayNameOf(instId)} 데모 트레이딩 연습하기`}
+              >
+                <FlaskConical className="share-icon" size={14} strokeWidth={2.1} aria-hidden="true" />
+                모의매매
+              </button>
+            ) : null}
+            {onShareSignal ? (
+              <button
+                type="button"
+                className="chart-share-btn"
+                onClick={onShareSignal}
+                aria-label={`${baseOf(instId)} 타점 공유`}
+              >
+                <img className="share-icon" src={targetIcon} alt="" aria-hidden="true" width={15} height={15} draggable={false} />
+                타점 공유
+              </button>
+            ) : null}
+          </div>
         </div>
         {/* v0.12.2 — 0원 1줄 시장 브리핑 (OKX 펀딩비·24h 변동률 + 피드 롱/숏 비율) */}
         <MarketBriefing instId={instId} active={!hidden} items={briefingItems} fundingPct={depth.funding} />

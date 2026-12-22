@@ -1,11 +1,30 @@
 import type { TimeframeKey } from './types'
 
+/**
+ * v0.14.0 — 종목 자산군.
+ *  · crypto  : OKX instCategory '1' (USDT 무기한 코인)
+ *  · stock   : OKX instCategory '3' 중 개별 주식 (NVDA · TSLA · SKHYNIX …)
+ *  · macro   : 원자재(OKX instCategory '4' — 금·은·유·가스 …) + 지수 추종 (US100 · QQQ · SPY · JP225 · KR200)
+ * OKX 실제 응답으로 2026-12-22 확인된 live USDT 스왑만 넣는다(가짜 종목 금지).
+ */
+export type AssetClass = 'crypto' | 'stock' | 'macro'
+
+export const ASSET_CLASS_LABEL: Record<AssetClass, string> = {
+  crypto: '코인',
+  stock: '주식',
+  macro: '원자재·지수',
+}
+
 export interface SymbolMeta {
   instId: string
   /** 'BTC-USDT-SWAP' -> 'BTC' */
   base: string
   /** price used only when the live socket has not delivered yet (0 = unknown) */
   fallbackPrice: number
+  /** 자산군 — 없으면 crypto */
+  assetClass?: AssetClass
+  /** 화면용 한글 이름 (금 · 은 · 나스닥100 · 엔비디아 …) */
+  nameKo?: string
 }
 
 /** Popular quick chips + offline fallback. Full universe loads from OKX dynamically; this is NOT the limit. */
@@ -20,14 +39,80 @@ export const SYMBOLS: SymbolMeta[] = [
   { instId: 'AVAX-USDT-SWAP', base: 'AVAX', fallbackPrice: 5.708 },
 ]
 
+/**
+ * v0.14.0 — 전통자산 실제 OKX USDT 무기한 스왑 (2026-12-22 openapi 확인).
+ * BloFin 에서도 같은 베이스를 실체결로 거래할 수 있어(BloFin: XAU-USDT · NVDA-USDT …)
+ * 서버 실체결 검증 → Groon 차트(`{BASE}-USDT-SWAP`)가 그대로 이어진다.
+ */
+export const TRADITIONAL_SYMBOLS: SymbolMeta[] = [
+  // 원자재 (OKX instCategory '4')
+  { instId: 'XAU-USDT-SWAP', base: 'XAU', fallbackPrice: 0, assetClass: 'macro', nameKo: '금' },
+  { instId: 'XAG-USDT-SWAP', base: 'XAG', fallbackPrice: 0, assetClass: 'macro', nameKo: '은' },
+  { instId: 'CL-USDT-SWAP', base: 'CL', fallbackPrice: 0, assetClass: 'macro', nameKo: 'WTI 원유' },
+  { instId: 'BZ-USDT-SWAP', base: 'BZ', fallbackPrice: 0, assetClass: 'macro', nameKo: '브렌트유' },
+  { instId: 'NG-USDT-SWAP', base: 'NG', fallbackPrice: 0, assetClass: 'macro', nameKo: '천연가스' },
+  { instId: 'XCU-USDT-SWAP', base: 'XCU', fallbackPrice: 0, assetClass: 'macro', nameKo: '구리' },
+  { instId: 'XPT-USDT-SWAP', base: 'XPT', fallbackPrice: 0, assetClass: 'macro', nameKo: '백금' },
+  { instId: 'XPD-USDT-SWAP', base: 'XPD', fallbackPrice: 0, assetClass: 'macro', nameKo: '팔라듐' },
+  // 지수 추종 (OKX instCategory '3' 중 지수·ETF)
+  { instId: 'US100-USDT-SWAP', base: 'US100', fallbackPrice: 0, assetClass: 'macro', nameKo: '나스닥100' },
+  { instId: 'QQQ-USDT-SWAP', base: 'QQQ', fallbackPrice: 0, assetClass: 'macro', nameKo: '나스닥 QQQ' },
+  { instId: 'SPY-USDT-SWAP', base: 'SPY', fallbackPrice: 0, assetClass: 'macro', nameKo: 'S&P500 SPY' },
+  { instId: 'JP225-USDT-SWAP', base: 'JP225', fallbackPrice: 0, assetClass: 'macro', nameKo: '닛케이225' },
+  { instId: 'KR200-USDT-SWAP', base: 'KR200', fallbackPrice: 0, assetClass: 'macro', nameKo: '코스피200' },
+  // 주식 (OKX instCategory '3')
+  { instId: 'NVDA-USDT-SWAP', base: 'NVDA', fallbackPrice: 0, assetClass: 'stock', nameKo: '엔비디아' },
+  { instId: 'TSLA-USDT-SWAP', base: 'TSLA', fallbackPrice: 0, assetClass: 'stock', nameKo: '테슬라' },
+  { instId: 'AAPL-USDT-SWAP', base: 'AAPL', fallbackPrice: 0, assetClass: 'stock', nameKo: '애플' },
+  { instId: 'MSFT-USDT-SWAP', base: 'MSFT', fallbackPrice: 0, assetClass: 'stock', nameKo: '마이크로소프트' },
+  { instId: 'META-USDT-SWAP', base: 'META', fallbackPrice: 0, assetClass: 'stock', nameKo: '메타' },
+  { instId: 'GOOGL-USDT-SWAP', base: 'GOOGL', fallbackPrice: 0, assetClass: 'stock', nameKo: '구글' },
+  { instId: 'AMZN-USDT-SWAP', base: 'AMZN', fallbackPrice: 0, assetClass: 'stock', nameKo: '아마존' },
+  { instId: 'COIN-USDT-SWAP', base: 'COIN', fallbackPrice: 0, assetClass: 'stock', nameKo: '코인베이스' },
+  { instId: 'MSTR-USDT-SWAP', base: 'MSTR', fallbackPrice: 0, assetClass: 'stock', nameKo: '스트래티지' },
+  { instId: 'PLTR-USDT-SWAP', base: 'PLTR', fallbackPrice: 0, assetClass: 'stock', nameKo: '팔란티어' },
+  { instId: 'SKHYNIX-USDT-SWAP', base: 'SKHYNIX', fallbackPrice: 0, assetClass: 'stock', nameKo: 'SK하이닉스' },
+  { instId: 'SAMSUNG-USDT-SWAP', base: 'SAMSUNG', fallbackPrice: 0, assetClass: 'stock', nameKo: '삼성전자' },
+]
+
+/** 차트 상단 빠른 칩에 노출할 전통자산 — 금·은·나스닥100·엔비디아·테슬라. */
+export const TRADITIONAL_QUICK: SymbolMeta[] = [
+  'XAU-USDT-SWAP',
+  'XAG-USDT-SWAP',
+  'US100-USDT-SWAP',
+  'NVDA-USDT-SWAP',
+  'TSLA-USDT-SWAP',
+].map((instId) => TRADITIONAL_SYMBOLS.find((s) => s.instId === instId)!).filter(Boolean)
+
+/** 전체 정적 목록 — 오프라인 폴백 · 초기 선택지(실제 목록은 OKX 에서 다시 받는다). */
+export const ALL_STATIC_SYMBOLS: SymbolMeta[] = [...SYMBOLS, ...TRADITIONAL_SYMBOLS]
+
+/** v0.14.0 — 데모 트레이딩 연습장 빠른 종목 (코인 + 전통자산). */
+export const BASE_SYMBOLS: SymbolMeta[] = [
+  'BTC-USDT-SWAP',
+  'ETH-USDT-SWAP',
+  'XAU-USDT-SWAP',
+  'XAG-USDT-SWAP',
+  'US100-USDT-SWAP',
+  'NVDA-USDT-SWAP',
+].map((instId) => ALL_STATIC_SYMBOLS.find((s) => s.instId === instId)!).filter(Boolean)
+
 export const DEFAULT_INST = SYMBOLS[0].instId
 
-const registry = new Map<string, SymbolMeta>(SYMBOLS.map((s) => [s.instId, s]))
+const registry = new Map<string, SymbolMeta>(ALL_STATIC_SYMBOLS.map((s) => [s.instId, s]))
 
-/** Register instruments fetched from OKX so any coin resolves to metadata. */
-export function registerInstruments(instIds: string[]): void {
-  for (const instId of instIds) {
-    if (!registry.has(instId)) registry.set(instId, { instId, base: baseOf(instId), fallbackPrice: 0 })
+/** 등록 시 OKX instCategory 로 자산군을 붙일 수 있다 (있으면 정적 값을 덮어쓴다). */
+export function registerInstruments(items: Array<string | { instId: string; assetClass?: AssetClass }>): void {
+  for (const item of items) {
+    const instId = typeof item === 'string' ? item : item.instId
+    if (!instId) continue
+    const provided = typeof item === 'string' ? undefined : item.assetClass
+    const existing = registry.get(instId)
+    if (!existing) {
+      registry.set(instId, { instId, base: baseOf(instId), fallbackPrice: 0, ...(provided ? { assetClass: provided } : {}) })
+    } else if (provided && existing.assetClass !== provided) {
+      registry.set(instId, { ...existing, assetClass: provided })
+    }
   }
 }
 
@@ -41,6 +126,43 @@ export function baseOf(instId: string): string {
 
 export function fallbackPrice(instId: string): number {
   return symbolMeta(instId).fallbackPrice
+}
+
+/** 자산군 판정 — 레지스트리 → 베이스 규칙 순. 모르면 crypto. */
+export function assetClassOf(instId: string): AssetClass {
+  const meta = registry.get(instId)
+  if (meta?.assetClass) return meta.assetClass
+  const base = baseOf(instId).toUpperCase()
+  if (INDEX_BASES.has(base)) return 'macro'
+  if (COMMODITY_BASES.has(base)) return 'macro'
+  return 'crypto'
+}
+
+export function assetClassLabel(instId: string): string {
+  return ASSET_CLASS_LABEL[assetClassOf(instId)]
+}
+
+/** 화면용 이름 — 한글 이름이 있으면 `BTC · 비트코인`처럼 쓰고 없으면 베이스. */
+export function displayNameOf(instId: string): string {
+  return symbolMeta(instId).nameKo ?? baseOf(instId)
+}
+
+const INDEX_BASES = new Set(['US100', 'QQQ', 'SPY', 'JP225', 'KR200', 'KORU'])
+const COMMODITY_BASES = new Set(['XAU', 'XAG', 'CL', 'BZ', 'NG', 'XCU', 'XPT', 'XPD', 'H100'])
+
+/**
+ * OKX instruments 응답의 `instCategory` + instId → Groon 자산군.
+ *  · '4' = 원자재 → macro
+ *  · '3' = 주식 (지수·ETF 베이스는 macro)
+ *  · '1' (또는 없음) = 코인 → crypto
+ */
+export function assetClassFromOkx(instId: string, instCategory?: string): AssetClass {
+  if (instCategory === '4') return 'macro'
+  if (instCategory === '3') {
+    const base = baseOf(instId).toUpperCase()
+    return INDEX_BASES.has(base) ? 'macro' : 'stock'
+  }
+  return 'crypto'
 }
 
 /** OKX candle bar codes. Hour/day/week bars must be sent uppercase. */

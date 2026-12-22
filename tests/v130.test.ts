@@ -6,7 +6,7 @@
  *        send-push 중복(tag)·작성자·전체·수신자 상한
  *  · M7: point_wallets 공개 SELECT 축소(본인/운영자) · 공개 랭킹 뷰(최소 필드) · anon SELECT 회수
  *  · anon RPC EXECUTE 회수(로그인 필수 RPC 11종)
- *  · 버전: package.json 0.13.0 · sw.js 캐시 groon-v0.13.0 · test:v130 등록
+ *  · 버전: package.json 0.13.0 · sw.js 캐시 groon-v0.14.0 · test:v130 등록
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import {
@@ -304,10 +304,10 @@ function clientTests(): void {
 
 function versionTests(): void {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.13.0', pkg.version, '0.13.0')
+  eq('package.json 버전 0.14.0', pkg.version, '0.14.0')
   check('test 스크립트에 test:v130 포함', pkg.scripts.test.includes('test:v130'))
   check('test:v130 — tests/v130.test.ts', pkg.scripts['test:v130']?.includes('tests/v130.test.ts') ?? false)
-  check('sw.js — 캐시 groon-v0.13.0', read('public/sw.js').includes("const CACHE = 'groon-v0.13.0'"))
+  check('sw.js — 캐시 groon-v0.14.0', read('public/sw.js').includes("const CACHE = 'groon-v0.14.0'"))
 }
 
 async function main(): Promise<void> {

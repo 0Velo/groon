@@ -567,6 +567,194 @@ async function notifyFollowers(
 }
 
 /* ------------------------------------------------------------------ */
+/* v0.14.0 — 증분 체결 감지 → 팔로워/본인 웹 푸시 (중복 0건)             */
+/* ------------------------------------------------------------------ */
+
+interface FillNotifyState {
+  lastId: string | null
+  lastTs: number | null
+}
+
+async function getFillNotifyState(discordId: string): Promise<FillNotifyState> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/exchange_connections?discord_id=eq.${encodeURIComponent(discordId)}&exchange=eq.blofin&select=last_notified_fill_id,last_notified_fill_ts&limit=1`,
+      { headers: restHeaders() },
+    )
+    if (!res.ok) return { lastId: null, lastTs: null }
+    const rows = await res.json().catch(() => [])
+    const row = Array.isArray(rows) ? rows[0] : null
+    const id = String(row?.last_notified_fill_id ?? '').trim()
+    const tsRaw = row?.last_notified_fill_ts
+    const ts = tsRaw === null || tsRaw === undefined || tsRaw === '' ? null : num(tsRaw, 0)
+    return { lastId: id || null, lastTs: ts && ts > 0 ? Math.round(ts) : null }
+  } catch {
+    return { lastId: null, lastTs: null }
+  }
+}
+
+/** Fill ts → ms epoch (초 단위로 오면 올린다). */
+function fillTsOf(row: Record<string, unknown>): number {
+  const n = num(row.ts, 0)
+  if (!(n > 0)) return 0
+  return n < 1e12 ? Math.round(n * 1000) : Math.round(n)
+}
+
+interface FreshFill {
+  tradeId: string
+  ts: number
+  row: Record<string, unknown>
+}
+
+/**
+ * 마지막으로 알린 (tradeId, ts) 이후에 새로 생긴 체결을 오래된 순으로 고른다.
+ * 마지막 식별자가 없으면 첫 스냅샷 = 기준선만 잡는다(과거 체결 알림 폭탄 방지).
+ */
+function detectFreshFills(fills: Record<string, unknown>[], state: FillNotifyState): { fresh: FreshFill[]; baseline: boolean } {
+  const rows: FreshFill[] = []
+  for (const row of fills) {
+    const tradeId = String(row?.tradeId ?? '').trim()
+    if (!tradeId) continue
+    rows.push({ tradeId, ts: fillTsOf(row), row })
+  }
+  rows.sort((a, b) => a.ts - b.ts)
+  if (!state.lastId) return { fresh: [], baseline: true }
+  const lastTs = state.lastTs ?? 0
+  const fresh = rows.filter((f) => f.ts > lastTs || (f.ts === lastTs && f.tradeId !== state.lastId))
+  return { fresh, baseline: false }
+}
+
+/** compare-and-set — 이 프로세스가 알림 권한을 확실히 가져갈 때만 true(동시 폴링 중복 발송 0건). */
+async function claimFillNotify(discordId: string, prevId: string | null, newId: string, newTs: number): Promise<boolean> {
+  const now = new Date().toISOString()
+  const filter = prevId
+    ? `last_notified_fill_id=eq.${encodeURIComponent(prevId)}`
+    : 'last_notified_fill_id=is.null'
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/exchange_connections?discord_id=eq.${encodeURIComponent(discordId)}&exchange=eq.blofin&${filter}`,
+      {
+        method: 'PATCH',
+        headers: restHeaders({ Prefer: 'return=representation' }),
+        body: JSON.stringify({
+          last_notified_fill_id: newId,
+          last_notified_fill_ts: newTs,
+          last_fill_notified_at: now,
+          updated_at: now,
+        }),
+      },
+    )
+    if (!res.ok) return false
+    const rows = await res.json().catch(() => [])
+    return Array.isArray(rows) && rows.length > 0
+  } catch {
+    return false
+  }
+}
+
+/** 이 유저의 닉네임을 팔로우한 사람들 + 본인 auth uid 목록. */
+async function fillPushTargets(author: string, selfUserId: string): Promise<string[]> {
+  const ids = new Set<string>()
+  if (selfUserId) ids.add(selfUserId)
+  try {
+    const folRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/follows?following_name=eq.${encodeURIComponent(author)}&select=follower_name`,
+      { headers: restHeaders() },
+    )
+    if (!folRes.ok) return [...ids]
+    const folRows = await folRes.json().catch(() => [])
+    const names = [
+      ...new Set(
+        (Array.isArray(folRows) ? folRows : [])
+          .map((r: Record<string, unknown>) => String(r?.follower_name ?? '').trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    ]
+    if (!names.length) return [...ids]
+    const profRes = await fetch(`${SUPABASE_URL}/rest/v1/profiles?select=id,nickname&limit=5000`, {
+      headers: restHeaders(),
+    })
+    if (!profRes.ok) return [...ids]
+    const profRows = await profRes.json().catch(() => [])
+    const wanted = new Set(names)
+    for (const r of Array.isArray(profRows) ? profRows : []) {
+      const nick = String((r as Record<string, unknown>)?.nickname ?? '').trim().toLowerCase()
+      if (wanted.has(nick)) {
+        const id = String((r as Record<string, unknown>)?.id ?? '').trim()
+        if (id) ids.add(id)
+      }
+    }
+  } catch {
+    /* followers lookup is best-effort — self still gets the push */
+  }
+  return [...ids]
+}
+
+/**
+ * handleSync 가 새 체결을 감지하면 send-push(M3 쿨다운·상한 포함)로 팔로워/본인에게 알린다.
+ * 실패해도 sync 응답은 그대로 성공 — 알림은 best-effort.
+ */
+async function notifyFreshFills(
+  discordId: string,
+  userId: string,
+  fills: Record<string, unknown>[],
+): Promise<{ fresh: number; notified: boolean; sent: number }> {
+  try {
+    const state = await getFillNotifyState(discordId)
+    const { fresh, baseline } = detectFreshFills(fills, state)
+    if (baseline) {
+      // 첫 동기화 — 가장 최신 체결을 기준선으로만 저장하고 알리지 않는다.
+      const newest = [...fills]
+        .map((row) => ({ tradeId: String(row?.tradeId ?? '').trim(), ts: fillTsOf(row) }))
+        .filter((f) => f.tradeId && f.ts > 0)
+        .sort((a, b) => a.ts - b.ts)
+        .pop()
+      if (newest) await claimFillNotify(discordId, null, newest.tradeId, newest.ts)
+      return { fresh: 0, notified: false, sent: 0 }
+    }
+    if (!fresh.length) return { fresh: 0, notified: false, sent: 0 }
+    const newest = fresh[fresh.length - 1]
+    const claimed = await claimFillNotify(discordId, state.lastId, newest.tradeId, newest.ts)
+    if (!claimed) return { fresh: fresh.length, notified: false, sent: 0 }
+
+    const profile = await profileOf(userId)
+    const author = profile.nickname || `user-${discordId.slice(-4)}`.slice(0, 12) || '트레이더'
+    const userIds = await fillPushTargets(author, userId)
+    if (!userIds.length) return { fresh: fresh.length, notified: true, sent: 0 }
+
+    const rawInstId = String(newest.row.instId ?? '').trim().toUpperCase()
+    const base = baseOfGroonInst(groonInstIdOf(rawInstId))
+    const side = sideOfFill(newest.row) ?? 'long'
+    const sideKo = side === 'long' ? '롱' : '숏'
+    const levRaw = optionalNumber(newest.row.leverage) ?? 1
+    const leverage = Math.max(1, Math.min(100, Math.round(levRaw)))
+    const price = num(newest.row.fillPrice, 0)
+    const priceText = price > 0 ? (price >= 100 ? price.toFixed(2) : String(Number(price.toPrecision(6)))) : '—'
+    const pushRes = await fetch(`${SUPABASE_URL}/functions/v1/send-push`, {
+      method: 'POST',
+      headers: restHeaders(),
+      body: JSON.stringify({
+        title: '[실체결 체결]',
+        body: `${author}님 ${base} ${sideKo} ${leverage}x 체결 · ${priceText}`,
+        tag: `fill-${newest.tradeId}`,
+        url: './',
+        kind: 'blofin_fill',
+        author,
+        userIds,
+      }),
+    })
+    const pushBody = await pushRes.json().catch(() => ({}) as Record<string, unknown>)
+    return {
+      fresh: fresh.length,
+      notified: true,
+      sent: Number((pushBody as Record<string, unknown>)?.sent ?? 0) || 0,
+    }
+  } catch {
+    return { fresh: 0, notified: false, sent: 0 }
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Actions                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -625,7 +813,7 @@ async function handleConnect(discordId: string, body: Record<string, unknown>): 
   return json({ ok: true, uid, readOnly: true, connection })
 }
 
-async function handleSync(discordId: string): Promise<Response> {
+async function handleSync(discordId: string, userId: string): Promise<Response> {
   const credsRow = await getCredentials(discordId)
   if (!credsRow.exists) return json({ ok: false, error: 'not_connected' }, 400)
 
@@ -667,8 +855,15 @@ async function handleSync(discordId: string): Promise<Response> {
 
   await upsertConnection(discordId, { last_sync_at: now, last_sync_status: 'ok', updated_at: now }).catch(() => {})
 
+  // v0.14.0 — 새 체결이면 팔로워/본인에게 웹 푸시 (M3 쿨다운·상한은 send-push 가 적용).
+  // 수동 sync·활성 폴링이 겹쳐도 compare-and-set 으로 한 번만 알린다(중복 0건).
+  const fillNotify = apiOk(fills)
+    ? await notifyFreshFills(discordId, userId, fillList as Record<string, unknown>[])
+    : { fresh: 0, notified: false, sent: 0 }
+
   return json({
     ok: true,
+    fillNotify,
     snapshot: {
       totalEquity: summary.totalEquity,
       available: summary.available,
@@ -909,7 +1104,7 @@ async function handleRequest(req: Request): Promise<Response> {
 
   try {
     if (action === 'connect') return await handleConnect(discordId, body)
-    if (action === 'sync') return await handleSync(discordId)
+    if (action === 'sync') return await handleSync(discordId, String(user.id))
     if (action === 'disconnect') return await handleDisconnect(discordId)
     if (action === 'share_verified_trade') return await handleShareVerifiedTrade(discordId, String(user.id), user, body)
     return json({ ok: false, error: 'bad_action' }, 400)

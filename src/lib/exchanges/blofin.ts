@@ -21,6 +21,22 @@ export const BLOFIN_REST_BASE = 'https://openapi.blofin.com'
 export const BLOFIN_DEMO_REST_BASE = 'https://demo-trading-openapi.blofin.com'
 export const BLOFIN_WS_PRIVATE = 'wss://openapi.blofin.com/ws/private'
 export const BLOFIN_WS_PRIVATE_DEMO = 'wss://demo-trading-openapi.blofin.com/ws/private'
+/** v0.14.0 — 공개 WebSocket(시세·캔들). 비밀키 서명 없이 브라우저에서 바로 연결 가능. */
+export const BLOFIN_WS_PUBLIC = 'wss://openapi.blofin.com/ws/public'
+export const BLOFIN_WS_PUBLIC_DEMO = 'wss://demo-trading-openapi.blofin.com/ws/public'
+
+/** v0.14.0 — BloFin 데모 트레이딩 REST 경로 (docs.blofin.com · demo-trading-openapi).
+ *  실제 주문은 서버(blofin-demo Edge Function)에서만 서명한다 — API Secret 은 브라우저에 내리지 않는다. */
+export const BLOFIN_DEMO_ENDPOINTS = {
+  queryApiKey: '/api/v1/user/query-apikey',
+  balance: '/api/v1/account/balance',
+  positions: '/api/v1/account/positions',
+  setLeverage: '/api/v1/account/set-leverage',
+  placeOrder: '/api/v1/trade/order',
+  closePosition: '/api/v1/trade/close-position',
+  instruments: '/api/v1/market/instruments',
+  tickers: '/api/v1/market/tickers',
+} as const
 
 /** 어댑터가 쓰는 엔드포인트 — 문서의 path 그대로. */
 export const BLOFIN_ENDPOINTS = {
