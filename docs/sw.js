@@ -1,7 +1,7 @@
 /* Groon service worker: fresh app shell + notifications.
    Relative paths only — GitHub Pages serves under /tcapp-/.
    Bump CACHE on every release that must evict old shells. */
-const CACHE = 'groon-v0.16.0'
+const CACHE = 'groon-v0.16.1'
 const SHELL = ['./manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/groon-icon.png']
 
 self.addEventListener('install', (event) => {

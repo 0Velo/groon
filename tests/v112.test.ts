@@ -118,7 +118,7 @@ function userOf(meta: Record<string, unknown>, app: Record<string, unknown> = { 
 
 {
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.16.0', pkg.version, '0.16.0')
+  eq('package.json 버전 0.16.1', pkg.version, '0.16.1')
   check('test 스크립트에 test:v112 포함', pkg.scripts.test.includes('test:v112'))
   check('test:v112 스크립트 존재', Boolean(pkg.scripts['test:v112']))
 }

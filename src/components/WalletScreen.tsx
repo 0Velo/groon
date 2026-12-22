@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BadgeCheck, ChevronRight, FlaskConical, RefreshCw, ShieldCheck, X, Zap } from 'lucide-react'
+import { BadgeCheck, ChevronRight, FlaskConical, RefreshCw, ShieldCheck, X } from 'lucide-react'
 import type { Session } from '../lib/auth'
 import { cn } from '../lib/format'
 import { pushToast } from '../lib/toast'
@@ -60,6 +60,7 @@ import { BetHistorySheet } from './PredictSheets'
 import { ExchangeMissionSheet } from './ExchangeMissionSheet'
 import { BloFinConnectSheet } from './BloFinConnectSheet'
 import { LighterBuilderSheet } from './LighterBuilderSheet'
+import { LighterTradePanel } from './LighterTradePanel'
 import { UidVerificationSheet } from './UidVerificationSheet'
 
 interface WalletScreenProps {
@@ -737,23 +738,14 @@ export function WalletScreen({
           <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
         </button>
 
-        {/* v0.15.0 — Lighter 빌더 연동 (안전 잠금 · 읽기·준비 모드) */}
-        <button
-          type="button"
-          className="demo-entry-card lighter-entry-card"
-          data-wallet-lighter-entry
-          onClick={() => setLighterOpen(true)}
-          aria-label="Lighter 빌더 연동 열기"
-        >
-          <span className="demo-entry-icon" aria-hidden="true">
-            <Zap size={18} strokeWidth={2} />
-          </span>
-          <span className="demo-entry-text">
-            <b>Lighter 빌더 연동</b>
-            <span>Perp DEX · 빌더 수수료 0.03% · 안전 잠금</span>
-          </span>
-          <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
-        </button>
+        {/* v0.16.1 — Lighter 카드에서 시트 없이 바로 [Lighter 1탭 연결] → 상태 → 입금 방법 / 상세 */}
+        <div className="wallet-lighter-card" data-wallet-lighter-entry>
+          <LighterTradePanel
+            variant="wallet"
+            active={!hidden}
+            onOpenDetail={() => setLighterOpen(true)}
+          />
+        </div>
 
         {/* 거래소 UID 인증 카드 (v0.11.0) */}
         <button

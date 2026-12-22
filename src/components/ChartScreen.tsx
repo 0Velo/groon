@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FlaskConical, Pencil, RotateCw, X } from 'lucide-react'
 import targetIcon from '../assets/icons/target.png'
 import type { FeedItem, SignalItem, TimeframeKey } from '../lib/types'
@@ -88,7 +88,34 @@ export function ChartScreen({
   const [tfOpen, setTfOpen] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(false)
   const [houseOpen, setHouseOpen] = useState(false)
+  const scrollRef = useRef<HTMLDivElement | null>(null)
   const prediction = usePredictionShortcut(instId)
+
+  // v0.16.1 — 실전(Lighter) 탭을 누르면 매매 패널 머리([데모 | 실전(Lighter)])가 스크롤 영역 맨 위에
+  // 오도록 부드럽게 내린다. 차트 머리(가격·타임프레임)는 화면에 고정이라 패널 티켓이 첫 화면에 들어온다.
+  const scrollToTradePanel = useCallback(() => {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        const sc = scrollRef.current
+        if (!sc) return
+        const panel = sc.querySelector('[data-lighter-trade-panel]') as HTMLElement | null
+        if (!panel) return
+        const top = panel.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop
+        const start = sc.scrollTop
+        const target = Math.max(0, top - 8)
+        try {
+          sc.scrollTo({ top: target, behavior: 'smooth' })
+        } catch {
+          sc.scrollTop = target
+          return
+        }
+        // 구형 WebKit 이 smooth scrollTo 를 무시하면(위치 그대로) 한 번은 즉시 이동으로 보정한다.
+        window.setTimeout(() => {
+          if (Math.abs(sc.scrollTop - start) <= 2 && Math.abs(sc.scrollTop - target) > 2) sc.scrollTop = target
+        }, 450)
+      })
+    })
+  }, [])
   // 차트 아래 호가 압력(매수·매도 잔량) + 펀딩비 — OKX REST 6초 갱신.
   const depth = useMarketDepth(instId, !hidden)
 
@@ -316,7 +343,7 @@ export function ChartScreen({
         ) : null}
       </header>
 
-      <div className="chart-scroll">
+      <div className="chart-scroll" ref={scrollRef}>
       <div className="chart-body">
         <div className="legend">
           {showEma ? (
@@ -389,11 +416,47 @@ export function ChartScreen({
           <LiveBadge status={status} />
         </div>
         <div className="chart-hint">차트를 누르거나 드래그해 시점별 가격 보기</div>
+
+        {/* v0.16.1 — 그리기 버튼을 하단 고정 도크에서 차트 캔버스 바로 아래(스크롤 안)로 옮긴다.
+            하단 도크가 스크롤 영역을 63px 잡아먹고, 버튼이 [데모 | 실전(Lighter)] 위에 떠서 가리던 문제. */}
+        {state !== 'error' ? (
+          <div className="chart-tools-dock">
+            <button
+              type="button"
+              className={cn('chart-tools-toggle', toolsOpen && 'is-open')}
+              onClick={() => setToolsOpen((open) => !open)}
+              aria-expanded={toolsOpen}
+              aria-label={toolsOpen ? '차트 그리기 도구 닫기' : '차트 그리기 도구 열기'}
+            >
+              <Pencil size={16} strokeWidth={2} aria-hidden="true" />
+              <span>{toolsOpen ? '그리기 도구 닫기' : '차트에 그리기'}</span>
+            </button>
+            {toolsOpen ? (
+              <DrawingToolbar
+                tool={draw.tool}
+                canUndo={draw.canUndo}
+                hasDrawings={draw.drawings.length > 0}
+                hint={drawHint}
+                onTool={draw.setTool}
+                onUndo={draw.undo}
+                onClear={draw.clearAll}
+              />
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <div className="chart-extra">
         {/* v0.16.0 — 차트 바로 아래 [데모 | 실전(Lighter)] 원스톱 매매 티켓 */}
-        <LighterTradePanel instId={instId} active={!hidden} onSymbol={onSymbol} onOpenDemo={onOpenDemo} />
+        <LighterTradePanel
+          instId={instId}
+          active={!hidden}
+          onSymbol={onSymbol}
+          onOpenDemo={onOpenDemo}
+          onModeChange={(next) => {
+            if (next === 'lighter') scrollToTradePanel()
+          }}
+        />
         <div className="pressure">
           <div className="pr-head">
             <span>호가 압력</span>
@@ -450,31 +513,6 @@ export function ChartScreen({
 
       </div>
 
-      {state !== 'error' ? (
-        <div className="chart-tools-dock">
-          {toolsOpen ? (
-            <DrawingToolbar
-              tool={draw.tool}
-              canUndo={draw.canUndo}
-              hasDrawings={draw.drawings.length > 0}
-              hint={drawHint}
-              onTool={draw.setTool}
-              onUndo={draw.undo}
-              onClear={draw.clearAll}
-            />
-          ) : null}
-          <button
-            type="button"
-            className={cn('chart-tools-toggle', toolsOpen && 'is-open')}
-            onClick={() => setToolsOpen((open) => !open)}
-            aria-expanded={toolsOpen}
-            aria-label={toolsOpen ? '차트 그리기 도구 닫기' : '차트 그리기 도구 열기'}
-          >
-            <Pencil size={16} strokeWidth={2} aria-hidden="true" />
-            <span>{toolsOpen ? '그리기 도구 닫기' : '차트에 그리기'}</span>
-          </button>
-        </div>
-      ) : null}
       <Sheet open={tfOpen} title="타임프레임" onClose={() => setTfOpen(false)}>
         <div className="tf-grid">
           {TIMEFRAMES.map((item) => (

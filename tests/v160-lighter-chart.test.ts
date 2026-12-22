@@ -1,11 +1,11 @@
-/* Groon v0.16.0 — 차트 탭 [데모 | 실전(Lighter)] 원스톱 매매 + Lighter WASM 서명기 지연 로딩
+/* Groon v0.16.1 — 차트 탭 [데모 | 실전(Lighter)] 원스톱 매매 + Lighter WASM 서명기 지연 로딩
  *
  *  ① 차트 종목 ↔ Lighter 마켓 매칭 · 배율 프리셋(마켓 허용치 내)
  *  ② 1화면 주문 티켓 계산: 금액·배율 → 수량·최악 허용 가격·명목·총수수료(0.04%)·청산가
  *  ③ 킬스위치 OFF · integrator 미설정 · 서명기 미연결 안전 잠금 (2차 확인 시트 검증)
  *  ④ WASM 서명기 어댑터(가짜 전역): 인자 순서 · 구버전 폴백 · 오류 · L1 서명 첨부 · sendTx 본문
  *  ⑤ 지연 로딩 경계: 초기 엔트리 번들에 lighter-signer.wasm 미포함 · 실전 모드에서만 로드 · 개인키 저장 없음
- *  ⑥ UI 배선 · CSP 'wasm-unsafe-eval' · 자산 해시 · 버전 0.16.0
+ *  ⑥ UI 배선 · CSP 'wasm-unsafe-eval' · 자산 해시 · 버전 0.16.1
  */
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
@@ -773,10 +773,10 @@ function lazyBoundaryTests(): void {
 
   // 버전 · 스크립트
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.16.0', pkg.version, '0.16.0')
+  eq('package.json 버전 0.16.1', pkg.version, '0.16.1')
   check('test 스크립트에 test:v160 포함', pkg.scripts.test.includes('test:v160'))
   check('test:v160 — tests/v160-lighter-chart.test.ts', pkg.scripts['test:v160']?.includes('tests/v160-lighter-chart.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.16.0', read('public/sw.js').includes("const CACHE = 'groon-v0.16.0'"))
+  check('public/sw.js — 캐시 groon-v0.16.1', read('public/sw.js').includes("const CACHE = 'groon-v0.16.1'"))
   check('sw.js SHELL 에 wasm 미포함 (온디맨드)', !read('public/sw.js').includes('lighter-signer.wasm'))
 
   // env 문서

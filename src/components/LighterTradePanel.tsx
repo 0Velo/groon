@@ -111,11 +111,17 @@ const SIGNER_LABEL: Record<string, string> = {
 }
 
 interface LighterTradePanelProps {
-  instId: string
+  instId?: string
   /** 차트 탭이 화면에 보이는 중인가 (숨김 탭에서는 서명기·시세를 부르지 않는다). */
   active: boolean
-  onSymbol: (instId: string) => void
+  /** v0.16.1 — 'chart': 차트 바로 아래 [데모 | 실전(Lighter)] 티켓 · 'wallet': 지갑 탭 Lighter 카드(1탭 연결 + 상태 + 입금·상세). */
+  variant?: 'chart' | 'wallet'
+  onSymbol?: (instId: string) => void
   onOpenDemo?: () => void
+  /** 지갑 카드의 [상세] — 기존 Lighter 빌더 연동 시트를 연다. */
+  onOpenDetail?: () => void
+  /** 차트 티켓에서 모드가 바뀌면 알려준다(실전 선택 시 부모가 패널 머리로 스크롤). */
+  onModeChange?: (mode: LighterTradeMode) => void
 }
 
 function fmtUsd(value: number, digits = 2): string {
@@ -161,9 +167,10 @@ function nextClientOrderIndex(): number {
   return Date.now()
 }
 
-export function LighterTradePanel({ instId, active, onSymbol, onOpenDemo }: LighterTradePanelProps) {
+export function LighterTradePanel({ instId = '', active, variant = 'chart', onSymbol, onOpenDemo, onOpenDetail, onModeChange }: LighterTradePanelProps) {
   const config = useMemo<LighterConfig>(() => resolveLighterConfig(), [])
   const endpoint = lighterEndpoint(config.network)
+  const isWalletVariant = variant === 'wallet'
 
   /* ------------------------------ 모드 (데모 | 실전) */
   const [mode, setMode] = useState<LighterTradeMode>('demo')
@@ -215,6 +222,11 @@ export function LighterTradePanel({ instId, active, onSymbol, onOpenDemo }: Ligh
 
   const openLighterMode = active && mode === 'lighter'
 
+  // 지갑 카드(variant='wallet')는 항상 실전(연결) 화면 — 모드를 실전으로 고정한다.
+  useEffect(() => {
+    if (isWalletVariant && mode !== 'lighter') setMode('lighter')
+  }, [isWalletVariant, mode])
+
   useEffect(() => {
     if (!openLighterMode) return
     void loadNetwork()
@@ -222,18 +234,20 @@ export function LighterTradePanel({ instId, active, onSymbol, onOpenDemo }: Ligh
 
   // 마켓 가격(마크가)을 1분마다 갱신한다.
   useEffect(() => {
-    if (!openLighterMode) return
+    if (!openLighterMode || isWalletVariant) return
     const timer = window.setInterval(() => void loadNetwork(), 60_000)
     return () => window.clearInterval(timer)
-  }, [openLighterMode, loadNetwork])
+  }, [openLighterMode, isWalletVariant, loadNetwork])
 
   /* ------------------------------ WASM 서명기 지연 로딩 (실전 모드를 열 때만) */
   const signerState = useSyncExternalStore(subscribeLighterSigner, getLighterSignerState, getLighterSignerState)
 
   useEffect(() => {
+    // 지갑 카드는 1탭 연결을 누를 때만 서명기를 부른다 (탭 열기만으로 14MB 를 받지 않는다).
+    if (isWalletVariant) return
     if (!openLighterMode) return
     void ensureLighterSigner().catch(() => undefined)
-  }, [openLighterMode])
+  }, [openLighterMode, isWalletVariant])
 
   /* ------------------------------ 지갑 · 계정 · 티어 · 세션(메모리) */
   const [walletAddress, setWalletAddress] = useState<string | null>(null)
@@ -311,7 +325,7 @@ export function LighterTradePanel({ instId, active, onSymbol, onOpenDemo }: Ligh
   const [bestAsk, setBestAsk] = useState<number | null>(null)
 
   useEffect(() => {
-    if (!openLighterMode || !matchedMarket) {
+    if (!openLighterMode || isWalletVariant || !matchedMarket) {
       setBestBid(null)
       setBestAsk(null)
       return
@@ -334,7 +348,7 @@ export function LighterTradePanel({ instId, active, onSymbol, onOpenDemo }: Ligh
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [openLighterMode, matchedMarket, config.network])
+  }, [openLighterMode, isWalletVariant, matchedMarket, config.network])
 
   /* ------------------------------ 주문 티켓 입력 (금액 · 배율) */
   const [amountInput, setAmountInput] = useState('100')
@@ -425,12 +439,10 @@ export function LighterTradePanel({ instId, active, onSymbol, onOpenDemo }: Ligh
   const locked = !gate.approvalAllowed
 
   /* ------------------------------ 1탭 연결 (지갑 → 계정 → 서명키 → 등록 → 티어) */
+  // v0.16.1 — 연결(지갑 주소·Lighter 계정 조회·API 키 등록·티어 확인)은 킬스위치와 무관하게 진행한다.
+  //   킬스위치·빌더 미설정은 빌더 승인(0.03%)과 주문만 잠근다 (v0.15.0 게이트와 같은 경계).
   const runOneTapConnect = useCallback(async () => {
     setFlowError(null)
-    if (!gate.approvalAllowed) {
-      setFlowError(prerequisiteLockText || '실전 주문이 잠겨 있어요')
-      return
-    }
     const provider = getInjectedEvmProvider()
     if (!provider) {
       setFlowError('이 브라우저에는 EVM 지갑(메타마스크 등)이 없어요 — Lighter 앱에서 지갑을 연결해 주세요')
@@ -508,8 +520,6 @@ export function LighterTradePanel({ instId, active, onSymbol, onOpenDemo }: Ligh
     accountIndex,
     config.network,
     endpoint.label,
-    gate.approvalAllowed,
-    prerequisiteLockText,
     refreshAccount,
     refreshTierWithRetry,
     walletAddress,
@@ -785,6 +795,201 @@ export function LighterTradePanel({ instId, active, onSymbol, onOpenDemo }: Ligh
   const signerBusy = busy !== null
   const statusLabel = busy ? BUSY_LABEL[busy] : null
 
+  /* ------------------------------ 지갑 탭 Lighter 카드 (v0.16.1)
+     시트를 두 번 열지 않고 바로 [Lighter 1탭 연결] → 연결되면 계정·담보·티어·승인 상태 → [입금 방법] / [상세]. */
+  if (isWalletVariant) {
+    return (
+      <section className="gtp-root gtp-root--wallet" data-lighter-trade-panel data-wallet-lighter-card data-trade-mode-active={mode}>
+        <div className="gtp-wallet-head">
+          <span className="gtp-wallet-icon" aria-hidden="true">
+            <Zap size={17} strokeWidth={2.2} />
+          </span>
+          <span className="gtp-wallet-title">
+            <b>Lighter</b>
+            <span>Perp DEX · 빌더 {formatFeePercent(config.builderFeeValue)} · 비수탁</span>
+          </span>
+          <span className="gtp-net num" data-wallet-lighter-network>
+            LIGHTER · {endpoint.network.toUpperCase()}
+          </span>
+        </div>
+
+        {locked ? (
+          <p className="gtp-lock" data-lighter-lock title={prerequisiteLockText}>
+            <Lock size={12} strokeWidth={2.3} aria-hidden="true" />
+            <span>실주문 잠김 — {prerequisiteLockShort}</span>
+          </p>
+        ) : null}
+
+        {!connected ? (
+          <div className="gtp-onboard gtp-wallet-onboard" data-lighter-onboard>
+            <button
+              type="button"
+              className="gtp-one-tap"
+              data-lighter-one-tap
+              data-wallet-lighter-one-tap
+              onClick={() => void runOneTapConnect()}
+              disabled={signerBusy}
+            >
+              <Wallet size={16} strokeWidth={2.2} aria-hidden="true" />
+              <span>{busy && ONBOARD_STEPS.has(busy) ? statusLabel : 'Lighter 1탭 연결'}</span>
+            </button>
+            <p className="gtp-onboard-steps">
+              <span>지갑 연결</span>
+              <i aria-hidden="true">·</i>
+              <span>서명키 등록(지갑 서명 1회)</span>
+              <i aria-hidden="true">·</i>
+              <span>Plus 확인</span>
+              <i aria-hidden="true">·</i>
+              <span>0.03% 승인</span>
+            </p>
+          </div>
+        ) : (
+          <div className="gtp-connected" data-lighter-connected>
+            <div className="gtp-connected-line">
+              <span className="gtp-dot" aria-hidden="true" />
+              <b className="num" data-lighter-account-index>
+                Lighter #{accountIndex}
+              </b>
+              <span className="num gtp-collateral">
+                담보 {account ? fmtUsd(account.collateral) : '—'}
+              </span>
+              {walletAddress ? <span className="gtp-addr num">{shortAddress(walletAddress)}</span> : null}
+              <span
+                className={
+                  signerState.status === 'ready'
+                    ? 'gtp-signer gtp-signer--ok'
+                    : signerState.status === 'error'
+                      ? 'gtp-signer gtp-signer--err'
+                      : 'gtp-signer'
+                }
+                data-lighter-signer-chip={signerState.status}
+                data-lighter-signer-state={signerState.status}
+              >
+                {SIGNER_LABEL[signerState.status] ?? signerState.status}
+              </span>
+            </div>
+
+            {/* 다음 단계 칩 1줄 — Plus 전환 / 0.03% 승인 */}
+            <div className="gtp-next-chips" data-lighter-next-steps>
+              <span
+                className={tierOk ? 'gtp-chip gtp-chip--ok' : tier === 'standard' ? 'gtp-chip gtp-chip--todo' : 'gtp-chip'}
+                data-lighter-tier-chip={tier ?? 'unknown'}
+                data-lighter-tier-name={tierName || undefined}
+              >
+                {tierOk ? `${tier === 'advanced' ? 'Advanced' : 'Plus'} ✓` : tier === 'standard' ? 'Plus 미전환' : '티어 확인 중'}
+              </span>
+              {tier === 'standard' ? (
+                <a
+                  className="gtp-chip gtp-chip--link"
+                  href={endpoint.appUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-lighter-plus-chip
+                >
+                  Plus 전환 <ArrowUpRight size={11} strokeWidth={2.4} aria-hidden="true" />
+                </a>
+              ) : null}
+              {approved ? (
+                <span className="gtp-chip gtp-chip--ok" data-lighter-approval-chip="approved">
+                  빌더 {formatFeePercent(config.builderFeeValue)} 승인 ✓
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="gtp-chip gtp-chip--todo gtp-chip--btn"
+                  data-lighter-approval-chip="pending"
+                  onClick={() => void approveBuilder()}
+                  disabled={locked || signerBusy || !sessionMatches || !account}
+                >
+                  <Zap size={11} strokeWidth={2.4} aria-hidden="true" />
+                  {busy === 'approve-wasm' || busy === 'approve-sign' || busy === 'approve-send' || busy === 'approve-wait'
+                    ? statusLabel
+                    : `빌더 ${formatFeePercent(config.builderFeeValue)} 승인`}
+                </button>
+              )}
+            </div>
+
+            {accounts.length > 1 ? (
+              <div className="gtp-accounts">
+                {accounts.map((item) => (
+                  <button
+                    key={item.index}
+                    type="button"
+                    className={accountIndex === item.index ? 'gtp-account is-on' : 'gtp-account'}
+                    onClick={() => {
+                      if (item.index === accountIndex) return
+                      setAccountIndex(item.index)
+                      setAccount(null)
+                      setTier(null)
+                      clearLighterSignerSession()
+                      setSession(null)
+                    }}
+                  >
+                    #{item.index}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            {!sessionMatches && !locked ? (
+              <button
+                type="button"
+                className="gtp-inline-btn"
+                data-lighter-reconnect
+                onClick={() => void runOneTapConnect()}
+                disabled={signerBusy}
+              >
+                서명키 다시 준비 (1탭)
+              </button>
+            ) : null}
+          </div>
+        )}
+
+        {flowError ? (
+          <p className="gtp-error" data-wallet-lighter-error>
+            {flowError}
+          </p>
+        ) : null}
+
+        {statusLabel && busy && !busy.startsWith('order-') ? (
+          <p className="gtp-progress" data-lighter-progress>
+            {statusLabel}
+          </p>
+        ) : null}
+
+        <div className="gtp-wallet-actions">
+          <button
+            type="button"
+            className="gtp-chip gtp-chip--btn"
+            data-wallet-lighter-deposit
+            onClick={() => setDepositOpen(true)}
+          >
+            입금 방법
+          </button>
+          {onOpenDetail ? (
+            <button
+              type="button"
+              className="gtp-chip gtp-chip--btn"
+              data-wallet-lighter-detail
+              onClick={onOpenDetail}
+            >
+              상세
+            </button>
+          ) : null}
+        </div>
+
+        <LighterDepositSheet
+          open={depositOpen}
+          onClose={() => setDepositOpen(false)}
+          network={config.network}
+          walletAddress={walletAddress}
+          accountIndex={accountIndex}
+          layer={75}
+        />
+      </section>
+    )
+  }
+
   return (
     <section className="gtp-root" data-lighter-trade-panel data-trade-mode-active={mode}>
       <div className="gtp-head">
@@ -801,7 +1006,10 @@ export function LighterTradePanel({ instId, active, onSymbol, onOpenDemo }: Ligh
             tabIndex={mode === 'demo' ? 0 : -1}
             className={mode === 'demo' ? 'segmented-item is-active' : 'segmented-item'}
             data-trade-mode="demo"
-            onClick={() => setMode('demo')}
+            onClick={() => {
+              setMode('demo')
+              onModeChange?.('demo')
+            }}
           >
             데모
           </button>
@@ -812,7 +1020,10 @@ export function LighterTradePanel({ instId, active, onSymbol, onOpenDemo }: Ligh
             tabIndex={mode === 'lighter' ? 0 : -1}
             className={mode === 'lighter' ? 'segmented-item is-active' : 'segmented-item'}
             data-trade-mode="lighter"
-            onClick={() => setMode('lighter')}
+            onClick={() => {
+              setMode('lighter')
+              onModeChange?.('lighter')
+            }}
           >
             실전(Lighter)
           </button>
@@ -901,7 +1112,7 @@ export function LighterTradePanel({ instId, active, onSymbol, onOpenDemo }: Ligh
                     type="button"
                     className="gtp-quick-chip"
                     data-lighter-quick-symbol={item}
-                    onClick={() => onSymbol(`${item}-USDT-SWAP`)}
+                    onClick={() => onSymbol?.(`${item}-USDT-SWAP`)}
                   >
                     {item}
                   </button>
@@ -934,7 +1145,7 @@ export function LighterTradePanel({ instId, active, onSymbol, onOpenDemo }: Ligh
                     className="gtp-one-tap"
                     data-lighter-one-tap
                     onClick={() => void runOneTapConnect()}
-                    disabled={locked || signerBusy}
+                    disabled={signerBusy}
                   >
                     <Wallet size={16} strokeWidth={2.2} aria-hidden="true" />
                     <span>{busy && ONBOARD_STEPS.has(busy) ? statusLabel : 'Lighter 1탭 연결'}</span>

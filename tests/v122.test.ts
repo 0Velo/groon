@@ -345,10 +345,10 @@ function signal(partial: Partial<SignalItem> & Pick<SignalItem, 'id' | 'author'>
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.16.0', pkg.version, '0.16.0')
+  eq('package.json 버전 0.16.1', pkg.version, '0.16.1')
   check('test 스크립트에 test:v122 포함', pkg.scripts.test.includes('test:v122'))
   check('test:v122 — tests/v122.test.ts', pkg.scripts['test:v122']?.includes('tests/v122.test.ts') ?? false)
-  check('sw.js — 캐시 groon-v0.16.0', read('public/sw.js').includes("const CACHE = 'groon-v0.16.0'"))
+  check('sw.js — 캐시 groon-v0.16.1', read('public/sw.js').includes("const CACHE = 'groon-v0.16.1'"))
   check('styles.css — v122.css import', read('src/styles.css').includes("@import './styles/v122.css'"))
   check('v122.css 실존', existsSync('src/styles/v122.css'))
   check('App — liveActive 를 WalletScreen 에 전달', read('src/App.tsx').includes("liveActive={tab === 'wallet' || tab === 'chat'}"))
