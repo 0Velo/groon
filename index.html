@@ -15,14 +15,147 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+    <!-- v0.12.1 — iOS 홈 화면 PWA 정적 시작 이미지 (순수 화이트 + 중앙 그룬 아이콘) -->
+    <link rel="apple-touch-startup-image" href="./splash/splash-1170x2532.png" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="./splash/splash-1179x2556.png" media="screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="./splash/splash-1206x2622.png" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="./splash/splash-1260x2736.png" media="screen and (device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="./splash/splash-1284x2778.png" media="screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="./splash/splash-1290x2796.png" media="screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="./splash/splash-1320x2868.png" media="screen and (device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link
       rel="stylesheet"
       href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
     />
+    <!-- v0.12.1 — 스플래시 '톡 자라기' (목업 apps/groon-splash-mockup/index.html 1:1)
+         첫 페인트부터 흰 바탕 + 로고가 바로 잡히도록 크리티컬 CSS 를 인라인으로 둔다. -->
+    <style>
+      html.gr-splash-skip .gr-splash { display: none !important; }
+      .gr-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        background: #FFFFFF;
+        overflow: hidden;
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+        transition: opacity .34s ease, transform .55s cubic-bezier(.22, 1, .36, 1), visibility 0s linear .34s;
+        font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .gr-splash.gr-splash-out {
+        opacity: 0;
+        visibility: hidden;
+        transform: scale(1.035);
+        pointer-events: none;
+        transition: opacity .3s ease, transform .55s cubic-bezier(.22, 1, .36, 1), visibility 0s linear .3s;
+      }
+      .gr-splash-logo {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 152px;
+        height: 152px;
+        margin-left: -76px;
+        margin-top: -98px;
+        animation: grSplashPopGrow .8s cubic-bezier(.22, 1, .36, 1) both;
+      }
+      .gr-splash-logo img {
+        display: block;
+        width: 152px;
+        height: 152px;
+        border-radius: 22.5%;
+        box-shadow: 0 16px 30px -14px rgba(0, 0, 0, .24), 0 2px 6px rgba(0, 0, 0, .05);
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-user-drag: none;
+        pointer-events: none;
+      }
+      .gr-splash-word {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 118px;
+        text-align: center;
+        font-size: 22px;
+        font-weight: 800;
+        letter-spacing: -.045em;
+        line-height: 1;
+        color: #111113;
+        animation: grSplashWordUp .66s cubic-bezier(.22, 1, .36, 1) .46s both;
+      }
+      @keyframes grSplashPopGrow {
+        0% { opacity: 0; transform: translateY(46px) scale(.5); }
+        68% { opacity: 1; transform: translateY(-4px) scale(1.045); }
+        100% { opacity: 1; transform: translateY(0) scale(1); }
+      }
+      @keyframes grSplashWordUp {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: none; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .gr-splash,
+        .gr-splash.gr-splash-out { transition: none; }
+        .gr-splash-logo,
+        .gr-splash-word { animation: none; }
+      }
+    </style>
+    <script>
+      /* v0.12.1 — OAuth 콜백(?oauth=blofin · Supabase 해시 콜백)에서는 스플래시를 즉시 건너뛴다. */
+      (function () {
+        try {
+          var root = document.documentElement;
+          var search = location.search || '';
+          var hash = location.hash || '';
+          var params = new URLSearchParams(search);
+          var oauthCallback =
+            params.get('oauth') === 'blofin' ||
+            /(^|[?&#])(access_token|error_code|error_description|error_message)=/.test(hash) ||
+            /[?&](error_code|error_description|error_message)=/.test(search);
+          if (oauthCallback) root.classList.add('gr-splash-skip');
+          if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            root.classList.add('gr-splash-reduced');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
+    <div id="gr-splash" class="gr-splash" data-groon-splash aria-hidden="true">
+      <div class="gr-splash-logo"><img src="./icons/groon-icon.png" alt="" width="152" height="152" draggable="false" /></div>
+      <div class="gr-splash-word">groon</div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      /* v0.12.1 — 콜드 스타트(페이지 최초 로드) 1회만: 1.2초 뒤 확대·페이드아웃(0.3초), DOM 에서 제거.
+         탭 전환·리렌더는 React 내부 상태라 이 요소와 무관하고, OAuth 콜백은 위에서 이미 제거한다. */
+      (function () {
+        var el = document.getElementById('gr-splash');
+        if (!el) return;
+        var root = document.documentElement;
+        function remove() {
+          if (el && el.parentNode) el.parentNode.removeChild(el);
+        }
+        if (root.classList.contains('gr-splash-skip')) {
+          remove();
+          return;
+        }
+        var reduced = root.classList.contains('gr-splash-reduced');
+        var holdMs = reduced ? 450 : 1200;
+        var exitMs = reduced ? 0 : 360;
+        window.setTimeout(function () {
+          el.classList.add('gr-splash-out');
+          window.setTimeout(remove, exitMs);
+        }, holdMs);
+        /* 안전망 — 타이머가 어떤 이유로든 돌지 않아도 5초 뒤에는 반드시 치운다. */
+        window.setTimeout(remove, 5000);
+      })();
+    </script>
   </body>
 </html>
