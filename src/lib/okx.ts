@@ -175,8 +175,13 @@ export async function fetchInstruments(): Promise<OkxInstrument[]> {
  * 펀딩비(소수 → %) — OKX 무기한 펀딩률. 없으면 null.
  */
 export async function fetchFundingRate(instId: string): Promise<number | null> {
+  // v0.18.0 — 펀딩비는 무기한(SWAP) 전용이라 현물 코드(-USDT)가 들어오면 -USDT-SWAP 으로 조회한다.
+  // (예측 5분 브리핑이 SOL-USDT 같은 현물 instId 를 넘겨 OKX 400 이 나던 것 방지)
+  const trimmed = String(instId ?? '').trim()
+  if (!trimmed) return null
+  const swapId = /-SWAP$/i.test(trimmed) ? trimmed : `${trimmed}-SWAP`
   const data = await getJson<{ fundingRate?: string }[]>(
-    `/api/v5/public/funding-rate?instId=${encodeURIComponent(instId)}`,
+    `/api/v5/public/funding-rate?instId=${encodeURIComponent(swapId)}`,
   )
   const rate = Number(data?.[0]?.fundingRate)
   return Number.isFinite(rate) ? rate * 100 : null

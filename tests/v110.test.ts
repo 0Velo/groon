@@ -143,7 +143,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
 /* ------------------------------------------------------------ 3. UID 인증 규칙 */
 
 {
-  eq('거래소 목록 — 블로핀(BloFin) 단독', UID_EXCHANGES.map((e) => [e.id, e.label]), [['blofin', '블로핀(BloFin)']])
+  eq('거래소 목록 — v0.18.0 AlphaX 단독', UID_EXCHANGES.map((e) => [e.id, e.label]), [['alphax', 'AlphaX']])
   eq('UID 정규화 — 공백 제거', normalizeUid('  6114 3752015 '), '61143752015')
   eq('UID 유효 — 숫자', isValidUid('61143752015'), true)
   eq('UID 유효 — 영문/숫자/-/_', isValidUid('abc_123-XYZ'), true)
@@ -181,7 +181,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
     { nope: true },
   ])
   eq('목록 파싱 — BloFin 2건만', list.length, 2)
-  eq('거래소 선택 — BloFin', pickVerification(list)?.status, 'verified')
+  eq('거래소 선택 — BloFin 행 보존', pickVerification(list, 'blofin')?.status, 'verified')
   eq('대기 건수', pendingCount(list), 1)
 }
 
@@ -249,19 +249,18 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   const tabBlock = feed.slice(feed.indexOf('const FILTER_TABS'), feed.indexOf('const FILTER_TABS') + 500)
   check('피드 — 필터 순서 전체·타점·실체결·투표·채팅·팔로잉', ["전체", "타점", "실체결", "투표", "채팅", "팔로잉"].every((label) => tabBlock.includes(`label: '${label}'`)) && tabBlock.indexOf('실체결') < tabBlock.indexOf('투표'))
   check('피드 — 실체결 필터 isVerifiedTrade === true', feed.includes("filter === 'verified'") && feed.includes('item.isVerifiedTrade === true'))
-  check('피드 — 실체결 포지션 불러오기 시트', feed.includes('<VerifiedShareSheet') && feed.includes('onVerifiedShare={() => setVerifiedShareOpen(true)}'))
+  check('피드 — BloFin 시트·미션 배너 진입점 제거(v0.18.0)', !feed.includes('<VerifiedShareSheet') && !feed.includes('<BloFinConnectSheet') && !feed.includes('<ExchangeMissionSheet') && !feed.includes('liveExchanges()'))
 
   const compose = readFileSync('src/components/ComposeSheet.tsx', 'utf8')
-  check('올리기 시트 — 실체결 포지션 불러오기', compose.includes('실체결 포지션 불러오기') && compose.includes('onVerifiedShare') && compose.includes('data-compose-verified'))
+  check('올리기 시트 — BloFin 실체결 항목 제거(v0.18.0)', !compose.includes('onVerifiedShare') && !compose.includes('onBloFin') && compose.includes('onSignal') && compose.includes('onPoll'))
 
   const wallet = readFileSync('src/components/WalletScreen.tsx', 'utf8')
-  check('지갑 — 실체결 공유 1탭 버튼(포지션·체결)', wallet.includes('실체결 공유') && wallet.includes('data-bfba-share="position"') && wallet.includes('data-bfba-share="fill"') && wallet.includes('shareVerifiedTrade('))
-  check('지갑 — 최근 체결 목록', wallet.includes('최근 체결') && wallet.includes('blofinSnapshot.fills'))
-  check('지갑 — 거래소 UID 인증 카드·시트', wallet.includes('거래소 UID 인증') && wallet.includes('data-wallet-uid-entry') && wallet.includes('<UidVerificationSheet'))
+  check('지갑 — 실체결 공유·최근 체결 BloFin 카드 제거(v0.18.0)', !wallet.includes('data-bfba-share') && !wallet.includes('blofinSnapshot'))
+  check('지갑 — AlphaX UID 인증 카드', wallet.includes('<AlphaXUidCard') && wallet.includes('data-wallet-demo-entry'))
 
   const rank = readFileSync('src/components/RankingSheet.tsx', 'utf8')
   check('랭킹 — 실체결 탭', rank.includes('data-rank-tab="verified"') && rank.includes('실체결') && rank.includes('buildVerifiedRanking') && rank.includes('isVerifiedSignal'))
-  check('랭킹 — 빈 상태 CTA', rank.includes('블로핀 연동하고 실체결 랭킹 도전') && rank.includes('data-rank-verified-cta') && rank.includes('data-rank-verified-empty'))
+  check('랭킹 — 빈 상태(블로핀 CTA 제거 · v0.18.0)', rank.includes('data-rank-verified-empty') && !rank.includes('블로핀') && !rank.includes('data-rank-verified-cta'))
 
   const uidSheet = readFileSync('src/components/UidVerificationSheet.tsx', 'utf8')
   check('UID 시트 — 거래소 선택·UID 입력·인증 신청', uidSheet.includes('UID_EXCHANGES') && uidSheet.includes('data-uid-input') && uidSheet.includes('인증 신청') && uidSheet.includes('data-uid-submit'))
@@ -275,33 +274,28 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   check('어드민 — UID 인증 대기 목록·승인/거절', admin.includes('UID 인증 대기') && admin.includes('data-admin-uid-approve') && admin.includes('data-admin-uid-reject') && admin.includes('reviewUidVerification'))
 
   const settings = readFileSync('src/components/SettingsScreen.tsx', 'utf8')
-  check('설정 — 거래소 UID 인증 진입', settings.includes('data-uid-entry') && settings.includes('거래소 UID 인증') && settings.includes('<UidVerificationSheet'))
+  check('설정 — BloFin 연동·UID 행 제거(v0.18.0)', !settings.includes('data-uid-entry') && !settings.includes('<UidVerificationSheet'))
 
   const mission = readFileSync('src/components/ExchangeMissionSheet.tsx', 'utf8')
   check('거래소 미션 — 앱 내 UID 인증 신청', mission.includes('data-exm-uid') && mission.includes('UID 인증 신청') && mission.includes('<UidVerificationSheet'))
 }
 
 {
-  // v0.11.0 — 앱 소스 전체에서 다른 거래소(AlphaX) 흔적 0
-  const files = [
-    'src/lib/exchangeMission.ts', 'src/lib/uidVerification.ts', 'src/components/ExchangeMissionSheet.tsx',
-    'src/components/WalletScreen.tsx', 'src/components/SettingsScreen.tsx', 'src/components/FeedScreen.tsx',
-    'src/components/UidVerificationSheet.tsx', 'src/lib/exchanges/verified.ts',
-  ]
-  for (const file of files) {
-    const text = readFileSync(file, 'utf8')
-    check(`${file} — 다른 거래소 흔적 없음`, !/알파엑스|alphax|AlphaX|A97KvA|ALPHAX/.test(text))
-  }
+  // v0.18.0 — 유저 화면에서 BloFin 진입점 제거 · AlphaX UID 카드로 전환
+  const wallet2 = readFileSync('src/components/WalletScreen.tsx', 'utf8')
+  check('지갑 — BloFin 카드 제거 · AlphaX UID 카드', !wallet2.includes('data-bfba-card') && wallet2.includes('AlphaXUidCard') && wallet2.includes('data-wallet-demo-entry'))
+  const settings2 = readFileSync('src/components/SettingsScreen.tsx', 'utf8')
+  check('설정 — BloFin API 연동·UID 행 제거', !settings2.includes('data-bf-entry') && !settings2.includes('data-uid-entry') && !settings2.includes('BloFinConnectSheet'))
+  const feed2 = readFileSync('src/components/FeedScreen.tsx', 'utf8')
+  check('피드 — BloFin 미션 배너·연동 시트 제거', !feed2.includes('liveExchanges()') && !feed2.includes('BloFinConnectSheet') && !feed2.includes('VerifiedShareSheet'))
+  const compose2 = readFileSync('src/components/ComposeSheet.tsx', 'utf8')
+  check('올리기 시트 — BloFin 실체결 항목 제거', !compose2.includes('onBloFin') && !compose2.includes('onVerifiedShare'))
   const mission = readFileSync('src/lib/exchangeMission.ts', 'utf8')
-  check('미션 — BloFin 단독 설정 · 준비 중 문구', mission.includes("EXCHANGES: ExchangeConfig[] = [BLOFIN]") && mission.includes('블로핀 첫 거래 미션 준비 중') && mission.includes("id: 'blofin'"))
-  const feed = readFileSync('src/components/FeedScreen.tsx', 'utf8')
-  check('피드 — 미션 배너는 라이브일 때만', feed.includes('liveExchanges().length > 0 ? (') && !feed.includes('페이백 25%'))
-  const wallet = readFileSync('src/components/WalletScreen.tsx', 'utf8')
-  check('지갑 — 미션 카드 BloFin 준비 중', wallet.includes('블로핀 첫 거래') && wallet.includes('준비 중') && !wallet.includes('알파엑스'))
-  const settings = readFileSync('src/components/SettingsScreen.tsx', 'utf8')
-  check('설정 — AlphaX 가입 행 제거', !settings.includes('AlphaX 가입') && !settings.includes('alphax.com'))
+  check('미션 — BloFin 단독 설정 유지(라이브러리 보존)', mission.includes("EXCHANGES: ExchangeConfig[] = [BLOFIN]") && mission.includes("id: 'blofin'"))
   const uid = readFileSync('src/components/UidVerificationSheet.tsx', 'utf8')
-  check('UID 시트 — BloFin 단독 안내', uid.includes('UID_EXCHANGES') && !/알파엑스|alphax/i.test(uid))
+  check('UID 시트 — 레거시 파일 보존(BloFin 단독 안내)', uid.includes('UID_EXCHANGES') && !/알파엑스|alphax/i.test(uid))
+  const alpha = readFileSync('src/lib/alphax.ts', 'utf8')
+  check('AlphaX 상수 — A97KvA 링크 · 페이백 % 문구 없음', alpha.includes('https://www.alphax.com/partner/A97KvA') && alpha.includes("A97KvA") && !alpha.includes('25%'))
 }
 
 /* ------------------------------------------------------------ 8. CSS · 버전 */
@@ -335,7 +329,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   eq('styles.css 마지막 import 가 v170-monochrome.css', imports[imports.length - 1], 'v170-monochrome.css')
 
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.17.3', pkg.version, '0.17.3')
+  eq('package.json 버전 0.18.0', pkg.version, '0.18.0')
   check('test 스크립트에 test:v110 포함', pkg.scripts.test.includes('test:v110'))
   check('test:v110 스크립트 존재', Boolean(pkg.scripts['test:v110']))
 }

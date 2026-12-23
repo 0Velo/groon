@@ -3855,3 +3855,258 @@ body,
   font-size: 11px;
   color: #8e8e93;
 }
+
+/* ================================================================ v0.18.0
+ * 지갑 탭 AlphaX UID 인증 카드 (흑백 고밀도 모노톤 · BloFin 카드 자리 대체)
+ */
+.ax-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 14px 16px 16px;
+  border: none;
+  border-bottom: 1px solid #eaeaea;
+  border-radius: 0;
+  background: #ffffff;
+  color: #0d0d0d;
+  box-shadow: none;
+  overflow-x: clip;
+}
+
+.ax-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ax-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ax-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #0d0d0d;
+}
+
+.ax-kicker-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #0d0d0d;
+  color: #ffffff;
+}
+
+.ax-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: #f2f2f2;
+  color: #6e6e73;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.ax-chip.is-verified {
+  background: #0d0d0d;
+  color: #ffffff;
+}
+
+.ax-chip.is-pending {
+  background: #f2f2f2;
+  color: #0d0d0d;
+}
+
+.ax-chip.is-rejected {
+  background: #ffffff;
+  color: #0d0d0d;
+  box-shadow: inset 0 0 0 1px #0d0d0d;
+}
+
+.ax-status-line {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #6e6e73;
+  overflow-wrap: anywhere;
+}
+
+.ax-signup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 12px;
+  padding: 11px 12px;
+  border: 1px solid #0d0d0d;
+  border-radius: 12px;
+  background: #0d0d0d;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.ax-signup:active {
+  opacity: 0.85;
+}
+
+.ax-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0d0d0d;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ax-signup-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ax-signup-text b {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.ax-signup-text em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  color: #b8b8bd;
+}
+
+.ax-signup svg {
+  flex: none;
+  color: #ffffff;
+  opacity: 0.9;
+}
+
+.ax-form {
+  margin: 0;
+}
+
+.ax-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 12px;
+  min-width: 0;
+}
+
+.ax-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0d0d0d;
+  letter-spacing: -0.01em;
+}
+
+.ax-label .ax-step {
+  background: #0d0d0d;
+  color: #ffffff;
+}
+
+.ax-input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ax-input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid #eaeaea;
+  border-radius: 12px;
+  background: #f7f7f8;
+  color: #0d0d0d;
+  font-size: 14px;
+  font-weight: 600;
+  outline: none;
+}
+
+.ax-input::placeholder {
+  color: #8e8e93;
+  font-weight: 500;
+}
+
+.ax-input:focus {
+  border-color: #0d0d0d;
+  background: #ffffff;
+}
+
+.ax-input:disabled {
+  opacity: 0.7;
+}
+
+.ax-submit {
+  flex: none;
+  height: 42px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 12px;
+  background: #0d0d0d;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.ax-submit:disabled {
+  background: #c7c7cc;
+  color: #ffffff;
+}
+
+.ax-error {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #0d0d0d;
+}
+
+.ax-hint {
+  margin: 8px 0 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: #8e8e93;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}

@@ -206,27 +206,22 @@ function eq(name: string, actual: unknown, expected: unknown): void {
 
 {
   const wallet = readFileSync('src/components/WalletScreen.tsx', 'utf8')
-  check('지갑 — 블로핀 실제 잔고 카드', wallet.includes('블로핀 실제 잔고'))
-  check('지갑 — 미연동 버튼', wallet.includes('API 연동하고 잔고 보기'))
-  check('지갑 — 연동 카드 항목', ['총 자산', '가용 잔고', '미실현 손익', '현재 열린 포지션', '새로고침'].every((s) => wallet.includes(s)))
-  check('지갑 — 포지션 종목·방향·레버리지·수익률', wallet.includes('bfb-pos-inst') && wallet.includes('bfb-side') && wallet.includes('bfb-lev') && wallet.includes('bfb-roi'))
-  check('지갑 — formatUsdt 로 0.00 USDT 표시', wallet.includes('formatUsdt(totalEquity)') && wallet.includes('formatUsdt(liveSnapshot.available)'))
+  check('지갑 — v0.18.0 AlphaX UID 인증 카드 배치', wallet.includes('<AlphaXUidCard'))
+  check('지갑 — BloFin 실잔고 카드·1클릭 연결 제거', !wallet.includes('data-bfba-card') && !wallet.includes('BloFinConnectSheet') && !wallet.includes('bloFinPollIntervalMs'))
   check('지갑 — Groon 포인트', wallet.includes('내 Groon 포인트') && wallet.includes('wallet.points'))
   check('지갑 — 최근 내역', wallet.includes('최근 내역') && wallet.includes('historyRows'))
   check('지갑 — 오늘의 미션', wallet.includes('오늘의 미션') && wallet.includes('DAILY_MISSIONS'))
-  check('지갑 — 거래소 첫 거래 미션 30,000P', wallet.includes('거래소 미션') && wallet.includes('30,000P'))
+  check('지갑 — BloFin 거래소 미션 카드 제거', !wallet.includes('ExchangeMissionSheet'))
   check('v0.17 지갑 — 환전하기 알약이 PayoutSheet(requestPayout) 를 연다(시안 v2)', wallet.includes("t('v170.exchange')") && wallet.includes('<PayoutSheet') && wallet.includes('requestPayout('))
   check('지갑 — SOL 환율 표시 제거', !wallet.includes('solFromPoints') && !wallet.includes('useSolQuote') && !wallet.includes('exchange-btn'))
-  check('지갑 — syncBloFinAccount 호출', wallet.includes('syncBloFinAccount()') && wallet.includes('runBloFinSync'))
-  check('지갑 — BloFinConnectSheet 연결', wallet.includes('<BloFinConnectSheet') && wallet.includes('setBlofinOpen(true)'))
-  check('지갑 — 판 이름 data 속성', wallet.includes('data-wallet-pane') && wallet.includes('data-bfba-card'))
+  check('지갑 — 판 이름 data 속성', wallet.includes('data-wallet-pane') && wallet.includes('data-wallet-demo-entry'))
 }
 
 {
   const settings = readFileSync('src/components/SettingsScreen.tsx', 'utf8')
   check('설정 — 프로필·로그인/로그아웃', settings.includes('내 프로필 보기') && settings.includes('로그아웃') && settings.includes('디스코드로 로그인'))
   check('설정 — 알림 설정', settings.includes('전체 알림') && settings.includes('테스트 알림'))
-  check('설정 — 블로핀 API 연동 관리 행', settings.includes('data-bf-entry') && settings.includes('블로핀 API 연동') && settings.includes('<BloFinConnectSheet'))
+  check('설정 — BloFin API 연동·UID 인증 행 제거(v0.18.0)', !settings.includes('data-bf-entry') && !settings.includes('data-uid-entry') && !settings.includes('<BloFinConnectSheet'))
   check('설정 — 홈 화면 추가 안내(웹 모드 시)', settings.includes("clientMode === 'web'") && settings.includes('홈 화면에 추가 안내') && settings.includes('<InstallGuideSheet'))
   check('설정 — 운영자 패널', settings.includes('어드민 패널') && settings.includes('onOpenAdmin'))
   check('설정 — 앱 버전', settings.includes('APP_VERSION') && settings.includes('data-settings-version'))
@@ -348,7 +343,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   eq('styles.css 마지막 import 가 v170-monochrome.css', imports[imports.length - 1], 'v170-monochrome.css')
 
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.17.3', pkg.version, '0.17.3')
+  eq('package.json 버전 0.18.0', pkg.version, '0.18.0')
   check('test 스크립트에 test:v104 포함', pkg.scripts.test.includes('test:v104'))
   check('test:v104 스크립트 존재', Boolean(pkg.scripts['test:v104']))
 }

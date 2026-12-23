@@ -348,11 +348,11 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   check('대시보드 — 에러 상태', dash.includes('data-baf-error=') && dash.includes('affiliateErrorMessage(error)'))
 
   const admin = readFileSync('src/components/AdminPanel.tsx', 'utf8')
-  check('어드민 패널 — 운영자 전용 대시보드 섹션', admin.includes('<BloFinAffiliateDashboard isAdmin={isAdmin} />') && admin.includes('data-admin-affiliate-section') && admin.includes('isAdmin = false'))
+  check('어드민 패널 — BloFin 실적 대시보드 제거(v0.18.0)', !admin.includes('BloFinAffiliateDashboard') && !admin.includes('data-admin-affiliate-section') && admin.includes('data-admin-uid-section'))
 
   const app = readFileSync('src/App.tsx', 'utf8')
   check('App — AdminPanel 에 isAdmin 전달(비운영자 미노출)', app.includes('{auth.isAdmin ? (') && app.includes('isAdmin={auth.isAdmin}'))
-  check('App — BloFin OAuth 콜백 처리', app.includes('peekBloFinOAuthCallback') && app.includes('completeBloFinOAuth(cb.code, cb.state)') && app.includes('clearBloFinOAuthCallback'))
+  check('App — BloFin OAuth 콜백 처리 제거(v0.18.0)', !app.includes('peekBloFinOAuthCallback') && !app.includes('completeBloFinOAuth'))
 
   const sheet = readFileSync('src/components/BloFinConnectSheet.tsx', 'utf8')
   check('연동 시트 — 상단 OAuth 1클릭 슬롯', sheet.includes('data-bf-oauth-btn') && sheet.includes('BLOFIN_OAUTH_BUTTON_LABEL') && sheet.includes('bloFinOAuthNote(oauthReady)') && sheet.includes('data-bf-oauth-state'))
@@ -394,7 +394,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   eq('styles.css 마지막 import 가 v170-monochrome.css', imports[imports.length - 1], 'v170-monochrome.css')
 
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.17.3', pkg.version, '0.17.3')
+  eq('package.json 버전 0.18.0', pkg.version, '0.18.0')
   check('test 스크립트에 test:v120 포함', pkg.scripts.test.includes('test:v120'))
   check('test:v120 스크립트 존재', Boolean(pkg.scripts['test:v120']))
 
