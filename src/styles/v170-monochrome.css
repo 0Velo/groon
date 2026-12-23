@@ -11,6 +11,10 @@
  *   · 그라데이션·네온·컬러·글래스·무거운 그림자 제거
  *
  * 기존 v0.16.x 규칙 위에 마지막 레이어로 덮는다 — 기능·접근성·i18n·보안 패치는 그대로.
+ *
+ * v0.17.1 — ① 유저 프사(.avatar--photo) 컬러 복구(grayscale 제거)
+ *           ② BloFin 연동됨 카드 가로 넘침 수정(.ex-mission-card width 100%+좌우 16px 여백 제거)
+ *           ③ html/body/탭 스크롤 컨테이너 가로 넘침 차단(overflow-x: clip)
  */
 
 :root {
@@ -579,7 +583,8 @@ body {
 
 .avatar--photo {
   object-fit: cover;
-  filter: grayscale(1);
+  /* v0.17.1 — 프사는 본래 색 그대로. 모노크롬은 UI 표면에만 적용한다. */
+  filter: none;
 }
 
 .chat-meta {
@@ -2145,6 +2150,10 @@ body {
 
 /* BloFin 실잔고 연동 — 헤어라인 행 */
 .bfb-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   margin: 0;
   padding: 14px 16px;
   border: none;
@@ -2154,6 +2163,7 @@ body {
   color: #0d0d0d;
   box-shadow: none;
   gap: 6px;
+  overflow-x: clip;
 }
 
 .bfb-head {
@@ -2161,6 +2171,8 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .bfb-title-row {
@@ -2202,6 +2214,14 @@ body {
   color: #ffffff;
 }
 
+/* v0.17.1 — 흰 카드 위에서 v104 의 흰색 칩 글자가 사라지지 않게 */
+.bfb-chip.is-unlinked,
+.bfb-chip.is-disconnected,
+.bfb-chip.is-checking {
+  background: #f2f2f2;
+  color: #6e6e73;
+}
+
 .bfb-sub,
 .bfb-readonly {
   color: #8e8e93;
@@ -2220,6 +2240,9 @@ body {
 }
 
 .bfb-refresh {
+  flex: 0 0 auto;
+  max-width: 55%;
+  min-width: 0;
   border: 1px solid #eaeaea;
   border-radius: 999px;
   background: #ffffff;
@@ -2228,6 +2251,7 @@ body {
   font-weight: 700;
   height: 28px;
   padding: 0 10px;
+  white-space: nowrap;
 }
 
 .bfb-total span {
@@ -2236,15 +2260,26 @@ body {
 }
 
 .bfb-total-num {
+  max-width: 100%;
   color: #0d0d0d;
   font-size: 32px;
   font-weight: 800;
   letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
 }
 
 .bfb-stats {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   border-top: 1px solid #eaeaea;
   border-bottom: 1px solid #eaeaea;
+}
+
+.bfb-stat {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .bfb-stat span {
@@ -2253,8 +2288,23 @@ body {
 }
 
 .bfb-stat b {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
   color: #0d0d0d;
   font-weight: 800;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* v0.17.1 — 모노크롬 토큰(상승 잉크 · 하락 그레이)으로 통일 */
+.bfb-stat b.up {
+  color: #0d0d0d;
+}
+
+.bfb-stat b.down {
+  color: #6e6e73;
 }
 
 .bfb-positions {
@@ -2274,6 +2324,8 @@ body {
   background: transparent;
   box-shadow: none;
   border-bottom: 1px solid #eaeaea;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .bfb-side {
@@ -2284,6 +2336,12 @@ body {
   font-weight: 800;
 }
 
+.bfb-side.long,
+.bfb-side.short {
+  background: #0d0d0d;
+  color: #ffffff;
+}
+
 .bfb-share-btn {
   border: 1px solid #0d0d0d;
   border-radius: 999px;
@@ -2292,8 +2350,62 @@ body {
   font-weight: 700;
 }
 
-.bfb-foot {
+/* v0.17.1 — v104·v122 의 흰색 글자가 흰 카드 위에서 사라지던 것 잉크/그레이로 복구 */
+.bfb-pos-head {
   color: #8e8e93;
+}
+
+.bfb-pos-head b {
+  color: #0d0d0d;
+}
+
+.bfb-empty {
+  color: #8e8e93;
+}
+
+.bfb-pos-inst {
+  color: #0d0d0d;
+}
+
+.bfb-pos-sub {
+  color: #8e8e93;
+}
+
+.bfb-pos-pnl {
+  color: #0d0d0d;
+  font-weight: 800;
+}
+
+.bfb-pos-pnl.up,
+.bfb-roi.up {
+  color: #0d0d0d;
+}
+
+.bfb-pos-pnl.down,
+.bfb-roi.down {
+  color: #6e6e73;
+}
+
+.bfb-lev {
+  color: #6e6e73;
+}
+
+.bfb-roi {
+  color: #0d0d0d;
+}
+
+.bfb-live-tag {
+  color: #6e6e73;
+}
+
+.bfb-foot {
+  min-width: 0;
+  max-width: 100%;
+  color: #8e8e93;
+}
+
+.bfb-foot > span:first-child {
+  min-width: 0;
 }
 
 /* 무료 데모 연습장 · UID 인증 — 헤어라인 행 */
@@ -2537,7 +2649,13 @@ body {
 }
 
 .ex-mission-card {
-  margin: 14px 16px;
+  /* v0.17.1 — v100 의 width:100% + 좌우 16px 여백이 .settings-scroll(좌우 16px 패딩)을
+     32px 넘겨 가로 스크롤을 만들던 것을 여백 0·width auto 로 고정한다. */
+  box-sizing: border-box;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  margin: 14px 0;
   padding: 14px 0;
   border: none;
   border-top: 1px solid #eaeaea;
@@ -2546,6 +2664,10 @@ body {
   background: #ffffff;
   box-shadow: none;
   color: #0d0d0d;
+}
+
+.exm-copy {
+  min-width: 0;
 }
 
 .exm-kicker,
@@ -3538,4 +3660,45 @@ body {
   .v170-pill {
     transition: none;
   }
+}
+
+/* ================================================================ v0.17.1 — 가로 넘침 방지 가드
+ * 아이폰에서 지갑 탭(연동됨) 카드가 뷰포트를 넘겨 화면 전체가 가로로 밀리던 문제(IMG_0377).
+ * 셸과 탭 스크롤 컨테이너는 가로로 절대 스크롤되지 않게 clip 으로 막는다. */
+
+html,
+body,
+#root,
+.app,
+.app-shell,
+.split,
+.pane,
+.feed-pane,
+.chart-pane,
+.predict-pane,
+.wallet-pane,
+.settings-pane {
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+.feed-list,
+.chart-scroll,
+.chart-pane .chart-scroll,
+.predict-scroll,
+.predict-pane .predict-scroll,
+.settings-scroll,
+.wallet-pane .settings-scroll,
+.settings-pane .settings-scroll {
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+/* 카드·행 안의 이미지/미디어가 부모를 밀지 않도록 */
+.pane img,
+.pane svg,
+.pane canvas {
+  max-width: 100%;
 }

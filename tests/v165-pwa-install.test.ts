@@ -316,13 +316,13 @@ function appTests(): void {
 
 function versionTests(): void {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.17.0', pkg.version, '0.17.0')
+  eq('package.json 버전 0.17.1', pkg.version, '0.17.1')
   check('test 스크립트에 test:v165 포함', pkg.scripts.test.includes('test:v165'))
   check('test:v165 — tests/v165-pwa-install.test.ts', pkg.scripts['test:v165']?.includes('tests/v165-pwa-install.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.17.0', read('public/sw.js').includes("const CACHE = 'groon-v0.17.0'"))
-  check('docs/sw.js — 캐시 groon-v0.17.0', read('docs/sw.js').includes("const CACHE = 'groon-v0.17.0'"))
-  check('index.html — groon-version 0.17.0', read('index.html').includes('<meta name="groon-version" content="0.17.0" />'))
-  check('manifest.json — version 0.17.0', read('public/manifest.json').includes('"version": "0.17.0"'))
+  check('public/sw.js — 캐시 groon-v0.17.1', read('public/sw.js').includes("const CACHE = 'groon-v0.17.1'"))
+  check('docs/sw.js — 캐시 groon-v0.17.1', read('docs/sw.js').includes("const CACHE = 'groon-v0.17.1'"))
+  check('index.html — groon-version 0.17.1', read('index.html').includes('<meta name="groon-version" content="0.17.1" />'))
+  check('manifest.json — version 0.17.1', read('public/manifest.json').includes('"version": "0.17.1"'))
 }
 
 async function main(): Promise<void> {
@@ -339,7 +339,7 @@ async function main(): Promise<void> {
     console.error(`\n${failures} of ${checks} checks failed`)
     process.exit(1)
   }
-  console.log(`v0.17.0 pwa install bonus: ${checks} checks passed`)
+  console.log(`v0.17.1 pwa install bonus: ${checks} checks passed`)
 }
 
 void main()
