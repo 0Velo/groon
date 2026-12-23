@@ -101,6 +101,8 @@ export default function App() {
   const [adminOpen, setAdminOpen] = useState(false)
   /** v0.14.0 — 블로핀 데모 트레이딩 연습장 (차트·지갑 1탭 진입). */
   const [demoOpen, setDemoOpen] = useState(false)
+  /** v0.16.6 — 쉬운 모드의 [오를 것 같다/내릴 것 같다]가 고른 방향. 시트에서 그 버튼을 강조한다. */
+  const [demoInitialSide, setDemoInitialSide] = useState<'long' | 'short' | null>(null)
   const [toast, setToast] = useState<{ message: string; tone: ToastTone } | null>(null)
   const [hitPrompt, setHitPrompt] = useState<{ signal: SignalItem; reason: 'tp' | 'sl'; price: number } | null>(null)
   const hitPromptedRef = useRef<Set<string>>(new Set())
@@ -764,7 +766,7 @@ export default function App() {
       onFeedReload={feed.reload}
       isMember={isMember}
       liveActive={tab === 'wallet' || tab === 'chat'}
-      onOpenDemo={() => setDemoOpen(true)}
+      onOpenDemo={() => { setDemoInitialSide(null); setDemoOpen(true) }}
     />
   )
 
@@ -805,7 +807,10 @@ export default function App() {
           discordId={auth.session?.discordId ?? null}
           onRequireLogin={openAuth}
           briefingItems={feed.items}
-          onOpenDemo={() => setDemoOpen(true)}
+          onOpenDemo={(side) => {
+            setDemoInitialSide(side === 'long' || side === 'short' ? side : null)
+            setDemoOpen(true)
+          }}
         />
         <FeedScreen
           items={feed.items}
@@ -918,7 +923,11 @@ export default function App() {
       <DemoTradingSheet
         open={demoOpen}
         initialInstId={instId}
-        onClose={() => setDemoOpen(false)}
+        initialSide={demoInitialSide}
+        onClose={() => {
+          setDemoOpen(false)
+          setDemoInitialSide(null)
+        }}
         authed={!!auth.session}
         onRequireLogin={openAuth}
       />

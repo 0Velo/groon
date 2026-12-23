@@ -28,7 +28,10 @@ import { Sheet } from './Sheet'
 import { QuickPredictCard } from './QuickPredictCard'
 import { HousePoolSheet } from './HousePoolSheet'
 import { MarketBriefing } from './MarketBriefing'
-import { LighterTradePanel } from './LighterTradePanel'
+import { DemoPracticeCard } from './DemoPracticeCard'
+import { EasyChartView } from './EasyChartView'
+import { Segmented } from './Segmented'
+import { readChartMode, writeChartMode, resolveEasyTimeframe, type ChartMode, type EasySide } from '../lib/chartMode'
 
 function fmtVol(value: number): string {
   if (!isFinite(value)) return '—'
@@ -59,8 +62,8 @@ interface ChartScreenProps {
   onRequireLogin?: () => void
   /** 1줄 시장 브리핑의 피드 롱/숏 비율 (v0.12.2). */
   briefingItems?: FeedItem[]
-  /** v0.14.0 — 블로핀 데모 트레이딩 연습장 1탭 진입 (현재 종목으로). */
-  onOpenDemo?: () => void
+  /** v0.14.0 — 블로핀 데모 트레이딩 연습장 1탭 진입 (현재 종목으로). v0.16.6 — 쉬운 모드 롱/숏 버튼이 방향을 넘긴다. */
+  onOpenDemo?: (side?: EasySide) => void
 }
 
 export function ChartScreen({
@@ -91,38 +94,22 @@ export function ChartScreen({
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const prediction = usePredictionShortcut(instId)
 
-  // v0.16.1 — 실전(Lighter) 탭을 누르면 매매 패널 머리([데모 | 실전(Lighter)])가 스크롤 영역 맨 위에
-  // 오도록 부드럽게 내린다. 차트 머리(가격·타임프레임)는 화면에 고정이라 패널 티켓이 첫 화면에 들어온다.
-  const scrollToTradePanel = useCallback(() => {
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        const sc = scrollRef.current
-        if (!sc) return
-        const panel = sc.querySelector('[data-lighter-trade-panel]') as HTMLElement | null
-        if (!panel) return
-        const top = panel.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop
-        const start = sc.scrollTop
-        const target = Math.max(0, top - 8)
-        try {
-          sc.scrollTo({ top: target, behavior: 'smooth' })
-        } catch {
-          sc.scrollTop = target
-          return
-        }
-        // 구형 WebKit 이 smooth scrollTo 를 무시하면(위치 그대로) 한 번은 즉시 이동으로 보정한다.
-        window.setTimeout(() => {
-          if (Math.abs(sc.scrollTop - start) <= 2 && Math.abs(sc.scrollTop - target) > 2) sc.scrollTop = target
-        }, 450)
-      })
-    })
+  /* v0.16.6 — 차트 탭 [쉬운 | 프로] 모드. 신규 기본값은 쉬운(easy), 마지막 선택은 localStorage 에 남긴다. */
+  const [chartMode, setChartMode] = useState<ChartMode>(() => readChartMode())
+  const [easyTimeframe, setEasyTimeframe] = useState<TimeframeKey>(() => resolveEasyTimeframe(timeframe))
+  const effectiveTimeframe = chartMode === 'easy' ? easyTimeframe : timeframe
+  const changeChartMode = useCallback((next: ChartMode) => {
+    setChartMode(next)
+    writeChartMode(next)
   }, [])
+
   // 차트 아래 호가 압력(매수·매도 잔량) + 펀딩비 — OKX REST 6초 갱신.
   const depth = useMarketDepth(instId, !hidden)
 
   useEffect(() => {
     ensureTicker(instId)
   }, [instId, ensureTicker])
-  const { candles, state, retry } = useCandles(instId, timeframe)
+  const { candles, state, retry } = useCandles(instId, effectiveTimeframe)
   const analysis = useMemo(() => analyze(candles), [candles])
   const draw = useChartDrawings(instId)
 
@@ -173,11 +160,31 @@ export function ChartScreen({
   const high24 = ticker?.high24h ?? analysis.levels?.high
   const openSignal = signal && signal.status !== 'closed' ? signal : null
   const signalPnl = openSignal ? pnlPct(openSignal, price) : null
+  // v0.16.6 — 쉬운 모드의 큰 행동 버튼은 무료 데모 연습장을 그 방향과 함께 바로 연다(자동 주문 없음).
+  const handleEasySide = useCallback(
+    (side: EasySide) => {
+      onOpenDemo?.(side)
+    },
+    [onOpenDemo],
+  )
+
   const tfLabel = TIMEFRAMES.find((t) => t.key === timeframe)?.label ?? timeframe
 
   return (
-    <section className={cn('pane chart-pane', hidden && 'is-hidden')} aria-hidden={hidden || undefined}>
+    <section className={cn('pane chart-pane', hidden && 'is-hidden', chartMode === 'easy' && 'chart-pane--easy')} aria-hidden={hidden || undefined} data-chart-mode={chartMode}>
       <header className="chart-head">
+        <div className="chart-mode-row" data-chart-mode-row data-chart-mode={chartMode}>
+          <Segmented<ChartMode>
+            label="차트 모드"
+            size="sm"
+            options={[
+              { value: 'easy', label: '쉬운' },
+              { value: 'pro', label: '프로' },
+            ]}
+            value={chartMode}
+            onChange={changeChartMode}
+          />
+        </div>
         <div className="chips" role="group" aria-label="종목 선택">
           {SYMBOLS.some((symbol) => symbol.instId === instId) || TRADITIONAL_QUICK.some((symbol) => symbol.instId === instId) ? null : (
             <button type="button" className="chip is-active" aria-pressed="true">
@@ -212,6 +219,8 @@ export function ChartScreen({
           </button>
         </div>
 
+        {chartMode === 'pro' ? (
+          <>
         <div className="quote-row">
           <div className="quote">
             <span className="chart-name">
@@ -240,7 +249,7 @@ export function ChartScreen({
                 type="button"
                 className="chart-demo-btn"
                 data-chart-demo
-                onClick={onOpenDemo}
+                onClick={() => onOpenDemo()}
                 aria-label={`${displayNameOf(instId)} 데모 트레이딩 연습하기`}
               >
                 <FlaskConical className="share-icon" size={14} strokeWidth={2.1} aria-hidden="true" />
@@ -341,9 +350,28 @@ export function ChartScreen({
             </div>
           </div>
         ) : null}
+          </>
+        ) : null}
       </header>
 
       <div className="chart-scroll" ref={scrollRef}>
+      {chartMode === 'easy' ? (
+        <EasyChartView
+          instId={instId}
+          candles={candles}
+          state={state}
+          retry={retry}
+          price={price}
+          changePct={ticker ? ticker.changePct : null}
+          precision={precision}
+          timeframe={easyTimeframe}
+          onTimeframe={setEasyTimeframe}
+          fundingPct={depth.funding}
+          buyPct={depth.book ? depth.book.buyPct : null}
+          trend={analysis.trend}
+          onPickSide={handleEasySide}
+        />
+      ) : null}
       <div className="chart-body">
         <div className="legend">
           {showEma ? (
@@ -373,7 +401,7 @@ export function ChartScreen({
         </div>
 
         <div className="chart-area">
-          {state !== 'error' && !hidden ? (
+          {state !== 'error' && !hidden && chartMode === 'pro' ? (
             <PriceChart
               candles={candles}
               analysis={analysis}
@@ -418,7 +446,7 @@ export function ChartScreen({
         <div className="chart-hint">차트를 누르거나 드래그해 시점별 가격 보기</div>
 
         {/* v0.16.1 — 그리기 버튼을 하단 고정 도크에서 차트 캔버스 바로 아래(스크롤 안)로 옮긴다.
-            하단 도크가 스크롤 영역을 63px 잡아먹고, 버튼이 [데모 | 실전(Lighter)] 위에 떠서 가리던 문제. */}
+            하단 도크가 스크롤 영역을 63px 잡아먹고, 버튼이 차트 아래 내용 위에 떠서 가리던 문제. */}
         {state !== 'error' ? (
           <div className="chart-tools-dock">
             <button
@@ -447,16 +475,8 @@ export function ChartScreen({
       </div>
 
       <div className="chart-extra">
-        {/* v0.16.0 — 차트 바로 아래 [데모 | 실전(Lighter)] 원스톱 매매 티켓 */}
-        <LighterTradePanel
-          instId={instId}
-          active={!hidden}
-          onSymbol={onSymbol}
-          onOpenDemo={onOpenDemo}
-          onModeChange={(next) => {
-            if (next === 'lighter') scrollToTradePanel()
-          }}
-        />
+        {/* v0.16.6 — 무료 10,000 USDT 데모 트레이딩 연습장 1탭 진입 (차트 탭은 데모만) */}
+        <DemoPracticeCard active={!hidden} symbol={baseOf(instId)} onOpenDemo={() => onOpenDemo?.()} />
         <div className="pressure">
           <div className="pr-head">
             <span>호가 압력</span>

@@ -43,6 +43,8 @@ interface DemoTradingSheetProps {
   open: boolean
   /** 차트에서 보고 있던 종목 — 시트가 열릴 때 기본 선택. */
   initialInstId: string
+  /** v0.16.6 — 쉬운 모드에서 고른 방향(오를 것 같다=롱 / 내릴 것 같다=숏)을 강조한다. 자동 주문은 없다. */
+  initialSide?: 'long' | 'short' | null
   onClose: () => void
   authed: boolean
   onRequireLogin?: () => void
@@ -79,6 +81,7 @@ function timeLabel(ms: number): string {
 export function DemoTradingSheet({
   open,
   initialInstId,
+  initialSide = null,
   onClose,
   authed,
   onRequireLogin,
@@ -448,11 +451,18 @@ export function DemoTradingSheet({
                 </p>
               </section>
 
+              {initialSide ? (
+                <p className="demo-suggest-note" data-demo-suggest-note>
+                  {initialSide === 'long' ? '오를 것 같다고 골랐어요' : '내릴 것 같다고 골랐어요'} · 금액을 확인하고 아래{' '}
+                  {initialSide === 'long' ? '롱' : '숏'} 버튼을 누르세요
+                </p>
+              ) : null}
               <div className="demo-action-row">
                 <button
                   type="button"
-                  className="demo-side-btn is-long"
+                  className={cn('demo-side-btn is-long', initialSide === 'long' && 'is-suggested')}
                   data-demo-long
+                  data-suggested={initialSide === 'long' ? 'true' : undefined}
                   disabled={!price}
                   onClick={() => void submitOrder('long')}
                 >
@@ -461,8 +471,9 @@ export function DemoTradingSheet({
                 </button>
                 <button
                   type="button"
-                  className="demo-side-btn is-short"
+                  className={cn('demo-side-btn is-short', initialSide === 'short' && 'is-suggested')}
                   data-demo-short
+                  data-suggested={initialSide === 'short' ? 'true' : undefined}
                   disabled={!price}
                   onClick={() => void submitOrder('short')}
                 >

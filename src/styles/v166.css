@@ -1,0 +1,539 @@
+/* ================================================================ Groon v0.16.6
+ *
+ * 차트 탭 [쉬운 | 프로] 모드 토글
+ *   · 쉬운(기본) — 큰 가격 + 24h 등락률 배지 · 1시간/1일/1주 · 부드러운 라인 차트(SVG)
+ *     · 1줄 쉬운 요약 카드 · 큰 행동 버튼 2개(오를 것 같다(롱) / 내릴 것 같다(숏))
+ *   · 프로 — 기존 캔들 차트 · RSI · 그리기 · 타임프레임 · 전체 지표 그대로
+ *   · 쉬운 모드의 라인 차트도 touch-action: pan-y — v0.16.1 세로 스크롤 핫픽스 유지.
+ * 모노톤(iOS 화이트) — 색은 상승·롱 빨강(--up) / 하락·숏 파랑(--down)만.
+ */
+
+/* ---------------------------------------------------------------- 1. [쉬운 | 프로] 토글 */
+
+.chart-mode-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  margin: 2px 0 8px;
+}
+
+.chart-mode-row .segmented {
+  flex: none;
+  width: 132px;
+}
+
+.chart-mode-row .segmented-item {
+  height: 30px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* ---------------------------------------------------------------- 2. 쉬운 모드 = 프로 차트 숨김 */
+
+.chart-pane--easy .chart-body {
+  display: none;
+}
+
+.chart-pane--easy .chart-extra {
+  margin-top: 6px;
+}
+
+.chart-pane--easy .chart-extra > .pressure,
+.chart-pane--easy .chart-extra > .stat-strip,
+.chart-pane--easy .chart-extra > .quick-pred {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- 3. 쉬운 모드 화면 */
+
+.chart-pane .easy-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 16px 4px;
+}
+
+.easy-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.easy-hero-name {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.easy-hero-name b {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.easy-hero-name em {
+  overflow: hidden;
+  max-width: 120px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.easy-hero-price-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.easy-price {
+  min-width: 0;
+  color: var(--text);
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+
+.easy-change-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.easy-change-badge.up {
+  background: rgba(217, 45, 58, 0.1);
+  color: var(--up);
+}
+
+.easy-change-badge.down {
+  background: rgba(27, 107, 214, 0.1);
+  color: var(--down);
+}
+
+.easy-change-badge.flat {
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.easy-change-caption {
+  flex: none;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* 기간 3개 — 1시간 · 1일 · 1주 (기존 .tf-bar/.tf-chip 모양 재사용) */
+.chart-pane .easy-tf-bar {
+  display: flex;
+  width: 100%;
+  margin: 0;
+}
+
+.easy-tf-bar .tf-chip {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* 라인 차트 카드 */
+.easy-chart-card {
+  position: relative;
+  min-width: 0;
+  padding: 6px 2px 2px;
+  overflow: hidden;
+  border: 0.5px solid var(--line2);
+  border-radius: 18px;
+  background: #ffffff;
+}
+
+.chart-pane--easy .easy-chart-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 224px;
+}
+
+.easy-chart {
+  position: relative;
+  width: 100%;
+  height: 224px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+
+.easy-chart-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+}
+
+.easy-chart--up {
+  color: var(--up);
+}
+
+.easy-chart--down {
+  color: var(--down);
+}
+
+.easy-chart--flat {
+  color: #6b7684;
+}
+
+.easy-chart-grid {
+  stroke: rgba(17, 17, 17, 0.05);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.easy-chart-guide {
+  stroke: rgba(17, 17, 17, 0.18);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.easy-chart-dot {
+  fill: #ffffff;
+  stroke: currentColor;
+  stroke-width: 2.5;
+}
+
+.easy-chart-dot--last {
+  fill: currentColor;
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
+.easy-chart-pulse {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  opacity: 0.45;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: easyChartPulse 2.2s ease-out infinite;
+}
+
+@keyframes easyChartPulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+
+.easy-chart-tooltip {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: #111111;
+  color: #ffffff;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+}
+
+.easy-chart-tooltip b {
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.easy-chart-tooltip span {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.72;
+}
+
+.easy-chart-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+/* 1줄 쉬운 요약 카드 */
+.easy-summary-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.easy-summary-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+.easy-summary-card.is-up .easy-summary-dot {
+  background: var(--up);
+}
+
+.easy-summary-card.is-down .easy-summary-dot {
+  background: var(--down);
+}
+
+.easy-summary-text {
+  min-width: 0;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.45;
+  letter-spacing: -0.02em;
+  word-break: keep-all;
+}
+
+/* 초보자용 큰 행동 버튼 2개 */
+.easy-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+  margin-top: 2px;
+}
+
+.easy-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  height: 62px;
+  min-width: 0;
+  border-radius: 16px;
+  color: #ffffff;
+  text-align: center;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.easy-action--long {
+  background: var(--up);
+}
+
+.easy-action--short {
+  background: var(--down);
+}
+
+.easy-action:active {
+  transform: scale(0.98);
+  filter: brightness(1.06);
+}
+
+.easy-action-title {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.easy-action-tag {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  opacity: 0.88;
+}
+
+.easy-actions-hint {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+
+/* ---------------------------------------------------------------- 4. 차트 탭 무료 데모 연습장 카드 */
+
+.chart-demo-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% - 32px);
+  min-width: 0;
+  margin: 10px 16px 2px;
+  padding: 11px 12px;
+  border: 0.5px solid rgba(0, 0, 0, 0.09);
+  border-radius: 16px;
+  background: #ffffff;
+  color: var(--text);
+  text-align: left;
+  box-shadow: 0 6px 18px rgba(9, 9, 11, 0.04);
+  transition: transform 0.12s ease;
+}
+
+.chart-demo-card:active {
+  transform: scale(0.99);
+}
+
+.chart-demo-card-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: #111111;
+  color: #ffffff;
+}
+
+.chart-demo-card-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.chart-demo-card-text b {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chart-demo-card-text > span {
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chart-demo-card-text em {
+  color: var(--text);
+  font-style: normal;
+  font-weight: 750;
+}
+
+.chart-demo-card-cta {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+/* ---------------------------------------------------------------- 5. 쉬운 모드 → 데모 연습 연결 강조 */
+
+.demo-suggest-note {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+
+.demo-side-btn.is-suggested {
+  animation: easySuggestRing 1.6s ease-in-out infinite;
+}
+
+.demo-side-btn.is-suggested.is-long {
+  --suggest-ring: #0a8f4b;
+}
+
+.demo-side-btn.is-suggested.is-short {
+  --suggest-ring: #d92d20;
+}
+
+@keyframes easySuggestRing {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--suggest-ring);
+  }
+  50% {
+    box-shadow: 0 0 0 2px #ffffff, 0 0 0 6px var(--suggest-ring);
+  }
+}
+
+/* ---------------------------------------------------------------- 6. 좁은 화면 */
+
+@media (max-width: 360px) {
+  .chart-pane .easy-screen {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .easy-price {
+    font-size: 32px;
+  }
+
+  .easy-chart {
+    height: 196px;
+  }
+
+  .chart-pane--easy .easy-chart-notice {
+    min-height: 196px;
+  }
+
+  .easy-action {
+    height: 56px;
+  }
+
+  .easy-action-title {
+    font-size: 14.5px;
+  }
+
+  .chart-demo-card {
+    width: calc(100% - 24px);
+    margin-left: 12px;
+    margin-right: 12px;
+  }
+}

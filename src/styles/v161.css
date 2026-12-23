@@ -1,7 +1,7 @@
-/* Groon v0.16.1 — 차트 탭 실전(Lighter) 스크롤 잠김 핫픽스 + 지갑 탭 Lighter 1탭 연결 카드
+/* Groon v0.16.1 — 차트 탭 스크롤 잠김 핫픽스
    원인: 차트 캔버스(.chart-stack/.chart-main/.rsi-host/canvas)가 touch-action:none 이라
    위로 드래그하면 브라우저 스크롤이 아예 막혔고(차트는 vertTouchDrag:false), 하단 고정
-   도크(차트에 그리기)가 스크롤 영역을 63px 잡아먹어 [데모 | 실전(Lighter)] 아래가 화면 밖에
+   도크(차트에 그리기)가 스크롤 영역을 63px 잡아먹어 차트 아래 내용이 화면 밖에
    걸린 채 멈췄다(iOS WebKit). → 차트 위 세로 드래그는 페이지 스크롤로 넘기고, 그리기 버튼은
    차트 캔버스 바로 아래(스크롤 안)로 올린다. */
 
@@ -48,112 +48,4 @@
 
 .chart-pane .chart-body .chart-tools-dock .draw-bar {
   padding: 0;
-}
-
-/* 3) 지갑 탭 — Lighter 카드 (기존 흰 카드 .demo-entry-card 와 같은 결) */
-.gtp-root--wallet {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  margin: 8px 0 0;
-  padding: 12px 13px 13px;
-  border: 0.5px solid rgba(0, 0, 0, 0.09);
-  border-radius: 16px;
-  background: #fff;
-  color: #111;
-  box-shadow: 0 6px 18px rgba(9, 9, 11, 0.04);
-}
-
-.gtp-wallet-head {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  min-width: 0;
-}
-
-.gtp-wallet-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: #1c1c1e;
-  color: #fff;
-}
-
-.gtp-wallet-title {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.gtp-wallet-title b {
-  color: var(--text);
-  font-size: 13.5px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
-.gtp-wallet-title span {
-  color: var(--text-2);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.gtp-root--wallet .gtp-net {
-  flex: none;
-  font-size: 9.5px;
-}
-
-.gtp-root--wallet .gtp-lock {
-  margin-top: 10px;
-}
-
-.gtp-wallet-onboard {
-  margin-top: 10px;
-}
-
-.gtp-root--wallet .gtp-one-tap {
-  height: 46px;
-  border-radius: 13px;
-  font-size: 14.5px;
-  box-shadow: none;
-}
-
-.gtp-wallet-actions {
-  display: flex;
-  gap: 6px;
-  margin-top: 10px;
-  min-width: 0;
-}
-
-.gtp-wallet-actions .gtp-chip {
-  flex: 1 1 0;
-  justify-content: center;
-  height: 36px;
-  border-radius: 11px;
-  background: var(--surface-2);
-  border-color: transparent;
-  color: var(--text);
-  font-size: 12.5px;
-  font-weight: 800;
-}
-
-.gtp-wallet-actions .gtp-chip:active {
-  transform: scale(0.98);
-}
-
-@media (max-width: 360px) {
-  .gtp-wallet-title span {
-    font-size: 10px;
-  }
-
-  .gtp-root--wallet .gtp-net {
-    display: none;
-  }
 }

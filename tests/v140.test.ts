@@ -237,7 +237,7 @@ function demoEngineTests(): void {
   const wallet = read('src/components/WalletScreen.tsx')
   check('WalletScreen — 데모 트레이딩 1탭 진입 카드', wallet.includes('data-wallet-demo-entry') && wallet.includes('onOpenDemo'))
   const app = read('src/App.tsx')
-  check('App — DemoTradingSheet 연결 (차트·지갑)', app.includes('<DemoTradingSheet') && app.includes('initialInstId={instId}') && app.includes('onOpenDemo={() => setDemoOpen(true)}'))
+  check('App — DemoTradingSheet 연결 (차트·지갑)', app.includes('<DemoTradingSheet') && app.includes('initialInstId={instId}') && app.includes('setDemoOpen(true)') && app.includes('onOpenDemo={(side) => {'))
   const css = read('src/styles/v140.css')
   check('v140.css — 데모 시트 스타일', css.includes('.demo-hero') && css.includes('.demo-side-btn') && css.includes('.live-fill-card') && css.includes('.wk-king'))
   check('styles.css — v140.css import', read('src/styles.css').includes("@import './styles/v140.css';"))
@@ -464,11 +464,11 @@ function sqlTests(): void {
 
 function versionTests(): void {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.16.5', pkg.version, '0.16.5')
+  eq('package.json 버전 0.16.6', pkg.version, '0.16.6')
   check('test 스크립트에 test:v140 포함', pkg.scripts.test.includes('test:v140'))
   check('test:v140 — tests/v140.test.ts', pkg.scripts['test:v140']?.includes('tests/v140.test.ts') ?? false)
-  check('sw.js — 캐시 groon-v0.16.5', read('public/sw.js').includes("const CACHE = 'groon-v0.16.5'"))
-  check('docs/sw.js — 캐시 groon-v0.16.5', read('docs/sw.js').includes("const CACHE = 'groon-v0.16.5'"))
+  check('sw.js — 캐시 groon-v0.16.6', read('public/sw.js').includes("const CACHE = 'groon-v0.16.6'"))
+  check('docs/sw.js — 캐시 groon-v0.16.6', read('docs/sw.js').includes("const CACHE = 'groon-v0.16.6'"))
 }
 
 function main(): void {

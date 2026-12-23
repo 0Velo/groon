@@ -59,8 +59,6 @@ import type { FeedItem } from '../lib/types'
 import { BetHistorySheet } from './PredictSheets'
 import { ExchangeMissionSheet } from './ExchangeMissionSheet'
 import { BloFinConnectSheet } from './BloFinConnectSheet'
-import { LighterBuilderSheet } from './LighterBuilderSheet'
-import { LighterTradePanel } from './LighterTradePanel'
 import { UidVerificationSheet } from './UidVerificationSheet'
 
 interface WalletScreenProps {
@@ -107,7 +105,6 @@ export function WalletScreen({
   const [historyOpen, setHistoryOpen] = useState(false)
   const [exchangeOpen, setExchangeOpen] = useState(false)
   const [blofinOpen, setBlofinOpen] = useState(false)
-  const [lighterOpen, setLighterOpen] = useState(false)
   const [uidOpen, setUidOpen] = useState(false)
   const [uidSummary, setUidSummary] = useState('미인증')
 
@@ -745,15 +742,6 @@ export function WalletScreen({
           <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
         </button>
 
-        {/* v0.16.1 — Lighter 카드에서 시트 없이 바로 [Lighter 1탭 연결] → 상태 → 입금 방법 / 상세 */}
-        <div className="wallet-lighter-card" data-wallet-lighter-entry>
-          <LighterTradePanel
-            variant="wallet"
-            active={!hidden}
-            onOpenDetail={() => setLighterOpen(true)}
-          />
-        </div>
-
         {/* 거래소 UID 인증 카드 (v0.11.0) */}
         <button
           type="button"
@@ -922,7 +910,6 @@ export function WalletScreen({
         isMember={isMember}
         onRequireLogin={onOpenAuth}
       />
-      <LighterBuilderSheet open={lighterOpen} onClose={() => setLighterOpen(false)} />
       <BloFinConnectSheet
         open={blofinOpen}
         onClose={() => setBlofinOpen(false)}
