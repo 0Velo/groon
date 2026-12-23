@@ -6,6 +6,7 @@ import { buildSeed } from '../../lib/seed'
 import { supabase } from '../../lib/supabase'
 import { notifyError } from './errors'
 import { rowToItem, type FeedRow } from './rows'
+import { bindFeedResume, reconcileFeedItems, realtimeRetryDelay, shouldReconnectFeedChannel } from './resume'
 
 export function useFeedItems(
   prices: Record<string, Ticker>,
@@ -50,6 +51,33 @@ export function useFeedItems(
 
   const replaceItem = useCallback((next: FeedItem) => {
     setItems((prev) => prev.map((item) => (item.id === next.id ? next : item)))
+  }, [])
+
+  // v0.17.3 — 화면 깜빡임 없이 최신 feed_items 를 다시 읽어 병합한다 (복귀·Realtime 끊김·알림 클릭).
+  const refetchingRef = useRef(false)
+  const silentRefetch = useCallback(async () => {
+    const client = supabase
+    if (!client || refetchingRef.current) return
+    refetchingRef.current = true
+    try {
+      const { data, error } = await client
+        .from('feed_items')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100)
+      if (error) return
+      const loaded = ((data ?? []) as FeedRow[])
+        .map(rowToItem)
+        .filter((item): item is FeedItem => item !== null)
+      if (!loaded.length) return
+      setItems((prev) => reconcileFeedItems(prev, loaded))
+      setStale(false)
+      setReady(true)
+    } catch {
+      /* 일시적인 네트워크 오류 — 다음 복귀 신호에서 다시 시도한다. */
+    } finally {
+      refetchingRef.current = false
+    }
   }, [])
 
   // Existing localStorage / seed behaviour, used when Supabase env vars are
@@ -108,45 +136,88 @@ export function useFeedItems(
       persistRef.current = false
     })()
 
-    const channel = client
-      .channel('feed_items-changes')
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'feed_items' },
-        (payload) => {
-          const item = rowToItem(payload.new as FeedRow)
-          if (item) mergeItems([item])
-        },
-      )
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'feed_items' },
-        (payload) => {
-          const item = rowToItem(payload.new as FeedRow)
-          if (!item) return
-          setItems((prev) =>
-            prev.some((existing) => existing.id === item.id)
-              ? prev.map((existing) => (existing.id === item.id ? item : existing))
-              : [...prev, item].sort((a, b) => a.createdAt - b.createdAt).slice(-MAX_ITEMS),
-          )
-        },
-      )
-      .on(
-        'postgres_changes',
-        { event: 'DELETE', schema: 'public', table: 'feed_items' },
-        (payload) => {
-          const oldId = (payload.old as { id?: string } | null)?.id
-          if (oldId) removeItem(oldId)
-        },
-      )
-      .subscribe()
+    let retryTimer = 0
+    let retryAttempt = 0
+    let channel: ReturnType<typeof client.channel>
+    const connect = () => {
+      channel = client
+        .channel('feed_items-changes')
+        .on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'feed_items' },
+          (payload) => {
+            const item = rowToItem(payload.new as FeedRow)
+            if (item) mergeItems([item])
+          },
+        )
+        .on(
+          'postgres_changes',
+          { event: 'UPDATE', schema: 'public', table: 'feed_items' },
+          (payload) => {
+            const item = rowToItem(payload.new as FeedRow)
+            if (!item) return
+            setItems((prev) =>
+              prev.some((existing) => existing.id === item.id)
+                ? prev.map((existing) => (existing.id === item.id ? item : existing))
+                : [...prev, item].sort((a, b) => a.createdAt - b.createdAt).slice(-MAX_ITEMS),
+            )
+          },
+        )
+        .on(
+          'postgres_changes',
+          { event: 'DELETE', schema: 'public', table: 'feed_items' },
+          (payload) => {
+            const oldId = (payload.old as { id?: string } | null)?.id
+            if (oldId) removeItem(oldId)
+          },
+        )
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            retryAttempt = 0
+            return
+          }
+          if (!shouldReconnectFeedChannel(status) || cancelled || retryTimer) return
+          // iOS 가 웹소켓을 끊어 둔 경우 — 그 사이 쌓인 글을 조용히 다시 읽고, 백오프 후 재구독한다.
+          void silentRefetch()
+          const delay = realtimeRetryDelay(retryAttempt)
+          retryAttempt = Math.min(retryAttempt + 1, 6)
+          retryTimer = window.setTimeout(() => {
+            retryTimer = 0
+            if (cancelled) return
+            void client.removeChannel(channel)
+            connect()
+          }, delay)
+        })
+    }
+    connect()
 
     return () => {
       cancelled = true
+      window.clearTimeout(retryTimer)
       cleanupLocal?.()
       void client.removeChannel(channel)
     }
-  }, [mergeItems, removeItem, startLocalMode, loadKey])
+  }, [mergeItems, removeItem, startLocalMode, loadKey, silentRefetch])
+
+  // v0.17.3 — 앱 복귀(visibilitychange·focus·pageshow·online)와 알림 클릭(SW message) 시 조용히 재조회.
+  useEffect(() => {
+    if (!supabase) return
+    const container = typeof navigator !== 'undefined' && 'serviceWorker' in navigator ? navigator.serviceWorker : null
+    const sw = container
+      ? {
+          addEventListener: (type: string, listener: (event: { data?: unknown }) => void) =>
+            container.addEventListener(type, listener as EventListener),
+          removeEventListener: (type: string, listener: (event: { data?: unknown }) => void) =>
+            container.removeEventListener(type, listener as EventListener),
+        }
+      : null
+    return bindFeedResume({
+      doc: typeof document !== 'undefined' ? document : null,
+      win: typeof window !== 'undefined' ? window : null,
+      sw,
+      onRefetch: () => void silentRefetch(),
+    })
+  }, [silentRefetch])
 
   useEffect(() => {
     if (!persistRef.current) return

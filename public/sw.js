@@ -1,7 +1,7 @@
 /* Groon service worker: fresh app shell + notifications.
    Relative paths only — GitHub Pages serves under /tcapp-/.
    Bump CACHE on every release that must evict old shells. */
-const CACHE = 'groon-v0.17.2'
+const CACHE = 'groon-v0.17.3'
 const SHELL = ['./manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/groon-icon.png']
 
 self.addEventListener('install', (event) => {
@@ -128,13 +128,27 @@ self.addEventListener('push', (event) => {
   )
 })
 
+// v0.17.3 — 알림 클릭 시 열려 있는 창에 알림 신호를 보내고(피드 즉시 재조회) 포커스한다.
+// 열린 창이 없을 때만 새 창을 연다.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const target = safeNotificationTarget(event.notification.data && event.notification.data.url)
+  const message = {
+    type: 'GROON_PUSH_OPEN',
+    url: target,
+    tag: event.notification.tag || null,
+  }
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-      for (const client of clients) {
+      const client = clients.find((c) => 'focus' in c) || clients[0]
+      if (client) {
+        try {
+          client.postMessage(message)
+        } catch {
+          /* 창이 닫히는 중이면 무시 */
+        }
         if ('focus' in client) return client.focus()
+        return undefined
       }
       return self.clients.openWindow(target)
     }),

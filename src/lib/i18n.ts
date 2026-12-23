@@ -416,6 +416,12 @@ const KO: Record<string, string> = {
   'poll.leftMin': '{min}분',
   'poll.leftHour': '{hour}시간',
   'poll.leftDay': '{day}일',
+  'poll.votersShow': '참여자 보기',
+  'poll.votersHide': '명단 숨기기',
+  'poll.votersAria': '투표 참여자 명단',
+  'poll.votersEmpty': '아직 투표한 사람이 없어요',
+  'poll.votersLoading': '명단 불러오는 중…',
+  'poll.votersUnknown': '알 수 없는 사용자',
 
   /* 소셜 바 */
   'social.replyAria': '답장',
@@ -1316,6 +1322,12 @@ const EN: Record<string, string> = {
   'poll.leftMin': '{min}m',
   'poll.leftHour': '{hour}h',
   'poll.leftDay': '{day}d',
+  'poll.votersShow': 'Show voters',
+  'poll.votersHide': 'Hide voters',
+  'poll.votersAria': 'Poll voters',
+  'poll.votersEmpty': 'No votes yet',
+  'poll.votersLoading': 'Loading voters…',
+  'poll.votersUnknown': 'Unknown user',
 
   'social.replyAria': 'Reply',
   'social.likeAria': 'Like',

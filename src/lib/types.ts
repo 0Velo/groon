@@ -75,6 +75,15 @@ export interface PollItem {
 
 export type FeedItem = ChatItem | SignalItem | PollItem
 
+/** v0.17.3 — 관리자 전용 투표 참여자 한 명 (poll_votes + public_profiles). */
+export interface PollVoter {
+  userId: string
+  optionIndex: number
+  createdAt: number
+  name: string
+  avatarUrl: string | null
+}
+
 export interface FeedComment {
   id: string
   itemId: string

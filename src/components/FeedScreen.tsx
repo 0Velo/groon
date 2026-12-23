@@ -292,7 +292,8 @@ export function FeedScreen({
   const [slashClosed, setSlashClosed] = useState(false)
   const [slashBusy, setSlashBusy] = useState(false)
   const [newBelow, setNewBelow] = useState(false)
-  const social = useSocial(items.map((i) => i.id), name, photo, isAdmin)
+  const pollItemIds = useMemo(() => items.filter((i) => i.kind === 'poll').map((i) => i.id), [items])
+  const social = useSocial(items.map((i) => i.id), name, photo, isAdmin, pollItemIds)
   const reactions = useReactions()
   const grades = useMemo(() => computeGrades(items, prices), [items, prices])
   const requireAuth = () => {
@@ -988,6 +989,8 @@ export function FeedScreen({
                 authorIsAdmin={authorIsAdmin}
                 authorIsMember={authorIsMember}
                 tally={social.pollVotes[item.id]}
+                isAdmin={isAdmin}
+                voters={isAdmin ? social.pollVoters[item.id] : undefined}
                 onOpenProfile={openProfile}
                 onDelete={isAdmin && onDeleteItem ? () => setPendingDelete(item) : undefined}
                 onVote={(index) => {

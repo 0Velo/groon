@@ -1,4 +1,4 @@
-/* Groon v0.17.2 — 📈 차트 탭 [쉬운 | 프로] 모드 토글 + Lighter 완전 제거
+/* Groon v0.17.3 — 📈 차트 탭 [쉬운 | 프로] 모드 토글 + Lighter 완전 제거
  *
  *  ① chartMode.ts: localStorage 키(tcapp.chartMode.v1) · 신규 기본 'easy' · 쉬운 기간 3종(1h/1d/1w) ·
  *     0원 규칙 기반 1줄 요약 · 톤
@@ -8,7 +8,7 @@
  *     큰 행동 버튼 2개 → 무료 데모 연습장(DemoPracticeCard / DemoTradingSheet) · 자동 주문 없음
  *  ④ 프로 모드: 기존 캔들 차트·RSI·그리기·타임프레임·전체 지표 100% 유지 · v0.16.1 세로 스크롤 핫픽스 유지
  *  ⑤ Lighter·WalletConnect 완전 제거 — 컴포넌트/모듈/WASM/Edge Function/CSS/테스트/의존성/CSP
- *  ⑥ 버전: package.json 0.17.2 · sw.js 캐시 groon-v0.17.2 · test:v166 등록
+ *  ⑥ 버전: package.json 0.17.3 · sw.js 캐시 groon-v0.17.3 · test:v166 등록
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -448,14 +448,14 @@ function cssTests(): void {
 
 function versionTests(): void {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.17.2', pkg.version, '0.17.2')
+  eq('package.json 버전 0.17.3', pkg.version, '0.17.3')
   check('test 스크립트에 test:v166 포함', pkg.scripts.test.includes('test:v166'))
   check('test:v166 — tests/v166-chart-mode.test.ts', pkg.scripts['test:v166']?.includes('tests/v166-chart-mode.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.17.2', read('public/sw.js').includes("const CACHE = 'groon-v0.17.2'"))
-  check('docs/sw.js — 캐시 groon-v0.17.2', read('docs/sw.js').includes("const CACHE = 'groon-v0.17.2'"))
-  check('index.html — groon-version 0.17.2', read('index.html').includes('<meta name="groon-version" content="0.17.2" />'))
-  check('manifest.json — version 0.17.2', read('public/manifest.json').includes('"version": "0.17.2"'))
-  check('docs/index.html — groon-version 0.17.2 (빌드 산출물)', read('docs/index.html').includes('content="0.17.2"'))
+  check('public/sw.js — 캐시 groon-v0.17.3', read('public/sw.js').includes("const CACHE = 'groon-v0.17.3'"))
+  check('docs/sw.js — 캐시 groon-v0.17.3', read('docs/sw.js').includes("const CACHE = 'groon-v0.17.3'"))
+  check('index.html — groon-version 0.17.3', read('index.html').includes('<meta name="groon-version" content="0.17.3" />'))
+  check('manifest.json — version 0.17.3', read('public/manifest.json').includes('"version": "0.17.3"'))
+  check('docs/index.html — groon-version 0.17.3 (빌드 산출물)', read('docs/index.html').includes('content="0.17.3"'))
 }
 
 function main(): void {
@@ -472,7 +472,7 @@ function main(): void {
     console.error(`\n${failures} of ${checks} checks failed`)
     process.exit(1)
   }
-  console.log(`v0.17.2 chart mode: ${checks} checks passed`)
+  console.log(`v0.17.3 chart mode: ${checks} checks passed`)
 }
 
 main()

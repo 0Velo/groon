@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { Check, Trash2 } from 'lucide-react'
-import type { PollItem, PollTally } from '../lib/types'
+import type { PollItem, PollTally, PollVoter } from '../lib/types'
+import { votersByOption } from '../lib/pollVoters'
 import { cn, timeAgo } from '../lib/format'
 import { ProfileBadge } from './ProfileBadge'
 import { MiniGradeBadge } from './MiniGradeBadge'
@@ -18,6 +20,10 @@ interface PollCardProps {
   authorIsAdmin?: boolean
   authorIsMember?: boolean | null
   tally: PollTally | undefined
+  /** v0.17.3 — 관리자(viewer)만 참여자 명단 토글을 본다. 비관리자는 절대 노출하지 않는다. */
+  isAdmin?: boolean
+  /** 관리자에게만 넘어오는 투표 참여자 명단. */
+  voters?: PollVoter[]
   onOpenProfile?: () => void
   /** Admin only: request deletion (parent confirms). */
   onDelete?: () => void
@@ -52,6 +58,8 @@ export function PollCard({
   authorIsAdmin = false,
   authorIsMember,
   tally,
+  isAdmin = false,
+  voters,
   onOpenProfile,
   onDelete,
   onVote,
@@ -74,6 +82,10 @@ export function PollCard({
   // 득표율은 투표 후(또는 작성자·마감)에 공개 — 투표 전에는 항목만 보인다.
   const showResults = closed || mine || myVote !== null
   const pctOf = (index: number) => (total > 0 ? Math.round(((counts[index] ?? 0) / total) * 100) : 0)
+  // v0.17.3 — 관리자 전용 참여자 명단 토글. 비관리자에겐 버튼·명단 모두 렌더하지 않는다.
+  const [showVoters, setShowVoters] = useState(false)
+  const adminViewers = isAdmin === true
+  const votersByOpt = adminViewers && showVoters ? votersByOption(voters, poll.options.length) : []
 
   return (
     <article data-item-id={poll.id} className={cn('poll-card post', closed && 'is-closed')}>
@@ -171,6 +183,55 @@ export function PollCard({
             </span>
             <span className="myvote">{myVote !== null ? t('poll.myVote', { option: poll.options[myVote] ?? '' }) : closed ? '' : t('poll.tapToVote')}</span>
           </div>
+
+          {adminViewers ? (
+            <button
+              type="button"
+              className="poll-voters-toggle"
+              aria-expanded={showVoters}
+              aria-label={t('poll.votersAria')}
+              onClick={() => setShowVoters((open) => !open)}
+            >
+              <span>{showVoters ? t('poll.votersHide') : t('poll.votersShow')}</span>
+              {total > 0 ? <span className="num poll-voters-toggle-count">{total}</span> : null}
+            </button>
+          ) : null}
+
+          {adminViewers && showVoters ? (
+            <div className="poll-voters" role="region" aria-label={t('poll.votersAria')}>
+              {total === 0 ? <p className="poll-voters-empty">{t('poll.votersEmpty')}</p> : null}
+              {total > 0 && voters === undefined ? <p className="poll-voters-empty">{t('poll.votersLoading')}</p> : null}
+              {votersByOpt.some((list) => list.length > 0) ? (
+                <ul className="poll-voters-list">
+                  {poll.options.map((option, index) => {
+                    const list = votersByOpt[index] ?? []
+                    if (!list.length) return null
+                    return (
+                      <li key={index} className="poll-voters-group">
+                        <p className="poll-voters-option">
+                          <span className="poll-voters-optnum num">{index + 1}</span>
+                          <span className="poll-voters-optname">{option}</span>
+                          <span className="poll-voters-count num">{list.length}</span>
+                        </p>
+                        <ul className="poll-voters-names">
+                          {list.map((voter) => (
+                            <li key={voter.userId} className="poll-voter">
+                              <Avatar name={voter.name || t('poll.votersUnknown')} size={20} photo={voter.avatarUrl} />
+                              <span className="poll-voter-name">{voter.name || t('poll.votersUnknown')}</span>
+                              <span className="poll-voter-time">{timeAgo(voter.createdAt, now)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : null}
+              {total > 0 && voters !== undefined && !votersByOpt.some((list) => list.length > 0) ? (
+                <p className="poll-voters-empty">{t('poll.votersEmpty')}</p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         <div className="pacts poll-pacts">

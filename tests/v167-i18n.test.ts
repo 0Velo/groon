@@ -1,4 +1,4 @@
-/* Groon v0.17.2 — 🌐 한/영 자동 전환(i18n) 배포
+/* Groon v0.17.3 — 🌐 한/영 자동 전환(i18n) 배포
  *
  *  ① src/lib/i18n.ts — 외부 라이브러리 0 · localStorage 키 `tcapp.lang.v1` ·
  *     navigator.language 자동 감지(ko* → ko, 그 외 → en) · t(key, params) · useI18n 훅 · html lang 동기화
@@ -7,7 +7,7 @@
  *     connectionStatusLabel · tradePrivacyHint · paperCloseLabel · marketKindLabel · buildMarketBriefing · buildActivityLines
  *  ④ 화면 — 하단 5탭 · 차트 [쉬운|프로] · 쉬운 요약/롱숏 · 무료 데모 카드/시트 · PWA 5,000P 배너/시트 ·
  *     피드/예측/지갑/설정 핵심 문구 · 설정 탭 언어 토글(한국어/English) · html lang 동기화
- *  ⑤ 버전: package.json 0.17.2 · sw.js 캐시 groon-v0.17.2 · test:v167 등록
+ *  ⑤ 버전: package.json 0.17.3 · sw.js 캐시 groon-v0.17.3 · test:v167 등록
  */
 import { existsSync, readFileSync } from 'node:fs'
 import {
@@ -356,18 +356,18 @@ class FakeStorage {
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.17.2', pkg.version, '0.17.2')
+  eq('package.json 0.17.3', pkg.version, '0.17.3')
   check('test 스크립트에 test:v167 포함', pkg.scripts.test.includes('test:v167'))
   check('test:v167 스크립트', pkg.scripts['test:v167']?.includes('tests/v167-i18n.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.17.2', read('public/sw.js').includes("const CACHE = 'groon-v0.17.2'"))
-  check('index.html — groon-version 0.17.2', read('index.html').includes('<meta name="groon-version" content="0.17.2" />'))
-  check('public/manifest.json — version 0.17.2', read('public/manifest.json').includes('"version": "0.17.2"'))
+  check('public/sw.js — 캐시 groon-v0.17.3', read('public/sw.js').includes("const CACHE = 'groon-v0.17.3'"))
+  check('index.html — groon-version 0.17.3', read('index.html').includes('<meta name="groon-version" content="0.17.3" />'))
+  check('public/manifest.json — version 0.17.3', read('public/manifest.json').includes('"version": "0.17.3"'))
   check('docs/index.html 존재', existsSync('docs/index.html'))
   check('docs/sw.js 존재', existsSync('docs/sw.js'))
 }
 
 if (failures > 0) {
-  console.error(`\nv0.17.2 i18n: ${failures} of ${checks} checks FAILED`)
+  console.error(`\nv0.17.3 i18n: ${failures} of ${checks} checks FAILED`)
   process.exit(1)
 }
-console.log(`v0.17.2 i18n: ${checks} checks passed`)
+console.log(`v0.17.3 i18n: ${checks} checks passed`)

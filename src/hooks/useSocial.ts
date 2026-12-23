@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { supabase } from '../lib/supabase'
 import { newId } from '../lib/store'
-import type { FeedComment, PollTally } from '../lib/types'
+import type { FeedComment, PollTally, PollVoter } from '../lib/types'
+import { fetchProfilesByIds } from '../lib/avatarRemote'
+import { groupPollVoters, type PollVoteRow } from '../lib/pollVoters'
 import { LikeBook, likeStateOf, type LikeError, type LikeResult, type LikeRow, type LikeState, type LikeTransport } from './feed/likes'
 
 export type { LikeState }
@@ -40,7 +42,6 @@ interface CommentRow {
   author_avatar: string | null; author_is_admin: boolean | null
   text: string; created_at: string
 }
-interface PollVoteRow { poll_id: string; user_id: string; option_index: number }
 
 const LOCAL_KEY = 'tcapp.social.v1'
 
@@ -84,7 +85,13 @@ function rowToComment(r: CommentRow): FeedComment {
   }
 }
 
-export function useSocial(itemIds: string[], name: string, photo: string | null, isAdmin: boolean) {
+export function useSocial(
+  itemIds: string[],
+  name: string,
+  photo: string | null,
+  isAdmin: boolean,
+  pollIds: string[] = [],
+) {
   // 좋아요는 LikeBook(Set 기반) 하나가 관리한다 — 연타 잠금·중복 제거·Realtime 멱등.
   const bookRef = useRef<LikeBook | null>(null)
   if (!bookRef.current) bookRef.current = new LikeBook()
@@ -92,11 +99,16 @@ export function useSocial(itemIds: string[], name: string, photo: string | null,
   const likerMap = useSyncExternalStore(book.subscribe, book.getSnapshot, book.getSnapshot)
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({})
   const [pollVotes, setPollVotes] = useState<Record<string, PollTally>>({})
+  // v0.17.3 — 관리자 전용: 투표 참여자 명단 (poll_id → 누가 어떤 항목에 투표했는지).
+  const [pollVoters, setPollVoters] = useState<Record<string, PollVoter[]>>({})
+  const pollIdsKey = useMemo(() => [...new Set(pollIds)].sort().join(','), [pollIds])
+  const refreshVotersRef = useRef<(() => void) | null>(null)
   const [userId, setUserId] = useState<string | null>(null)
   const idsKey = useMemo(() => [...new Set(itemIds)].sort().join(','), [itemIds])
   const userIdRef = useRef<string | null>(null)
   userIdRef.current = userId
   const nameRef = useRef(name); nameRef.current = name
+  const isAdminRef = useRef(isAdmin); isAdminRef.current = isAdmin
   // 카운트 = 좋아요 누른 사람 Set 크기, 내 하트 = 그 Set 에 내 key 가 있는지.
   const viewerKey = supabase ? userId : name
   const likes = useMemo(() => {
@@ -125,6 +137,43 @@ export function useSocial(itemIds: string[], name: string, photo: string | null,
     for (const c of local.comments) counts[c.itemId] = (counts[c.itemId] ?? 0) + 1
     setCommentCounts(counts); setPollVotes(local.polls ?? {})
   }, [book])
+
+  // v0.17.3 — 관리자만: poll_votes 행 + public_profiles 닉네임·사진을 읽어 poll 별 명단으로 묶는다.
+  // 비관리자(!isAdmin)는 조회 자체를 하지 않고 상태를 비워 둔다.
+  useEffect(() => {
+    if (!isAdmin || !supabase || !pollIdsKey) {
+      refreshVotersRef.current = null
+      setPollVoters({})
+      return
+    }
+    const client = supabase
+    const ids = pollIdsKey.split(',')
+    let alive = true
+    const load = async () => {
+      try {
+        const { data, error } = await client
+          .from('poll_votes')
+          .select('poll_id, user_id, option_index, created_at')
+          .in('poll_id', ids)
+          .order('created_at', { ascending: true })
+          .limit(2000)
+        if (error || !data || !alive) return
+        const rows = data as PollVoteRow[]
+        const voterIds = [...new Set(rows.map((row) => row.user_id).filter(Boolean))]
+        const profiles = voterIds.length ? await fetchProfilesByIds(voterIds) : {}
+        if (!alive) return
+        setPollVoters(groupPollVoters(rows, profiles))
+      } catch {
+        /* 명단은 보조 정보 — 실패해도 투표 기능은 그대로 */
+      }
+    }
+    refreshVotersRef.current = () => void load()
+    void load()
+    return () => {
+      alive = false
+      refreshVotersRef.current = null
+    }
+  }, [isAdmin, pollIdsKey])
 
   // Load counts for visible items.
   useEffect(() => {
@@ -189,6 +238,7 @@ export function useSocial(itemIds: string[], name: string, photo: string | null,
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'poll_votes' }, (p) => {
         const row = p.new as PollVoteRow
+        if (isAdminRef.current) refreshVotersRef.current?.()
         if (row.user_id === userIdRef.current) return // optimistic already applied
         const pollId = row.poll_id
         setPollVotes((prev) => {
@@ -198,6 +248,7 @@ export function useSocial(itemIds: string[], name: string, photo: string | null,
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'poll_votes' }, (p) => {
         const row = p.new as PollVoteRow
+        if (isAdminRef.current) refreshVotersRef.current?.()
         const old = p.old as Partial<PollVoteRow>
         if (row.user_id === userIdRef.current) return // optimistic already applied
         const pollId = row.poll_id
@@ -213,6 +264,7 @@ export function useSocial(itemIds: string[], name: string, photo: string | null,
       })
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'poll_votes' }, (p) => {
         const row = p.old as Partial<PollVoteRow>
+        if (isAdminRef.current) refreshVotersRef.current?.()
         if (!row.poll_id || typeof row.option_index !== 'number') return
         if (row.user_id === userIdRef.current) return
         const pollId = row.poll_id
@@ -318,5 +370,5 @@ export function useSocial(itemIds: string[], name: string, photo: string | null,
     return true
   }, [pollVotes])
 
-  return { likes, commentCounts, pollVotes, toggleLike, loadComments, addComment, deleteComment, castVote }
+  return { likes, commentCounts, pollVotes, pollVoters, toggleLike, loadComments, addComment, deleteComment, castVote }
 }

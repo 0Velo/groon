@@ -3724,3 +3724,134 @@ body,
 .pane canvas {
   max-width: 100%;
 }
+
+/* ================================================================ v0.17.3
+ * 관리자 전용 투표 참여자 명단 — 모노톤 인라인 시트 (헤어라인 · 잉크 알약 · 그림자 없음)
+ */
+.poll-voters-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border: 1px solid #0d0d0d;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0d0d0d;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.poll-voters-toggle:active {
+  background: #0d0d0d;
+  color: #ffffff;
+}
+.poll-voters-toggle-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #0d0d0d;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+}
+.poll-voters-toggle:active .poll-voters-toggle-count {
+  background: #ffffff;
+  color: #0d0d0d;
+}
+.poll-voters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #eaeaea;
+}
+.poll-voters-empty {
+  margin: 0;
+  font-size: 12px;
+  color: #8e8e93;
+}
+.poll-voters-list,
+.poll-voters-names {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.poll-voters-names {
+  gap: 6px;
+  padding-left: 22px;
+}
+.poll-voters-group {
+  min-width: 0;
+}
+.poll-voters-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0d0d0d;
+  min-width: 0;
+}
+.poll-voters-optnum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #0d0d0d;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+}
+.poll-voters-optname {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.poll-voters-count {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: #6e6e73;
+}
+.poll-voter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.poll-voter-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0d0d0d;
+}
+.poll-voter-time {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #8e8e93;
+}
