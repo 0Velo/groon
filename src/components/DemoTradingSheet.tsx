@@ -39,6 +39,7 @@ import {
   type BloFinDemoSnapshot,
 } from '../lib/exchanges/blofinDemoApi'
 import { useI18n } from '../lib/i18n'
+import { formatEasyPrice } from '../lib/easyChart'
 
 interface DemoTradingSheetProps {
   open: boolean
@@ -95,6 +96,7 @@ export function DemoTradingSheet({
   const [instId, setInstId] = useState(initialInstId)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [leverage, setLeverage] = useState(10)
+  const [side, setSide] = useState<'long' | 'short'>(initialSide ?? 'long')
   const [marginInput, setMarginInput] = useState('500')
   const [busy, setBusy] = useState(false)
 
@@ -113,9 +115,10 @@ export function DemoTradingSheet({
     setInstId(initialInstId)
     setMode('local')
     setLeverage(10)
+    setSide(initialSide ?? 'long')
     setMarginInput('500')
     setBusy(false)
-  }, [open, initialInstId])
+  }, [open, initialInstId, initialSide])
 
   useEffect(() => {
     if (!open) return
@@ -321,7 +324,14 @@ export function DemoTradingSheet({
 
   return (
     <>
-      <Sheet open={open} title={t('demo.sheetTitle')} onClose={onClose} layer={layer} bodyClassName="demo-sheet-body">
+      <Sheet
+        open={open}
+        title={`${baseOf(instId)} ${t('demo.sheetTitle')}`}
+        titleBadge={<span className="v170-badge-solid num">{t('v170.freeAmount')}</span>}
+        onClose={onClose}
+        layer={layer}
+        bodyClassName="demo-sheet-body"
+      >
         <div className="demo-sheet" data-demo-sheet>
           <Segmented<DemoMode>
             label={t('demo.modeAria')}
@@ -404,14 +414,22 @@ export function DemoTradingSheet({
                 </div>
               </div>
 
+              {/* v0.17.0 — 초대형 현재가 + Long | Short 세그먼트 */}
+              <div className="v170-demo-price-row">
+                <b className="v170-demo-price num" data-demo-price>
+                  {price !== undefined ? formatEasyPrice(price, precision) : '—'}
+                </b>
+                {ticker ? <span className={cn('v170-demo-change num', priceTone)}>{fmtPct(ticker.changePct)}</span> : null}
+              </div>
+
               {/* 주문 폼 */}
               <section className="demo-order" data-demo-order>
                 <div className="demo-field-head">
-                  <span>{t('demo.leverage')}</span>
+                  <span>{t('v170.leverage')}</span>
                   <b className="num">{leverage}x</b>
                 </div>
                 <div className="demo-lev-row" role="group" aria-label={t('demo.leverageAria')}>
-                  {DEMO_LEVERAGES.map((lev) => (
+                  {[5, 10, 20, 50].map((lev) => (
                     <button
                       key={lev}
                       type="button"
@@ -426,7 +444,7 @@ export function DemoTradingSheet({
                 </div>
 
                 <div className="demo-field-head">
-                  <span>{t('demo.margin')}</span>
+                  <span>{t('v170.margin')} (USDT)</span>
                   <span className="demo-field-hint num">{t('demo.marginHint', { min: DEMO_MIN_MARGIN, max: fmtUsdt(demo.account.balance, 0) })}</span>
                 </div>
                 <div className="demo-margin-row">
@@ -441,19 +459,19 @@ export function DemoTradingSheet({
                     aria-label={t('demo.marginAria')}
                     onChange={(event) => setMarginInput(event.target.value)}
                   />
-                  <div className="demo-pct-row" role="group" aria-label={t('demo.marginPctAria')}>
-                    {[10, 25, 50, 100].map((pct) => (
-                      <button
-                        key={pct}
-                        type="button"
-                        className="demo-pct"
-                        data-demo-pct={pct}
-                        onClick={() => setMarginPercent(pct)}
-                      >
-                        {pct === 100 ? t('demo.max') : `${pct}%`}
-                      </button>
-                    ))}
-                  </div>
+                </div>
+                <div className="demo-pct-row" role="group" aria-label={t('demo.marginPctAria')}>
+                  {[25, 50, 100].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      className="demo-pct"
+                      data-demo-pct={pct}
+                      onClick={() => setMarginPercent(pct)}
+                    >
+                      {pct === 100 ? t('demo.max') : `${pct}%`}
+                    </button>
+                  ))}
                 </div>
                 <p className="demo-notional num">
                   {t('demo.orderAmount')} <b>{fmtUsdt(notional)} USDT</b>
@@ -471,30 +489,53 @@ export function DemoTradingSheet({
                     : t('demo.suggestTail', { side: initialSide === 'long' ? t('common.long') : t('common.short') })}
                 </p>
               ) : null}
-              <div className="demo-action-row">
+              {/* Long | Short 세그먼트 — 방향 선택 */}
+              <div className="demo-action-row v170-demo-side-seg" role="group" aria-label={t('demo.modeAria')}>
                 <button
                   type="button"
                   className={cn('demo-side-btn is-long', initialSide === 'long' && 'is-suggested')}
                   data-demo-long
                   data-suggested={initialSide === 'long' ? 'true' : undefined}
-                  disabled={!price}
-                  onClick={() => void submitOrder('long')}
+                  aria-pressed={side === 'long'}
+                  onClick={() => setSide('long')}
                 >
-                  <span>{t('common.long')}</span>
-                  <em>{price ? t('demo.entryPrice', { price: fmtPrice(price, precision) }) : t('demo.priceWaiting')}</em>
+                  <span>Long</span>
+                  <em>{price ? fmtPrice(price, precision) : ''}</em>
                 </button>
                 <button
                   type="button"
                   className={cn('demo-side-btn is-short', initialSide === 'short' && 'is-suggested')}
                   data-demo-short
                   data-suggested={initialSide === 'short' ? 'true' : undefined}
-                  disabled={!price}
-                  onClick={() => void submitOrder('short')}
+                  aria-pressed={side === 'short'}
+                  onClick={() => setSide('short')}
                 >
-                  <span>{t('common.short')}</span>
-                  <em>{price ? t('demo.entryPrice', { price: fmtPrice(price, precision) }) : t('demo.priceWaiting')}</em>
+                  <span>Short</span>
+                  <em>{price ? fmtPrice(price, precision) : ''}</em>
                 </button>
               </div>
+
+              <div className="v170-demo-summary">
+                <div>
+                  <span>{t('v170.estLiq')}</span>
+                  <b className="num">
+                    {price && price > 0 ? fmtPrice(demoLiquidationPrice(price, side, leverage), precision) : '—'}
+                  </b>
+                </div>
+                <div>
+                  <span>{t('v170.fee')}</span>
+                  <b className="num">{t('v170.feeZero')}</b>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="v170-demo-submit"
+                data-demo-submit
+                disabled={!price}
+                onClick={() => void submitOrder(side)}
+              >
+                {side === 'long' ? t('v170.longOrder') : t('v170.shortOrder')}
+              </button>
 
               {/* 열린 포지션 */}
               <div className="demo-sec-head">

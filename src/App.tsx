@@ -777,12 +777,13 @@ export default function App() {
   return (
     <div className="app">
       {!desktop && tab !== 'chat' ? (
-        <header className="mobile-topbar">
+        <header className="mobile-topbar" data-tab={tab}>
           <TopBar
             presence={presence}
             status={status}
             authed={!!auth.session}
             desktop={false}
+            title={tab === 'wallet' ? t('tab.wallet') : tab === 'settings' ? t('tab.settings') : undefined}
             onOpenRanking={() => {
               // v0.14.0 — 랭킹 시트는 피드 패널 안에 있다. 다른 탭에서 열면 피드로 돌아가서 띄운다.
               if (!desktop) setTab('chat')

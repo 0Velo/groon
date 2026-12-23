@@ -27,7 +27,7 @@ import { baseOf } from '../lib/symbols'
 import { DAILY_MISSIONS, kstDayKey, kstDayStart, missionProgressOf, readLocalMissionClaims, writeLocalMissionClaim, type MissionKey } from '../lib/missions'
 import { claimDailyMission, loadPointTransactions, loadTodayMissionClaims, type MissionClaim, type PointTransaction } from '../lib/missionsApi'
 import { EXCHANGE_MISSION_TITLE, liveExchanges } from '../lib/exchangeMission'
-import { fmtPoints, fmtSignedPoints, loadPredictionFeed, summarizeBets, todayNet, type MyBet, type PointWallet } from '../lib/predictions'
+import { fmtPoints, fmtSignedPoints, loadPredictionFeed, requestPayout, summarizeBets, todayNet, wonOf, type MyBet, type PayoutRequest, type PointWallet } from '../lib/predictions'
 import {
   bloFinNumber,
   formatPnlPercent,
@@ -56,7 +56,7 @@ import {
 } from '../lib/exchanges/verifiedShare'
 import { loadMyUidVerifications, uidVerificationSummary } from '../lib/uidVerification'
 import type { FeedItem } from '../lib/types'
-import { BetHistorySheet } from './PredictSheets'
+import { BetHistorySheet, PayoutSheet } from './PredictSheets'
 import { ExchangeMissionSheet } from './ExchangeMissionSheet'
 import { BloFinConnectSheet } from './BloFinConnectSheet'
 import { UidVerificationSheet } from './UidVerificationSheet'
@@ -109,6 +109,8 @@ export function WalletScreen({
   const bloActive = liveActive ?? (variant === 'pane' && !hidden)
   const [wallet, setWallet] = useState<PointWallet | null>(null)
   const [bets, setBets] = useState<MyBet[]>([])
+  const [payouts, setPayouts] = useState<PayoutRequest[]>([])
+  const [payoutOpen, setPayoutOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [exchangeOpen, setExchangeOpen] = useState(false)
   const [blofinOpen, setBlofinOpen] = useState(false)
@@ -154,6 +156,7 @@ export function WalletScreen({
     void loadPredictionFeed(discordId).then((feed) => {
       setWallet(feed.mode === 'server' ? feed.wallet : null)
       setBets(feed.mode === 'server' ? feed.bets : [])
+      setPayouts(feed.mode === 'server' ? feed.payouts : [])
     })
     refreshMissions()
   }
@@ -185,6 +188,7 @@ export function WalletScreen({
       if (!alive) return
       setWallet(feed.mode === 'server' ? feed.wallet : null)
       setBets(feed.mode === 'server' ? feed.bets : [])
+      setPayouts(feed.mode === 'server' ? feed.payouts : [])
     })
     return () => {
       alive = false
@@ -506,6 +510,36 @@ export function WalletScreen({
     onFeedReload?.()
   }
 
+  const openPayout = () => {
+    if (!session) {
+      onOpenAuth()
+      return
+    }
+    setPayoutOpen(true)
+  }
+
+  const submitPayout = async (input: { solAddress: string; points: number }) => {
+    const result = await requestPayout({
+      mode: discordId ? 'server' : 'local',
+      discordId,
+      solAddress: input.solAddress,
+      points: input.points,
+    })
+    if (!result.error) {
+      pushToast(t('predict.toastExchangeRequested'), 'success')
+      if (result.feed) {
+        setWallet(result.feed.wallet)
+        setPayouts(result.feed.payouts)
+      }
+    }
+    return result.error
+  }
+
+  const scrollToMissions = () => {
+    if (typeof document === 'undefined') return
+    document.getElementById('v170-today-mission')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   return (
     <section
       className={variant === 'pane' ? `pane wallet-pane settings-pane${hidden ? ' is-hidden' : ''}` : 'settings-sheet'}
@@ -519,6 +553,35 @@ export function WalletScreen({
       ) : null}
 
       <div className="settings-scroll">
+        {/* v0.17.0 — 중앙 초대형 포인트 잔고 + 환전/미션 알약 버튼 */}
+        <section className="v170-wallet-hero" aria-label={t('wallet.myPoints')}>
+          <div className="v170-wallet-balance num" data-wallet-points>
+            {wallet ? (
+              <>
+                <span>{wallet.points.toLocaleString('ko-KR')}</span>
+                <small>P</small>
+              </>
+            ) : session ? (
+              <span className="v170-wallet-loading">{t('wallet.pointsLoading')}</span>
+            ) : (
+              <button type="button" className="wallet-login" onClick={onOpenAuth}>
+                {t('predict.loginDiscord')}
+              </button>
+            )}
+          </div>
+          <div className="v170-wallet-won">
+            {wallet ? t('v170.won', { won: wonOf(wallet.points).toLocaleString('ko-KR') }) : session ? '' : t('wallet.loginHint')}
+          </div>
+          <div className="v170-wallet-cta-row">
+            <button type="button" className="v170-pill v170-pill--solid" data-wallet-exchange onClick={openPayout}>
+              {t('v170.exchange')}
+            </button>
+            <button type="button" className="v170-pill v170-pill--outline" onClick={scrollToMissions}>
+              {t('v170.viewMissions')}
+            </button>
+          </div>
+        </section>
+
         {/* ① 블로핀 실제 잔고 · 열린 포지션 */}
         <section className="bfb-card" data-bfba-card data-status={bloState} aria-label={t('wallet.blofinCardAria')}>
           <header className="bfb-head">
@@ -540,7 +603,16 @@ export function WalletScreen({
                 <RefreshCw size={12} strokeWidth={2.4} className={blofinSyncing ? 'is-spin' : undefined} aria-hidden="true" />
                 {blofinSyncing ? t('wallet.refreshing') : t('wallet.refresh')}
               </button>
-            ) : null}
+            ) : (
+              <button
+                type="button"
+                className="v170-pill v170-pill--sm v170-pill--solid bfb-connect-btn"
+                data-bfba-connect
+                onClick={() => setBlofinOpen(true)}
+              >
+                {t('v170.connect')}
+              </button>
+            )}
           </header>
 
           {bloConnected ? (
@@ -666,18 +738,6 @@ export function WalletScreen({
           ) : (
             <>
               <p className="bfb-sub">{t('wallet.blofinIntro')}</p>
-              <p className="bfb-readonly">
-                <ShieldCheck size={12} strokeWidth={2.2} aria-hidden="true" />
-                {t('wallet.blofinReadOnly')}
-              </p>
-              <button
-                type="button"
-                className="bfb-connect-btn"
-                data-bfba-connect
-                onClick={() => setBlofinOpen(true)}
-              >
-                {t('wallet.blofinConnect')}
-              </button>
             </>
           )}
         </section>
@@ -754,6 +814,7 @@ export function WalletScreen({
             <b>{t('wallet.demoTitle')}</b>
             <span>{t('wallet.demoSub')}</span>
           </span>
+          <span className="v170-row-value num">{t('v170.demoValue')}</span>
           <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
         </button>
 
@@ -775,21 +836,8 @@ export function WalletScreen({
           <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
         </button>
 
-        {/* ② Groon 포인트 */}
-        <div className="wallet-main" data-wallet-points>
-          <div className="sec-lbl">{t('wallet.myPoints')}</div>
-          <div className="w-num num">
-            {wallet ? (
-              <>
-                <span>{wallet.points.toLocaleString('ko-KR')}</span>
-                <small>P</small>
-              </>
-            ) : (
-              <button type="button" className="wallet-login" onClick={onOpenAuth}>
-                {session ? t('wallet.pointsLoading') : t('predict.loginDiscord')}
-              </button>
-            )}
-          </div>
+        {/* ② Groon 포인트 — 오늘 손익·적중률 요약 줄 (잔고는 상단 히어로) */}
+        <div className="wallet-main" data-wallet-points-stats>
           <div className="w-stats">
             <div className="w-stat">
               <span>{t('wallet.todayPnl')}</span>
@@ -839,7 +887,7 @@ export function WalletScreen({
         </div>
 
         {/* ③ 오늘의 미션 */}
-        <div className="sec-head">
+        <div className="sec-head" id="v170-today-mission">
           <h3>{t('wallet.todayMission')}</h3>
           <span className="sec-note num">{t('wallet.missionProgress', { count: missionProgress.claimed, total: missionProgress.total })}</span>
         </div>
@@ -915,6 +963,13 @@ export function WalletScreen({
       </div>
 
       <BetHistorySheet open={historyOpen} bets={bets} onClose={() => setHistoryOpen(false)} now={Date.now()} />
+      <PayoutSheet
+        open={payoutOpen}
+        wallet={wallet}
+        payouts={payouts}
+        onClose={() => setPayoutOpen(false)}
+        onSubmit={submitPayout}
+      />
       <ExchangeMissionSheet
         open={exchangeOpen}
         onClose={() => setExchangeOpen(false)}

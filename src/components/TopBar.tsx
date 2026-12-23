@@ -14,6 +14,8 @@ interface TopBarProps {
   onLogin: () => void
   onSettings?: () => void
   onPredict?: () => void
+  /** v0.17.0 — 지갑·설정처럼 헤더 가운데에 화면 이름을 두는 탭. */
+  title?: string
 }
 
 /**
@@ -31,11 +33,20 @@ export function TopBar({
   onLogin,
   onSettings,
   onPredict,
+  title,
 }: TopBarProps) {
   const { t } = useI18n()
   return (
     <div className="toprow">
-      <h1 className="brand">Groon</h1>
+      <h1 className="brand">
+        <svg className="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 21v-8.2" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+          <path d="M12 12.8C12 8.6 8.9 6.4 4.6 6.4c0 4.2 3.1 6.4 7.4 6.4Z" fill="currentColor" />
+          <path d="M12 12.8c0-4.2 3.1-6.4 7.4-6.4 0 4.2-3.1 6.4-7.4 6.4Z" fill="currentColor" />
+        </svg>
+        <span className="brand-text">Groon</span>
+      </h1>
+      {title ? <span className="topbar-title">{title}</span> : null}
       <div className="top-right">
         {desktop && onPredict ? (
           <button type="button" className="top-pill" onClick={onPredict} aria-label={t('topbar.predict')}>

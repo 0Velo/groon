@@ -10,6 +10,8 @@ interface SheetProps {
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
+  /** v0.17.0 — 제목 옆 잉크 알약(예: 10,000 USDT 무료). */
+  titleBadge?: ReactNode
   /** 'black' paints the panel like the OLED app background (iOS Settings look). */
   tone?: 'surface' | 'black'
   /** Stacking order; a sheet opened from another sheet needs a higher layer. */
@@ -18,7 +20,7 @@ interface SheetProps {
   bodyClassName?: string
 }
 
-export function Sheet({ open, title, onClose, children, footer, tone = 'surface', layer = 50, bodyClassName }: SheetProps) {
+export function Sheet({ open, title, onClose, children, footer, titleBadge, tone = 'surface', layer = 50, bodyClassName }: SheetProps) {
   const { t } = useI18n()
   const dialogId = useId()
   const panelRef = useRef<HTMLDivElement | null>(null)
@@ -75,6 +77,7 @@ export function Sheet({ open, title, onClose, children, footer, tone = 'surface'
         <div className="sheet-grip" aria-hidden="true" />
         <div className="sheet-head">
           <h2 className="sheet-title">{title}</h2>
+          {titleBadge ? <div className="sheet-title-badge">{titleBadge}</div> : null}
           <button type="button" className="icon-btn" onClick={onClose} aria-label={t('sheet.closeAria')}>
             <X size={18} strokeWidth={2} />
           </button>

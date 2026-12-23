@@ -23,6 +23,7 @@ import { InstallGuideSheet } from './InstallGuideSheet'
 import { PwaBonusSheet } from './PwaBonusSheet'
 import { formatPwaBonusPoints, pwaBonusEventCopy } from '../lib/pwaBonus'
 import { timeframeLabel, useI18n } from '../lib/i18n'
+import { readChartMode, writeChartMode, type ChartMode } from '../lib/chartMode'
 import { UidVerificationSheet } from './UidVerificationSheet'
 
 /* v0.16.7 i18n — 한국어 원문은 src/lib/i18n.ts 사전에 그대로 보존한다.
@@ -103,6 +104,13 @@ export function SettingsScreen({
   const [guideOpen, setGuideOpen] = useState(false)
   const [uidOpen, setUidOpen] = useState(false)
   const [uidSummary, setUidSummary] = useState('')
+  const [chartMode, setChartMode] = useState<ChartMode>(() => readChartMode())
+  const changeChartMode = (next: ChartMode) => {
+    setChartMode(next)
+    writeChartMode(next)
+    if (settings.haptics) haptic()
+    if (settings.sound) tone('tap')
+  }
   const discordId = session?.discordId ?? null
   // v0.12.2 — 내 실체결 내역 숨기기 (서버 profiles.hide_verified_trades · 즉시 저장)
   const tradePrivacy = useTradePrivacy(session ? session.discordId ?? session.email : null)
@@ -286,6 +294,7 @@ export function SettingsScreen({
                 : t('set.notLoggedSub')}
             </div>
           </div>
+          {session ? <span className="v170-micro-pill">{t('v170.discordLinked')}</span> : null}
         </div>
 
         <div className="settings-group settings-group--account">
@@ -461,6 +470,7 @@ export function SettingsScreen({
                     : t('set.installGuestHint')}
                 </span>
               </span>
+              <span className="v170-point-pill num">+{formatPwaBonusPoints()}</span>
               <ChevronRight size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
             </button>
           </SettingsSection>
@@ -468,6 +478,29 @@ export function SettingsScreen({
 
         {/* ⑤ 화면 및 차트 */}
         <SettingsSection title={t('set.sectionDisplay')}>
+          <div className="settings-row settings-row--stack" data-chart-default-mode>
+            <span className="settings-row-text">
+              <span className="settings-row-label">{t('v170.chartDefault')}</span>
+            </span>
+            <div className="tf-toggle-grid v170-mode-toggle" role="group" aria-label={t('v170.chartDefault')}>
+              <button
+                type="button"
+                className={chartMode === 'easy' ? 'tf-toggle is-on' : 'tf-toggle'}
+                aria-pressed={chartMode === 'easy'}
+                onClick={() => changeChartMode('easy')}
+              >
+                {t('chart.easy')}
+              </button>
+              <button
+                type="button"
+                className={chartMode === 'pro' ? 'tf-toggle is-on' : 'tf-toggle'}
+                aria-pressed={chartMode === 'pro'}
+                onClick={() => changeChartMode('pro')}
+              >
+                {t('chart.pro')}
+              </button>
+            </div>
+          </div>
           <div className="settings-row settings-row--stack">
             <span className="settings-row-text">
               <span className="settings-row-label">{t('set.tfSelect')}</span>

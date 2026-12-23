@@ -300,6 +300,24 @@ export function PredictCard({
         </button>
       ) : null}
 
+      {/* v0.17.0 — 헤어라인 요약 행(내 포지션 · 총 상금 풀 · 예상 배당률) */}
+      {open ? (
+        <div className="v170-pred-summary" data-pred-summary>
+          <div>
+            <span>{t('v170.myPosition')}</span>
+            <b>{bet ? `${fmtPoints(bet.amount)} · ${sideName(bet.side)}` : t('v170.notJoined')}</b>
+          </div>
+          <div>
+            <span>{t('v170.totalPool')}</span>
+            <b className="num">{fmtPoints(total)}</b>
+          </div>
+          <div>
+            <span>{t('v170.estPayout')}</span>
+            <b className="num">{total > 0 && amount >= MIN_AMOUNT ? `${multLabel('yes')} / ${multLabel('no')}` : '—'}</b>
+          </div>
+        </div>
+      ) : null}
+
       {bet ? (
         <div className="my-bet pred-mine">
           <div className="mb-title">{t('pcard.myBet')}</div>

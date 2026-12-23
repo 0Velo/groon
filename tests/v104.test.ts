@@ -215,7 +215,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   check('지갑 — 최근 내역', wallet.includes('최근 내역') && wallet.includes('historyRows'))
   check('지갑 — 오늘의 미션', wallet.includes('오늘의 미션') && wallet.includes('DAILY_MISSIONS'))
   check('지갑 — 거래소 첫 거래 미션 30,000P', wallet.includes('거래소 미션') && wallet.includes('30,000P'))
-  check('지갑 — SOL 환전 UI 제거', !wallet.includes('SOL 환전') && !wallet.includes('PayoutSheet') && !wallet.includes('requestPayout'))
+  check('v0.17 지갑 — 환전하기 알약이 PayoutSheet(requestPayout) 를 연다(시안 v2)', wallet.includes("t('v170.exchange')") && wallet.includes('<PayoutSheet') && wallet.includes('requestPayout('))
   check('지갑 — SOL 환율 표시 제거', !wallet.includes('solFromPoints') && !wallet.includes('useSolQuote') && !wallet.includes('exchange-btn'))
   check('지갑 — syncBloFinAccount 호출', wallet.includes('syncBloFinAccount()') && wallet.includes('runBloFinSync'))
   check('지갑 — BloFinConnectSheet 연결', wallet.includes('<BloFinConnectSheet') && wallet.includes('setBlofinOpen(true)'))
@@ -345,10 +345,10 @@ function eq(name: string, actual: unknown, expected: unknown): void {
 
   const styles = readFileSync('src/styles.css', 'utf8')
   const imports = [...styles.matchAll(/@import\s+'\.\/styles\/([^']+)';/g)].map((m) => m[1])
-  eq('styles.css 마지막 import 가 v166.css', imports[imports.length - 1], 'v166.css')
+  eq('styles.css 마지막 import 가 v170-monochrome.css', imports[imports.length - 1], 'v170-monochrome.css')
 
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.16.7', pkg.version, '0.16.7')
+  eq('package.json 버전 0.17.0', pkg.version, '0.17.0')
   check('test 스크립트에 test:v104 포함', pkg.scripts.test.includes('test:v104'))
   check('test:v104 스크립트 존재', Boolean(pkg.scripts['test:v104']))
 }

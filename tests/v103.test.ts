@@ -316,7 +316,7 @@ function media(matches: boolean) {
 
   const feed = readFileSync('src/components/FeedScreen.tsx', 'utf8')
   check('FeedScreen 이 InstallBanner 를 피드 헤더 아래에 단다', feed.includes('<InstallBanner mode={clientMode} />'))
-  check('피드 헤더 다음이 배너 · 그 다음 시세 스트립', /<\/header>\s*\{authed \? <PwaBonusBanner[^\n]*\/> : <InstallBanner mode=\{clientMode\} \/>\}\s*<TickerStrip/.test(feed))
+  check('v0.17 피드 헤더 안 시세 스트립이 TopBar 위 · 헤더 다음이 배너', /<header className="feed-head">\s*<TickerStrip[^>]*\/>\s*<TopBar/.test(feed) && /<\/header>\s*\{authed \? <PwaBonusBanner[^\n]*\/> : <InstallBanner mode=\{clientMode\} \/>\}/.test(feed))
   check('FeedScreen clientMode prop', feed.includes('clientMode?: ClientMode') && feed.includes("clientMode = 'web'"))
 
   const app = readFileSync('src/App.tsx', 'utf8')
@@ -384,10 +384,10 @@ function media(matches: boolean) {
 
   const styles = readFileSync('src/styles.css', 'utf8')
   const imports = [...styles.matchAll(/@import\s+'\.\/styles\/([^']+)';/g)].map((m) => m[1])
-  eq('styles.css 마지막 import 가 v166.css', imports[imports.length - 1], 'v166.css')
+  eq('styles.css 마지막 import 가 v170-monochrome.css', imports[imports.length - 1], 'v170-monochrome.css')
 
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.16.7', pkg.version, '0.16.7')
+  eq('package.json 버전 0.17.0', pkg.version, '0.17.0')
   check('test 스크립트에 test:v103 포함', pkg.scripts.test.includes('test:v103'))
   check('test:v103 스크립트 존재', Boolean(pkg.scripts['test:v103']))
 }

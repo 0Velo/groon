@@ -745,6 +745,7 @@ export function FeedScreen({
   return (
     <section className={cn('pane feed-pane', hidden && 'is-hidden')} aria-hidden={hidden || undefined}>
       <header className="feed-head">
+        <TickerStrip onOpenSymbol={onOpenSymbol} />
         <TopBar
           presence={presence}
           status={status}
@@ -774,8 +775,6 @@ export function FeedScreen({
       </header>
 
       {authed ? <PwaBonusBanner mode={clientMode} authed={authed} discordId={discordId} /> : <InstallBanner mode={clientMode} />}
-
-      <TickerStrip onOpenSymbol={onOpenSymbol} />
 
       <ActivityStrip items={items} prices={prices} />
 
