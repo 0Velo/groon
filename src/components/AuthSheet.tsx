@@ -3,6 +3,7 @@ import { AlertCircle, Loader2, X } from 'lucide-react'
 import { checkDiscordProvider, type AuthResult, type DiscordProviderStatus } from '../lib/auth'
 import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
 import { focusFirst, keepFocusInside } from '../lib/focus'
+import { useI18n } from '../lib/i18n'
 
 interface AuthSheetProps {
   onClose: () => void
@@ -15,6 +16,7 @@ interface AuthSheetProps {
  * 버튼 하나로 Discord로 이동하고, 돌아오면 세션이 자동으로 복원된다.
  */
 export function AuthSheet({ onClose, onDiscordSignIn, onNotice }: AuthSheetProps) {
+  const { t, lang } = useI18n()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [provider, setProvider] = useState<DiscordProviderStatus | 'checking'>('checking')
@@ -66,7 +68,7 @@ export function AuthSheet({ onClose, onDiscordSignIn, onNotice }: AuthSheetProps
     // Success navigates away to Discord; only a failure returns here.
     if (result.error) {
       setBusy(false)
-      setError('디스코드로 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.')
+      setError(t('auth.error'))
       setProvider('unconfigured')
       return
     }
@@ -85,19 +87,19 @@ export function AuthSheet({ onClose, onDiscordSignIn, onNotice }: AuthSheetProps
         className="auth-card auth-card--discord"
         role="dialog"
         aria-modal="true"
-        aria-label="디스코드로 로그인"
+        aria-label={t('auth.aria')}
         tabIndex={-1}
       >
         <header className="auth-head">
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="닫기">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
             <X size={18} strokeWidth={2} />
           </button>
           <span className="auth-brand">Groon</span>
           <span className="auth-head-spacer" aria-hidden="true" />
         </header>
 
-        <h2 className="auth-title">디스코드로 시작하기</h2>
-        <p className="auth-sub">디스코드 계정 하나면 끝나요. 따로 가입하거나 인증하지 않습니다.</p>
+        <h2 className="auth-title">{t('auth.title')}</h2>
+        <p className="auth-sub">{t('auth.sub')}</p>
 
         <div className="auth-discord">
           <button
@@ -112,13 +114,13 @@ export function AuthSheet({ onClose, onDiscordSignIn, onNotice }: AuthSheetProps
             ) : (
               <DiscordMark />
             )}
-            {busy ? '디스코드로 이동 중…' : '디스코드로 계속하기'}
+            {busy ? t('auth.moving') : t('auth.continue')}
           </button>
 
           {unavailable ? (
             <p className="auth-note" role="status">
               <AlertCircle size={15} strokeWidth={2} aria-hidden="true" />
-              <span>디스코드 로그인 연결 준비 중이에요. 준비되면 이 버튼 하나로 로그인됩니다.</span>
+              <span>{t('auth.preparing')}</span>
             </p>
           ) : null}
 
@@ -130,7 +132,15 @@ export function AuthSheet({ onClose, onDiscordSignIn, onNotice }: AuthSheetProps
           ) : null}
 
           <p className="auth-discord-hint">
-            디스코드에서 <b>승인</b>을 누르면 바로 로그인돼요. 닉네임과 프로필 사진은 디스코드 계정 것을 씁니다.
+            {lang === 'ko' ? (
+              <>
+                디스코드에서 <b>승인</b>을 누르면 바로 로그인돼요. 닉네임과 프로필 사진은 디스코드 계정 것을 씁니다.
+              </>
+            ) : (
+              <>
+                Tap <b>Authorize</b> in Discord and you&apos;re in. Your nickname and profile photo come from Discord.
+              </>
+            )}
           </p>
         </div>
 
@@ -138,14 +148,14 @@ export function AuthSheet({ onClose, onDiscordSignIn, onNotice }: AuthSheetProps
           type="button"
           className="auth-guest"
           onClick={() => {
-            onNotice('둘러보기로 열었습니다. 글을 쓰려면 로그인이 필요해요')
+            onNotice(t('auth.browseNotice'))
             onClose()
           }}
         >
-          로그인 없이 둘러보기
+          {t('auth.browse')}
         </button>
 
-        <p className="auth-terms">계속하면 Groon 이용약관과 개인정보 처리방침에 동의하는 것으로 봅니다.</p>
+        <p className="auth-terms">{t('auth.terms')}</p>
       </div>
     </div>
   )

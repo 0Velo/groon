@@ -7,6 +7,7 @@ import { Sheet } from './Sheet'
 import { Avatar } from './Avatar'
 import { ProfileBadge } from './ProfileBadge'
 import { useProfiles } from '../hooks/useProfiles'
+import { useI18n } from '../lib/i18n'
 
 interface CommentsSheetProps {
   item: FeedItem | null
@@ -21,6 +22,7 @@ interface CommentsSheetProps {
 }
 
 export function CommentsSheet({ item, name, authed, isAdmin, onClose, onRequireLogin, loadComments, addComment, deleteComment }: CommentsSheetProps) {
+  const { t } = useI18n()
   const now = useNow()
   const [comments, setComments] = useState<FeedComment[]>([])
   const profiles = useProfiles(comments.map((comment) => comment.author))
@@ -76,15 +78,15 @@ export function CommentsSheet({ item, name, authed, isAdmin, onClose, onRequireL
     } finally { setSending(false) }
   }
 
-  const title = item?.kind === 'signal' ? '타점 댓글' : item?.kind === 'chat' && item.replyTo ? '종료 카드 댓글' : '댓글'
+  const title = item?.kind === 'signal' ? t('comments.titleSignal') : item?.kind === 'chat' && item.replyTo ? t('comments.titleClose') : t('comments.title')
 
   return (
     <Sheet open={item !== null} title={title} onClose={onClose} layer={60}>
       <div className="comments-list">
         {loading ? (
-          <p className="comments-empty">불러오는 중…</p>
+          <p className="comments-empty">{t('comments.loading')}</p>
         ) : comments.length === 0 ? (
-          <p className="comments-empty">아직 댓글이 없어요. 첫 댓글을 남겨보세요.</p>
+          <p className="comments-empty">{t('comments.empty')}</p>
         ) : (
           comments.map((comment) => {
             const mine = comment.author === name
@@ -93,12 +95,12 @@ export function CommentsSheet({ item, name, authed, isAdmin, onClose, onRequireL
                 <Avatar name={comment.author} size={28} mine={mine} photo={comment.authorAvatar ?? null} />
                 <div className="comment-body">
                   <div className="comment-meta">
-                    <span className="comment-name">{comment.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
+                    <span className="comment-name">{comment.author}{mine ? <span className="me-suffix">{t('common.me')}</span> : null}</span>
                     <ProfileBadge isAdmin={comment.authorIsAdmin} isMember={profiles[comment.author]?.isMember} />
                     <span className="comment-time">{timeAgo(comment.createdAt, now)}</span>
                     {(mine || isAdmin) ? (
                       <button
-                        type="button" className="comment-delete" aria-label="댓글 삭제" title="삭제"
+                        type="button" className="comment-delete" aria-label={t('comments.deleteAria')} title={t('common.delete')}
                         onClick={() => void deleteComment(comment).then((ok) => {
                           if (ok) setComments((prev) => prev.filter((c) => c.id !== comment.id))
                         })}
@@ -120,13 +122,13 @@ export function CommentsSheet({ item, name, authed, isAdmin, onClose, onRequireL
           value={text}
           onChange={(event) => setText(event.target.value)}
           onFocus={() => { if (!authed) onRequireLogin() }}
-          placeholder={authed ? '댓글 달기' : '로그인하면 댓글을 달 수 있어요'}
-          aria-label="댓글"
+          placeholder={authed ? t('comments.placeholder') : t('comments.placeholderLogin')}
+          aria-label={t('comments.aria')}
           enterKeyHint="send"
           maxLength={280}
           autoComplete="off"
         />
-        <button type="submit" className="send-btn" disabled={!text.trim() || sending} aria-label="댓글 보내기">
+        <button type="submit" className="send-btn" disabled={!text.trim() || sending} aria-label={t('comments.sendAria')}>
           <ArrowUp size={17} strokeWidth={2.4} aria-hidden="true" />
         </button>
       </form>

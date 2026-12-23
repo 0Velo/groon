@@ -366,11 +366,14 @@ export function demoStats(account: DemoAccount): DemoStats {
   }
 }
 
-export function demoCloseReasonLabel(reason: DemoCloseReason): string {
-  if (reason === 'liquidation') return '강제청산'
-  if (reason === 'tp') return '익절'
-  if (reason === 'sl') return '손절'
-  return '청산'
+export function demoCloseReasonLabel(reason: DemoCloseReason, lang: 'ko' | 'en' = 'ko'): string {
+  const table = lang === 'en'
+    ? { liquidation: 'Liquidated', tp: 'Take profit', sl: 'Stop loss', close: 'Closed' }
+    : { liquidation: '강제청산', tp: '익절', sl: '손절', close: '청산' }
+  if (reason === 'liquidation') return table.liquidation
+  if (reason === 'tp') return table.tp
+  if (reason === 'sl') return table.sl
+  return table.close
 }
 
 export function demoErrorMessage(error: DemoOrderError): string {

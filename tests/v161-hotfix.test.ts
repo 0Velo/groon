@@ -1,9 +1,9 @@
-/* Groon v0.16.1 — 🚑 차트 탭 스크롤 잠김 핫픽스 (v0.16.6 에서 실전(Lighter) 카드 부분 제거)
+/* Groon v0.16.1 — 🚑 차트 탭 스크롤 잠김 핫픽스 (v0.16.7 에서 실전(Lighter) 카드 부분 제거)
  *
  *  ① 차트 스크롤: 캔버스/차트 래퍼 touch-action: pan-y (세로 드래그 → .chart-scroll 스크롤),
  *     [차트에 그리기] 를 하단 고정 도크에서 차트 힌트 바로 아래(스크롤 안)로 이동.
  *  ② 차트 스크롤 하단 여백(padding-bottom 20px)·관성 스크롤(-webkit-overflow-scrolling) 유지.
- *  ③ 버전: package.json 0.16.6 · sw.js 캐시 groon-v0.16.6 · styles.css v161.css import · test:v161 등록
+ *  ③ 버전: package.json 0.16.7 · sw.js 캐시 groon-v0.16.7 · styles.css v161.css import · test:v161 등록
  */
 import { readFileSync } from 'node:fs'
 
@@ -57,11 +57,11 @@ function chartScrollTests(): void {
 
 function versionTests(): void {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.16.6', pkg.version, '0.16.6')
+  eq('package.json 버전 0.16.7', pkg.version, '0.16.7')
   check('test 스크립트에 test:v161 포함', pkg.scripts.test.includes('test:v161'))
   check('test:v161 — tests/v161-hotfix.test.ts', pkg.scripts['test:v161']?.includes('tests/v161-hotfix.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.16.6', read('public/sw.js').includes("const CACHE = 'groon-v0.16.6'"))
-  check('docs/sw.js — 캐시 groon-v0.16.6', read('docs/sw.js').includes("const CACHE = 'groon-v0.16.6'"))
+  check('public/sw.js — 캐시 groon-v0.16.7', read('public/sw.js').includes("const CACHE = 'groon-v0.16.7'"))
+  check('docs/sw.js — 캐시 groon-v0.16.7', read('docs/sw.js').includes("const CACHE = 'groon-v0.16.7'"))
 }
 
 function main(): void {

@@ -1,4 +1,5 @@
 import type { Candle } from './types'
+import { t, type Lang } from './i18n'
 
 export interface LinePoint {
   time: number
@@ -111,20 +112,20 @@ export function trailing24hLevels(candles: Candle[]): Levels | null {
   return isFinite(high) && isFinite(low) ? { high, low } : null
 }
 
-function describe(trend: Trend, rsi: number | null): { trendLabel: string; rsiLabel: string } {
-  const trendLabel = trend === 'up' ? '상승 추세' : trend === 'down' ? '하락 추세' : '횡보'
+function describe(trend: Trend, rsi: number | null, lang: Lang = 'ko'): { trendLabel: string; rsiLabel: string } {
+  const trendLabel = trend === 'up' ? t('ind.up', undefined, lang) : trend === 'down' ? t('ind.down', undefined, lang) : t('ind.flat', undefined, lang)
 
-  if (rsi === null) return { trendLabel, rsiLabel: 'RSI 계산 중' }
+  if (rsi === null) return { trendLabel, rsiLabel: t('ind.rsiCalc', undefined, lang) }
 
   const r = Math.round(rsi)
-  if (rsi >= 70) return { trendLabel, rsiLabel: `RSI ${r} 과매수` }
-  if (rsi <= 30) return { trendLabel, rsiLabel: `RSI ${r} 과매도` }
-  if (trend === 'up' && rsi < 45) return { trendLabel, rsiLabel: `RSI ${r} 눌림 구간` }
-  if (trend === 'down' && rsi > 55) return { trendLabel, rsiLabel: `RSI ${r} 반등 자리` }
-  return { trendLabel, rsiLabel: `RSI ${r} 중립` }
+  if (rsi >= 70) return { trendLabel, rsiLabel: t('ind.rsiOverbought', { r }, lang) }
+  if (rsi <= 30) return { trendLabel, rsiLabel: t('ind.rsiOversold', { r }, lang) }
+  if (trend === 'up' && rsi < 45) return { trendLabel, rsiLabel: t('ind.rsiPullback', { r }, lang) }
+  if (trend === 'down' && rsi > 55) return { trendLabel, rsiLabel: t('ind.rsiBounce', { r }, lang) }
+  return { trendLabel, rsiLabel: t('ind.rsiNeutral', { r }, lang) }
 }
 
-export function analyze(candles: Candle[]): Analysis {
+export function analyze(candles: Candle[], lang: Lang = 'ko'): Analysis {
   const closes = candles.map((c) => c.close)
   const ema20Raw = emaSeries(closes, 20)
   const ema200Raw = emaSeries(closes, 200)
@@ -141,7 +142,7 @@ export function analyze(candles: Candle[]): Analysis {
     else if (last < ema200Tail && ema20Tail < ema200Tail) trend = 'down'
   }
 
-  const { trendLabel, rsiLabel } = describe(trend, rsiTail)
+  const { trendLabel, rsiLabel } = describe(trend, rsiTail, lang)
 
   return {
     ema20: toPoints(candles, ema20Raw),

@@ -1,5 +1,6 @@
 import { useMarket } from '../hooks/useMarket'
 import { cn } from '../lib/format'
+import { useI18n } from '../lib/i18n'
 
 interface TickerStripProps {
   /** 시세를 누르면 그 종목 차트로 — 없으면 표시만. */
@@ -23,10 +24,11 @@ function compactPrice(value: number): string {
 
 /** 피드 상단 한 줄 실시간 시세 스트립 — OKX 무기한(BTC·ETH·SOL). */
 export function TickerStrip({ onOpenSymbol }: TickerStripProps) {
+  const { t } = useI18n()
   const { prices } = useMarket()
 
   return (
-    <div className="ticker" role="group" aria-label="실시간 시세">
+    <div className="ticker" role="group" aria-label={t('ticker.aria')}>
       {STRIP.map((item) => {
         const ticker = prices[item.instId]
         const tone = !ticker ? 'flat' : ticker.changePct > 0 ? 'up' : ticker.changePct < 0 ? 'down' : 'flat'
@@ -44,7 +46,7 @@ export function TickerStrip({ onOpenSymbol }: TickerStripProps) {
             key={item.instId}
             type="button"
             className="tick"
-            aria-label={`${item.base} 시세, 차트 보기`}
+            aria-label={t('ticker.itemAria', { base: item.base })}
             onClick={() => onOpenSymbol(item.instId)}
           >
             {body}

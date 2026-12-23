@@ -3,13 +3,14 @@ import { ChevronRight, Gift, X } from 'lucide-react'
 import type { ClientMode } from '../lib/clientMode'
 import {
   fetchPwaBonusClaimed,
-  PWA_BONUS_BANNER_TEXT,
+  pwaBonusBannerText,
   readPwaBonusClaimed,
   readPwaBonusDismissedAt,
   shouldShowPwaBonusBanner,
   writePwaBonusClaimed,
   writePwaBonusDismissedAt,
 } from '../lib/pwaBonus'
+import { useI18n } from '../lib/i18n'
 import { PwaBonusSheet } from './PwaBonusSheet'
 
 interface PwaBonusBannerProps {
@@ -25,6 +26,7 @@ interface PwaBonusBannerProps {
  *  · 웹앱('pwa') 모드에서는 절대 뜨지 않는다.
  */
 export function PwaBonusBanner({ mode, authed, discordId = null }: PwaBonusBannerProps) {
+  const { t, lang } = useI18n()
   const [dismissedAt, setDismissedAt] = useState<number | null>(() => readPwaBonusDismissedAt())
   const [localClaimed, setLocalClaimed] = useState<boolean>(() => readPwaBonusClaimed(discordId))
   const [serverClaimed, setServerClaimed] = useState(false)
@@ -66,24 +68,27 @@ export function PwaBonusBanner({ mode, authed, discordId = null }: PwaBonusBanne
     setGuideOpen(false)
   }
 
+  const bannerText = pwaBonusBannerText(lang)
+
+  /* v0.16.7 i18n — 한국어 원문은 사전(pwa.bannerText)에 그대로 보존. 이전 리터럴: {PWA_BONUS_BANNER_TEXT} */
   return (
     <>
-      <div className="pwa-bonus-banner" data-pwa-bonus-banner role="region" aria-label="웹앱 추가 보상">
+      <div className="pwa-bonus-banner" data-pwa-bonus-banner role="region" aria-label={t('pwa.bannerAria')}>
         <button
           type="button"
           className="pwa-bonus-main"
           onClick={() => setGuideOpen(true)}
-          aria-label={`${PWA_BONUS_BANNER_TEXT} 안내 보기`}
+          aria-label={t('pwa.bannerViewAria', { text: bannerText })}
         >
           <Gift className="pwa-bonus-icon" size={13} strokeWidth={2.2} aria-hidden="true" />
-          <span className="pwa-bonus-copy">{PWA_BONUS_BANNER_TEXT}</span>
+          <span className="pwa-bonus-copy">{bannerText}</span>
           <ChevronRight className="pwa-bonus-chev" size={13} strokeWidth={2.4} aria-hidden="true" />
         </button>
         <button
           type="button"
           className="pwa-bonus-close"
           onClick={dismiss}
-          aria-label="웹앱 추가 보상 안내 24시간 숨기기"
+          aria-label={t('pwa.dismissAria')}
         >
           <X size={13} strokeWidth={2.2} aria-hidden="true" />
         </button>

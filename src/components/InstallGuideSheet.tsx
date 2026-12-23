@@ -11,6 +11,7 @@ import {
   type InstallGuidePlatform,
   type InstallIcon,
 } from '../lib/installGuide'
+import { useI18n } from '../lib/i18n'
 
 const STEP_ICONS: Record<InstallIcon, typeof Share> = {
   share: Share,
@@ -40,6 +41,7 @@ interface InstallGuideSheetProps {
  * iOS Safari(`공유 버튼 → 홈 화면에 추가`) / Android Chrome(`메뉴 → 앱 설치 / 홈 화면에 추가`).
  */
 export function InstallGuideSheet({ open, onClose }: InstallGuideSheetProps) {
+  const { t, lang } = useI18n()
   const [platform, setPlatform] = useState<InstallGuidePlatform>(() => initialTab())
 
   useEffect(() => {
@@ -47,21 +49,37 @@ export function InstallGuideSheet({ open, onClose }: InstallGuideSheetProps) {
   }, [open])
 
   const guide = INSTALL_GUIDES[platform]
+  /* v0.16.7 i18n — 이전 마크업: <Sheet open={open} title="홈 화면에 추가" layer={66} onClose={onClose}> */
+  const stepPrefix = platform === 'android' ? 'and' : platform === 'ios' ? 'ios' : 'oth'
+  const steps = guide.steps.map((step) => ({
+    ...step,
+    title: t(`install.${stepPrefix}${step.n}t`),
+    detail: t(`install.${stepPrefix}${step.n}d`),
+  }))
+  const guideLabel = platform === 'ios' ? guide.label : platform === 'android' ? guide.label : t('install.otherLabel')
 
   return (
-    <Sheet open={open} title="홈 화면에 추가" layer={66} onClose={onClose}>
+    <Sheet open={open} title={t('install.sheetTitle')} layer={66} onClose={onClose}>
       <div className="install-guide" data-install-sheet data-install-platform={platform}>
         <div className="install-guide-motion" data-install-guide-motion>
           <InstallMotionStage />
           <div className="install-guide-motion-copy">
-            <b>3단계로 10초면 끝</b>
-            <span>공유 탭 → 홈 화면에 추가 → Groon 아이콘 완성</span>
+            <b>{t('install.motionTitle')}</b>
+            <span>{t('install.motionSub')}</span>
           </div>
         </div>
         <p className="install-guide-intro">
-          Groon을 홈 화면에 추가하면 <b>전체화면</b>으로 열리고 <b>푸시 알림</b>도 받을 수 있어요.
+          {lang === 'ko' ? (
+            <>
+              Groon을 홈 화면에 추가하면 <b>전체화면</b>으로 열리고 <b>푸시 알림</b>도 받을 수 있어요.
+            </>
+          ) : (
+            <>
+              {t('install.introPre')}<b>{t('install.introFull')}</b>{t('install.introMid')}<b>{t('install.introPush')}</b>{t('install.introPost')}
+            </>
+          )}
         </p>
-        <div className="install-tabs" role="tablist" aria-label="기기 선택">
+        <div className="install-tabs" role="tablist" aria-label={t('install.deviceAria')}>
           {INSTALL_GUIDE_TABS.map((tab) => (
             <button
               key={tab.id}
@@ -75,8 +93,8 @@ export function InstallGuideSheet({ open, onClose }: InstallGuideSheetProps) {
             </button>
           ))}
         </div>
-        <ol className="install-steps" aria-label={`${guide.label} 홈 화면에 추가 단계`}>
-          {guide.steps.map((step) => {
+        <ol className="install-steps" aria-label={t('install.stepsAria', { label: guideLabel })}>
+          {steps.map((step) => {
             const Icon = STEP_ICONS[step.icon]
             return (
               <li key={step.n} className="install-step" data-install-step={step.n}>
@@ -94,7 +112,7 @@ export function InstallGuideSheet({ open, onClose }: InstallGuideSheetProps) {
             )
           })}
         </ol>
-        <p className="install-guide-foot">이미 홈 화면에 Groon이 있다면 그 아이콘으로 열어 주세요.</p>
+        <p className="install-guide-foot">{t('install.foot')}</p>
       </div>
     </Sheet>
   )

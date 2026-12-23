@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react'
 import { ChevronRight, X } from 'lucide-react'
 import type { ClientMode } from '../lib/clientMode'
 import {
-  INSTALL_BANNER_COPY,
-  INSTALL_BANNER_LEAD,
   readInstallBannerDismissedAt,
   shouldShowInstallBanner,
   writeInstallBannerDismissedAt,
 } from '../lib/installGuide'
 import { InstallGuideSheet } from './InstallGuideSheet'
 import { InstallMotionStage } from './InstallMotionStage'
+import { useI18n } from '../lib/i18n'
+/* v0.16.7 i18n — 이전 리터럴: INSTALL_BANNER_LEAD · INSTALL_BANNER_COPY · 24시간 숨기기 */
 
 /**
  * 일반 웹사이트(`'web'`) 접속자용 컴팩트 모션 설치 유도 배너 (v0.10.3 → v0.10.4 모션).
@@ -17,6 +17,7 @@ import { InstallMotionStage } from './InstallMotionStage'
  *   · `'pwa'` 모드에서는 절대 뜨지 않는다. 닫으면 24시간 숨는다.
  */
 export function InstallBanner({ mode }: { mode: ClientMode }) {
+  const { t } = useI18n()
   const [dismissedAt, setDismissedAt] = useState<number | null>(() => readInstallBannerDismissedAt())
   const [now, setNow] = useState<number>(() => Date.now())
   const [guideOpen, setGuideOpen] = useState(false)
@@ -44,18 +45,18 @@ export function InstallBanner({ mode }: { mode: ClientMode }) {
         data-install-banner
         data-install-motion-banner
         role="region"
-        aria-label="홈 화면에 추가 안내"
+        aria-label={t('install.bannerAria')}
       >
         <button
           type="button"
           className="install-banner-main"
           onClick={() => setGuideOpen(true)}
-          aria-label="홈 화면에 추가하는 방법 보기"
+          aria-label={t('install.viewAria')}
         >
           <InstallMotionStage compact />
           <span className="ibm-copy">
-            <span className="ibm-lead">{INSTALL_BANNER_LEAD}</span>
-            <span className="ibm-sub">{INSTALL_BANNER_COPY}</span>
+            <span className="ibm-lead">{t('install.lead')}</span>
+            <span className="ibm-sub">{t('install.copy')}</span>
           </span>
           <ChevronRight className="install-banner-chev" size={15} strokeWidth={2.4} aria-hidden="true" />
         </button>
@@ -63,7 +64,7 @@ export function InstallBanner({ mode }: { mode: ClientMode }) {
           type="button"
           className="install-banner-close"
           onClick={dismiss}
-          aria-label="설치 안내 24시간 숨기기"
+          aria-label={t('install.dismissAria')}
         >
           <X size={14} strokeWidth={2.2} aria-hidden="true" />
         </button>

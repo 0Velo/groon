@@ -1,4 +1,5 @@
 import type { TimeframeKey } from './types'
+import { t, type Lang } from './i18n'
 
 /**
  * Groon v0.16.6 — 차트 탭 [쉬운 | 프로] 모드.
@@ -20,6 +21,11 @@ export const EASY_TIMEFRAME_OPTIONS: { key: TimeframeKey; label: string }[] = [
   { key: '1d', label: '1일' },
   { key: '1w', label: '1주' },
 ]
+
+/** v0.16.7 — 현재 언어에 맞는 쉬운 모드 기간 버튼 라벨(한국어는 기존 1시간/1일/1주 그대로). */
+export function easyTimeframeOptions(lang: Lang): { key: TimeframeKey; label: string }[] {
+  return EASY_TIMEFRAMES.map((key) => ({ key, label: t(`easy.tf.${key}`, undefined, lang) }))
+}
 export const DEFAULT_EASY_TIMEFRAME: TimeframeKey = '1d'
 
 /** 쉬운 모드에서 쓰는 요약 문구 임계값(%). */
@@ -89,39 +95,40 @@ function finiteOrNull(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-function strengthSentence(input: EasySummaryInput): string {
+function strengthSentence(input: EasySummaryInput, lang: Lang = 'ko'): string {
   const buy = finiteOrNull(input.buyPct)
   if (buy !== null) {
-    if (buy >= 55) return '매수세가 조금 더 강해요.'
-    if (buy <= 45) return '매도세가 조금 더 강해요.'
-    return '매수와 매도가 비슷해요.'
+    if (buy >= 55) return t('easy.sum.buyStrong', undefined, lang)
+    if (buy <= 45) return t('easy.sum.sellStrong', undefined, lang)
+    return t('easy.sum.balanced', undefined, lang)
   }
   const funding = finiteOrNull(input.fundingPct)
   if (funding !== null) {
-    if (funding >= 0.005) return '매수세가 조금 더 강해요.'
-    if (funding <= -0.005) return '매도세가 조금 더 강해요.'
+    if (funding >= 0.005) return t('easy.sum.buyStrong', undefined, lang)
+    if (funding <= -0.005) return t('easy.sum.sellStrong', undefined, lang)
   }
-  if (input.trend === 'up') return '매수세가 조금 더 강해요.'
-  if (input.trend === 'down') return '매도세가 조금 더 강해요.'
-  return '매수와 매도가 비슷해요.'
+  if (input.trend === 'up') return t('easy.sum.buyStrong', undefined, lang)
+  if (input.trend === 'down') return t('easy.sum.sellStrong', undefined, lang)
+  return t('easy.sum.balanced', undefined, lang)
 }
 
 /**
  * 0원 규칙 기반 1줄 쉬운 요약 — 기존 24h 변동률·호가 압력·펀딩비 데이터만 쓴다.
  *   예) "오늘은 어제보다 오르는 중이에요. 매수세가 조금 더 강해요."
  *       "지금은 위아래로 크게 흔들리는 중이에요."
+ *   v0.16.7 — lang 을 넘기면 같은 규칙으로 영어 문장을 만든다(기본 한국어).
  */
-export function buildEasySummary(input: EasySummaryInput): string {
+export function buildEasySummary(input: EasySummaryInput, lang: Lang = 'ko'): string {
   const change = finiteOrNull(input.changePct)
-  if (change === null) return '지금 시세를 불러오는 중이에요.'
-  if (Math.abs(change) >= EASY_VOLATILE_CHANGE_PCT) return '지금은 위아래로 크게 흔들리는 중이에요.'
+  if (change === null) return t('easy.sum.loading', undefined, lang)
+  if (Math.abs(change) >= EASY_VOLATILE_CHANGE_PCT) return t('easy.sum.volatile', undefined, lang)
   const direction =
     change >= EASY_FLAT_CHANGE_PCT
-      ? '오늘은 어제보다 오르는 중이에요.'
+      ? t('easy.sum.up', undefined, lang)
       : change <= -EASY_FLAT_CHANGE_PCT
-        ? '오늘은 어제보다 내리는 중이에요.'
-        : '오늘은 거의 제자리에서 움직이고 있어요.'
-  return `${direction} ${strengthSentence(input)}`
+        ? t('easy.sum.down', undefined, lang)
+        : t('easy.sum.flat', undefined, lang)
+  return `${direction} ${strengthSentence(input, lang)}`
 }
 
 export function easySummaryTone(input: EasySummaryInput): EasySummaryTone {

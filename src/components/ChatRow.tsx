@@ -14,6 +14,7 @@ import { CloseCard } from './CloseCard'
 import { SocialBar } from './SocialBar'
 import { ChatMiniCard } from './ChatMiniCard'
 import { chatCardOf } from '../lib/commands'
+import { useI18n } from '../lib/i18n'
 
 interface ChatRowProps {
   item: ChatItem
@@ -51,6 +52,7 @@ interface ChatRowProps {
 }
 
 export function ChatRow({ item, mine, now, photo = null, grouped = false, authorIsAdmin = false, authorIsMember, onOpenProfile, replySignal = null, onOpenReply, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onJumpToQuote, grade = null, reactions, reactionRest, onReact }: ChatRowProps) {
+  const { t } = useI18n()
   const [viewerOpen, setViewerOpen] = useState(false)
   // 전체화면 뷰어가 화면을 다 덮는 동안에는 토스트가 가려지므로, 저장 확인은
   // 뷰어 안 버튼이 잠깐 '저장됨'으로 바뀌어 바로 보이게 한다.
@@ -100,7 +102,7 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
     link.remove()
     setSaved(true)
     window.setTimeout(() => setSaved(false), 1600)
-    pushToast('사진을 저장했습니다', 'success')
+    pushToast(t('chat.toastSaved'), 'success')
   }
 
   // Position-close announcement renders as a card, not plain chat text.
@@ -135,7 +137,7 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
         type="button"
         className={cn('chat-social-toggle', grouped && 'chat-social-toggle--float', socialOpen && 'is-open')}
         onClick={toggleSocial}
-        aria-label={socialOpen ? '좋아요·댓글 접기' : '좋아요·댓글 열기'}
+        aria-label={socialOpen ? t('chat.closeReacts') : t('chat.openReacts')}
         aria-expanded={socialOpen}
       >
         <MoreHorizontal size={14} strokeWidth={2.2} aria-hidden="true" />
@@ -163,7 +165,7 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
           type="button"
           className="author-avatar-btn"
           onClick={onOpenProfile}
-          aria-label={`${item.author} 프로필 보기`}
+          aria-label={t('common.viewProfile', { name: item.author })}
         >
           <Avatar name={item.author} size={40} mine={mine} photo={photo} />
         </button>
@@ -172,7 +174,7 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
         {!grouped ? (
           <div className="chat-meta">
             <button type="button" className="author-name-btn" onClick={onOpenProfile}>
-              <span className="chat-name">{item.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
+              <span className="chat-name">{item.author}{mine ? <span className="me-suffix">{t('common.me')}</span> : null}</span>
               <MiniGradeBadge grade={grade} />
               <ProfileBadge isAdmin={authorIsAdmin} isMember={authorIsMember} />
             </button>
@@ -182,7 +184,7 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
             {onDelete || socialToggle ? (
               <span className="chat-meta-actions">
                 {onDelete ? (
-                  <button type="button" className="chat-delete" aria-label="채팅 삭제" title="삭제" onClick={onDelete}>
+                  <button type="button" className="chat-delete" aria-label={t('chat.delete')} title={t('common.delete')} onClick={onDelete}>
                     <Trash2 size={13} strokeWidth={1.9} />
                   </button>
                 ) : null}
@@ -198,8 +200,8 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
               <button
                 type="button"
                 className="chat-delete chat-delete-float"
-                aria-label="채팅 삭제"
-                title="삭제"
+                aria-label={t('chat.delete')}
+                title={t('common.delete')}
                 onClick={onDelete}
               >
                 <Trash2 size={13} strokeWidth={1.9} />
@@ -209,11 +211,11 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
           </>
         )}
         {item.quote ? (
-          <button type="button" className="chat-quote" onClick={onJumpToQuote} aria-label={`${item.quote.author} 님의 원글 보기`}>
+          <button type="button" className="chat-quote" onClick={onJumpToQuote} aria-label={t('chat.quoteGoAria', { author: item.quote.author })}>
             <span className="chat-quote-bar" aria-hidden="true" />
             <span className="chat-quote-body">
               <span className="chat-quote-author">{item.quote.author}</span>
-              <span className="chat-quote-text">{item.quote.text || '사진'}</span>
+              <span className="chat-quote-text">{item.quote.text || t('chat.photoLabel')}</span>
             </span>
           </button>
         ) : null}
@@ -231,9 +233,9 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
               setSaved(false)
               setViewerOpen(true)
             }}
-            aria-label="사진 크게 보기"
+            aria-label={t('chat.openImageAria')}
           >
-            <img className="chat-image" src={item.imageUrl} alt="채팅 사진" loading="lazy" />
+            <img className="chat-image" src={item.imageUrl} alt={t('chat.imageAlt')} loading="lazy" />
           </button>
         ) : null}
         {onLike && onComments ? (
@@ -253,7 +255,7 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
               aria-label="사진"
               onClick={() => setViewerOpen(false)}
             >
-              <img className="image-viewer-img" src={item.imageUrl} alt="채팅 사진" draggable={false} />
+              <img className="image-viewer-img" src={item.imageUrl} alt={t('chat.imageAlt')} draggable={false} />
               <button
                 type="button"
                 className={cn('image-viewer-save', saved && 'is-saved')}
@@ -267,7 +269,7 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
                 ) : (
                   <Download size={15} strokeWidth={2.1} aria-hidden="true" />
                 )}
-                {saved ? '저장됨' : '저장'}
+                {saved ? t('chat.saved') : t('chat.save')}
               </button>
               <button
                 type="button"
@@ -276,7 +278,7 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
                   event.stopPropagation()
                   setViewerOpen(false)
                 }}
-                aria-label="닫기"
+                aria-label={t('common.close')}
               >
                 <X size={20} strokeWidth={2} />
               </button>

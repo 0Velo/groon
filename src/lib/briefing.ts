@@ -7,6 +7,7 @@
  * 가짜·추측 문구 금지 — 값이 없으면 그 조각은 빼고, 전부 없으면 null(배지 숨김).
  */
 import type { FeedItem } from './types'
+import { t, type Lang } from './i18n'
 
 export interface BriefingFeedItem {
   kind: string
@@ -82,13 +83,13 @@ export interface BriefingInput {
  * 1줄 브리핑 문자열 — 실제 숫자만. 아무 값도 없으면 null.
  *   "BTC 펀딩 +0.012% · 24h +2.4% · 피드 롱 68% 쏠림"
  */
-export function buildMarketBriefing(input: BriefingInput): string | null {
+export function buildMarketBriefing(input: BriefingInput, lang: Lang = 'ko'): string | null {
   const base = briefingBaseOf(input.base)
   const funding = formatBriefingFunding(input.fundingPct)
   const change = formatBriefingChange(input.changePct)
   const parts: string[] = []
 
-  if (funding !== null) parts.push(`${base ? `${base} ` : ''}펀딩 ${funding}`)
+  if (funding !== null) parts.push(`${base ? `${base} ` : ''}${t('brief.funding', { value: funding }, lang)}`)
   if (change !== null) parts.push(`${funding === null && base ? `${base} ` : ''}24h ${change}`)
 
   const long = Math.max(0, Math.floor(Number(input.longCount ?? 0) || 0))
@@ -97,11 +98,11 @@ export function buildMarketBriefing(input: BriefingInput): string | null {
   if (total > 0) {
     const longPct = Math.round((long / total) * 100)
     if (longPct === 50) {
-      parts.push('피드 롱·숏 50%')
+      parts.push(t('brief.even', undefined, lang))
     } else if (longPct > 50) {
-      parts.push(`피드 롱 ${longPct}% 쏠림`)
+      parts.push(t('brief.longCrowd', { pct: longPct }, lang))
     } else {
-      parts.push(`피드 숏 ${100 - longPct}% 쏠림`)
+      parts.push(t('brief.shortCrowd', { pct: 100 - longPct }, lang))
     }
   }
 

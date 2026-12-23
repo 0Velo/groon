@@ -38,6 +38,7 @@ import {
   type BloFinDemoConnection,
   type BloFinDemoSnapshot,
 } from '../lib/exchanges/blofinDemoApi'
+import { useI18n } from '../lib/i18n'
 
 interface DemoTradingSheetProps {
   open: boolean
@@ -87,6 +88,7 @@ export function DemoTradingSheet({
   onRequireLogin,
   layer = 72,
 }: DemoTradingSheetProps) {
+  const { t, lang } = useI18n()
   const { prices, ensureTicker } = useMarket()
   const demo = useDemoTrading(prices)
   const [mode, setMode] = useState<DemoMode>('local')
@@ -134,9 +136,17 @@ export function DemoTradingSheet({
     if (!open) return
     const liquidated = settleRef.current(prices)
     for (const trade of liquidated) {
-      pushToast(`강제청산 · ${baseOf(trade.instId)} ${trade.side === 'long' ? '롱' : '숏'} ${trade.leverage}x · ${signedUsdt(trade.pnl)}`, 'error')
+      pushToast(
+        t('demo.toastLiquidated', {
+          symbol: baseOf(trade.instId),
+          side: trade.side === 'long' ? t('common.long') : t('common.short'),
+          leverage: trade.leverage,
+          pnl: signedUsdt(trade.pnl),
+        }),
+        'error',
+      )
     }
-  }, [open, prices])
+  }, [open, prices, t])
 
   const ticker = prices[instId]
   const price = ticker?.last
@@ -214,7 +224,7 @@ export function DemoTradingSheet({
     setSecretKey('')
     setPassphrase('')
     setConnection(result.connection ?? { connected: true, keyLabel: null, uid: null, updatedAt: null })
-    pushToast('블로핀 데모 API를 연결했어요', 'success')
+    pushToast(t('demo.toastConnected'), 'success')
     void refreshDemoAccount()
   }
 
@@ -228,7 +238,7 @@ export function DemoTradingSheet({
     }
     setConnection({ connected: false, keyLabel: null, uid: null, updatedAt: null })
     setSnapshot(null)
-    pushToast('블로핀 데모 API 연결을 해제했습니다')
+    pushToast(t('demo.toastDisconnected'))
   }
 
   const submitOrder = async (side: 'long' | 'short') => {
@@ -241,19 +251,19 @@ export function DemoTradingSheet({
       pushToast(demoErrorMessage('bad_price'), 'error')
       return
     }
-    const sideKo = side === 'long' ? '롱' : '숏'
+    const sideKo = side === 'long' ? t('common.long') : t('common.short')
     if (mode === 'local') {
       const result = demo.open({ instId, side, leverage, margin: marginNumber, price })
       if (result.error || !result.position) {
         pushToast(demoErrorMessage(result.error ?? 'bad_price'), 'error')
         return
       }
-      pushToast(`${baseOf(instId)} ${sideKo} ${leverage}x · ${fmtUsdt(marginNumber)} USDT 진입`, 'success')
+      pushToast(t('demo.toastEntered', { symbol: baseOf(instId), side: sideKo, leverage, margin: fmtUsdt(marginNumber) }), 'success')
       return
     }
     // BloFin 데모 계정 — 서버가 실제 데모 API 로 시장가 주문
     if (!connection?.connected) {
-      pushToast('먼저 블로핀 데모 API를 연결해 주세요', 'error')
+      pushToast(t('demo.toastNeedConnect'), 'error')
       return
     }
     setBusy(true)
@@ -268,7 +278,7 @@ export function DemoTradingSheet({
       pushToast(bloFinDemoErrorMessage(result.error ?? 'NETWORK'), 'error')
       return
     }
-    pushToast(`블로핀 데모 ${sideKo} 주문 · ${result.order.contracts}계약`, 'success')
+    pushToast(t('demo.toastBlofinOrder', { side: sideKo, contracts: result.order.contracts }), 'success')
     await refreshDemoAccount()
   }
 
@@ -280,7 +290,7 @@ export function DemoTradingSheet({
     }
     const closed = demo.close(position.id, live)
     if (!closed) return
-    pushToast(`청산 완료 · ${signedUsdt(closed.pnl)} (${closed.roiPct > 0 ? '+' : ''}${closed.roiPct.toFixed(2)}%)`, closed.pnl >= 0 ? 'success' : 'info')
+    pushToast(t('demo.toastClosed', { pnl: signedUsdt(closed.pnl), roi: `${closed.roiPct > 0 ? '+' : ''}${closed.roiPct.toFixed(2)}` }), closed.pnl >= 0 ? 'success' : 'info')
   }
 
   const closeBloFin = async (position: BloFinSummaryPosition) => {
@@ -292,13 +302,13 @@ export function DemoTradingSheet({
       pushToast(bloFinDemoErrorMessage(result.error), 'error')
       return
     }
-    pushToast(`${baseOf(position.instId)} 포지션을 청산했어요`, 'success')
+    pushToast(t('demo.toastPositionClosed', { symbol: baseOf(position.instId) }), 'success')
     await refreshDemoAccount()
   }
 
   const resetLocal = () => {
     demo.reset()
-    pushToast(`데모 지갑을 ${fmtUsdt(DEMO_START_BALANCE, 0)} USDT 로 초기화했어요`)
+    pushToast(t('demo.toastReset', { seed: fmtUsdt(DEMO_START_BALANCE, 0) }))
   }
 
   const setMarginPercent = (pct: number) => {
@@ -311,15 +321,15 @@ export function DemoTradingSheet({
 
   return (
     <>
-      <Sheet open={open} title="데모 트레이딩 연습장" onClose={onClose} layer={layer} bodyClassName="demo-sheet-body">
+      <Sheet open={open} title={t('demo.sheetTitle')} onClose={onClose} layer={layer} bodyClassName="demo-sheet-body">
         <div className="demo-sheet" data-demo-sheet>
           <Segmented<DemoMode>
-            label="데모 트레이딩 모드"
+            label={t('demo.modeAria')}
             value={mode}
             onChange={setMode}
             options={[
-              { value: 'local', label: '가상 연습장' },
-              { value: 'blofin', label: 'BloFin 데모 계정' },
+              { value: 'local', label: t('demo.modeLocal') },
+              { value: 'blofin', label: t('demo.modeBlofin') },
             ]}
           />
 
@@ -329,32 +339,32 @@ export function DemoTradingSheet({
                 <header className="demo-hero-head">
                   <span className="demo-hero-kicker">
                     <FlaskConical size={12} strokeWidth={2.3} aria-hidden="true" />
-                    가상 데모 지갑 · 실제 돈 0원
+                    {t('demo.walletCaption')}
                   </span>
                   <button type="button" className="demo-reset" data-demo-reset onClick={resetLocal}>
                     <RotateCcw size={11} strokeWidth={2.4} aria-hidden="true" />
-                    초기화
+                    {t('demo.reset')}
                   </button>
                 </header>
                 <div className="demo-hero-total">
-                  <span>총 자산</span>
+                  <span>{t('demo.totalAssets')}</span>
                   <b className="num" data-demo-equity>
                     {fmtUsdt(demo.equity)} <small>USDT</small>
                   </b>
                 </div>
                 <div className="demo-hero-stats">
                   <div>
-                    <span>가용 잔고</span>
+                    <span>{t('demo.available')}</span>
                     <b className="num" data-demo-balance>{fmtUsdt(demo.account.balance)}</b>
                   </div>
                   <div>
-                    <span>미실현 손익</span>
+                    <span>{t('demo.unrealized')}</span>
                     <b className={cn('num', demo.openPnl > 0 ? 'up' : demo.openPnl < 0 ? 'down' : '')} data-demo-open-pnl>
                       {signedUsdt(demo.openPnl)}
                     </b>
                   </div>
                   <div>
-                    <span>청산 승률</span>
+                    <span>{t('demo.winRate')}</span>
                     <b className="num" data-demo-winrate>
                       {demo.stats.winRate === null ? '—' : `${demo.stats.winRate}%`}
                     </b>
@@ -372,14 +382,14 @@ export function DemoTradingSheet({
                 >
                   <span className="demo-symbol-main">
                     <b>{baseOf(instId)}</b>
-                    {meta.nameKo ? <span>{meta.nameKo}</span> : null}
+                    {meta.nameKo && lang === 'ko' ? <span>{meta.nameKo}</span> : null}
                   </span>
                   <span className="demo-symbol-price num">
                     {price !== undefined ? fmtPrice(price, precision) : '—'}
                     {ticker ? <em className={cn(priceTone)}> {fmtPct(ticker.changePct)}</em> : null}
                   </span>
                 </button>
-                <div className="demo-quick-syms" role="group" aria-label="빠른 종목">
+                <div className="demo-quick-syms" role="group" aria-label={t('demo.quickSymbolsAria')}>
                   {BASE_SYMBOLS.map((s) => (
                     <button
                       key={s.instId}
@@ -388,7 +398,7 @@ export function DemoTradingSheet({
                       data-demo-quick={s.base}
                       onClick={() => setInstId(s.instId)}
                     >
-                      {s.nameKo ?? s.base}
+                      {lang === 'ko' ? (s.nameKo ?? s.base) : s.base}
                     </button>
                   ))}
                 </div>
@@ -397,10 +407,10 @@ export function DemoTradingSheet({
               {/* 주문 폼 */}
               <section className="demo-order" data-demo-order>
                 <div className="demo-field-head">
-                  <span>레버리지</span>
+                  <span>{t('demo.leverage')}</span>
                   <b className="num">{leverage}x</b>
                 </div>
-                <div className="demo-lev-row" role="group" aria-label="레버리지 선택">
+                <div className="demo-lev-row" role="group" aria-label={t('demo.leverageAria')}>
                   {DEMO_LEVERAGES.map((lev) => (
                     <button
                       key={lev}
@@ -416,8 +426,8 @@ export function DemoTradingSheet({
                 </div>
 
                 <div className="demo-field-head">
-                  <span>증거금 (USDT)</span>
-                  <span className="demo-field-hint num">최소 {DEMO_MIN_MARGIN} · 최대 {fmtUsdt(demo.account.balance, 0)}</span>
+                  <span>{t('demo.margin')}</span>
+                  <span className="demo-field-hint num">{t('demo.marginHint', { min: DEMO_MIN_MARGIN, max: fmtUsdt(demo.account.balance, 0) })}</span>
                 </div>
                 <div className="demo-margin-row">
                   <input
@@ -428,10 +438,10 @@ export function DemoTradingSheet({
                     min={DEMO_MIN_MARGIN}
                     step={10}
                     value={marginInput}
-                    aria-label="데모 증거금 USDT"
+                    aria-label={t('demo.marginAria')}
                     onChange={(event) => setMarginInput(event.target.value)}
                   />
-                  <div className="demo-pct-row" role="group" aria-label="증거금 비율">
+                  <div className="demo-pct-row" role="group" aria-label={t('demo.marginPctAria')}>
                     {[10, 25, 50, 100].map((pct) => (
                       <button
                         key={pct}
@@ -440,21 +450,25 @@ export function DemoTradingSheet({
                         data-demo-pct={pct}
                         onClick={() => setMarginPercent(pct)}
                       >
-                        {pct === 100 ? '최대' : `${pct}%`}
+                        {pct === 100 ? t('demo.max') : `${pct}%`}
                       </button>
                     ))}
                   </div>
                 </div>
                 <p className="demo-notional num">
-                  주문 금액 <b>{fmtUsdt(notional)} USDT</b>
-                  {qty !== null ? <> · 수량 <b>{qty.toLocaleString('en-US', { maximumFractionDigits: 5 })} {baseOf(instId)}</b></> : null}
+                  {t('demo.orderAmount')} <b>{fmtUsdt(notional)} USDT</b>
+                  {qty !== null ? <> · {t('demo.qty')} <b>{qty.toLocaleString('en-US', { maximumFractionDigits: 5 })} {baseOf(instId)}</b></> : null}
                 </p>
               </section>
 
               {initialSide ? (
                 <p className="demo-suggest-note" data-demo-suggest-note>
-                  {initialSide === 'long' ? '오를 것 같다고 골랐어요' : '내릴 것 같다고 골랐어요'} · 금액을 확인하고 아래{' '}
-                  {initialSide === 'long' ? '롱' : '숏'} 버튼을 누르세요
+                  {initialSide === 'long'
+                    ? (lang === 'ko' ? '오를 것 같다고 골랐어요' : t('demo.suggestLong'))
+                    : (lang === 'ko' ? '내릴 것 같다고 골랐어요' : t('demo.suggestShort'))}
+                  {lang === 'ko'
+                    ? ` · 금액을 확인하고 아래 ${initialSide === 'long' ? '롱' : '숏'} 버튼을 누르세요`
+                    : t('demo.suggestTail', { side: initialSide === 'long' ? t('common.long') : t('common.short') })}
                 </p>
               ) : null}
               <div className="demo-action-row">
@@ -466,8 +480,8 @@ export function DemoTradingSheet({
                   disabled={!price}
                   onClick={() => void submitOrder('long')}
                 >
-                  <span>롱</span>
-                  <em>{price ? `진입 ${fmtPrice(price, precision)}` : '시세 대기'}</em>
+                  <span>{t('common.long')}</span>
+                  <em>{price ? t('demo.entryPrice', { price: fmtPrice(price, precision) }) : t('demo.priceWaiting')}</em>
                 </button>
                 <button
                   type="button"
@@ -477,18 +491,18 @@ export function DemoTradingSheet({
                   disabled={!price}
                   onClick={() => void submitOrder('short')}
                 >
-                  <span>숏</span>
-                  <em>{price ? `진입 ${fmtPrice(price, precision)}` : '시세 대기'}</em>
+                  <span>{t('common.short')}</span>
+                  <em>{price ? t('demo.entryPrice', { price: fmtPrice(price, precision) }) : t('demo.priceWaiting')}</em>
                 </button>
               </div>
 
               {/* 열린 포지션 */}
               <div className="demo-sec-head">
-                <h3>열린 포지션</h3>
+                <h3>{t('demo.openPositions')}</h3>
                 <span className="num">{demo.positions.length}</span>
               </div>
               {demo.positions.length === 0 ? (
-                <p className="demo-empty" data-demo-pos-empty>아직 열린 연습 포지션이 없어요 · 위에서 롱/숏을 눌러 바로 시작</p>
+                <p className="demo-empty" data-demo-pos-empty>{t('demo.emptyPositions')}</p>
               ) : (
                 <ul className="demo-pos-list" data-demo-pos-list>
                   {demo.positions.map((position) => (
@@ -506,17 +520,17 @@ export function DemoTradingSheet({
               {demo.account.history.length > 0 ? (
                 <div className="demo-history" data-demo-history>
                   <div className="demo-sec-head">
-                    <h3>최근 청산</h3>
-                    <span className="num">{demo.account.history.length}건</span>
+                    <h3>{t('demo.recentClosed')}</h3>
+                    <span className="num">{t('demo.countUnit', { count: demo.account.history.length })}</span>
                   </div>
                   <ul className="demo-hist-list">
                     {demo.account.history.slice(0, 5).map((trade) => (
                       <li key={`${trade.id}-${trade.closedAt}`} className="demo-hist-row">
                         <span className="demo-hist-main">
                           <b>{baseOf(trade.instId)}</b>
-                          <span className={cn('bfb-side', trade.side)}>{trade.side === 'long' ? '롱' : '숏'}</span>
+                          <span className={cn('bfb-side', trade.side)}>{trade.side === 'long' ? t('common.long') : t('common.short')}</span>
                           <span className="num">{trade.leverage}x</span>
-                          <span className="demo-hist-reason">{demoCloseReasonLabel(trade.reason)}</span>
+                          <span className="demo-hist-reason">{demoCloseReasonLabel(trade.reason, lang)}</span>
                         </span>
                         <span className="demo-hist-right num">
                           <b className={cn(trade.pnl > 0 ? 'up' : trade.pnl < 0 ? 'down' : '')}>{signedUsdt(trade.pnl)}</b>
@@ -530,7 +544,7 @@ export function DemoTradingSheet({
 
               <p className="demo-note">
                 <ShieldCheck size={12} strokeWidth={2.1} aria-hidden="true" />
-                가상 {fmtUsdt(DEMO_START_BALANCE, 0)} USDT 로 OKX 실시간 시세 기준 연습합니다 · 실제 돈·포인트와 무관하며 이 기기에만 저장돼요.
+                {t('demo.footnote', { seed: fmtUsdt(DEMO_START_BALANCE, 0) })}
               </p>
             </>
           ) : (
@@ -541,19 +555,19 @@ export function DemoTradingSheet({
                   <span className="demo-bf-icon" aria-hidden="true">
                     <Link2 size={20} strokeWidth={1.9} />
                   </span>
-                  <b>디스코드 로그인이 필요해요</b>
-                  <span>로그인 후 블로핀 데모 트레이딩 API 키를 연결하면 실제 BloFin 데모 계좌로 주문을 연습할 수 있어요.</span>
+                  <b>{t('demo.loginNeeded')}</b>
+                  <span>{t('demo.loginNeededBody')}</span>
                   <button type="button" className="primary-btn" data-demo-login onClick={() => onRequireLogin?.()}>
-                    디스코드로 로그인
+                    {t('demo.loginDiscord')}
                   </button>
                 </div>
               ) : !connectionChecked || (syncing && !connection) ? (
-                <p className="demo-empty">블로핀 데모 API 연결 상태를 확인하는 중…</p>
+                <p className="demo-empty">{t('demo.blofinChecking')}</p>
               ) : !connection?.connected ? (
                 <div className="demo-connect" data-demo-connect>
                   <div className="demo-connect-head">
-                    <b>블로핀 데모 API 연결</b>
-                    <span>블로핀 데모 트레이딩 페이지에서 발급한 API Key · Secret · Passphrase 를 입력하세요. 키는 암호화되어 서버에만 보관됩니다.</span>
+                    <b>{t('demo.blofinConnectTitle')}</b>
+                    <span>{t('demo.blofinConnectBody')}</span>
                   </div>
                   <div className="field">
                     <label className="field-label" htmlFor="demo-bf-key">API Key</label>
@@ -600,9 +614,9 @@ export function DemoTradingSheet({
                     disabled={connecting || apiKey.trim().length < 8 || secretKey.trim().length < 8 || !passphrase}
                     onClick={() => void doConnect()}
                   >
-                    {connecting ? '확인 중…' : '블로핀 데모 API 연결'}
+                    {connecting ? t('demo.checking') : t('demo.blofinConnectBtn')}
                   </button>
-                  <p className="demo-note">데모 트레이딩 전용 키만 입력하세요 · 실제 계좌 키는 연결되지 않습니다.</p>
+                  <p className="demo-note">{t('demo.blofinConnectNote')}</p>
                 </div>
               ) : (
                 <>
@@ -610,32 +624,32 @@ export function DemoTradingSheet({
                     <header className="demo-hero-head">
                       <span className="demo-hero-kicker">
                         <FlaskConical size={12} strokeWidth={2.3} aria-hidden="true" />
-                        BloFin 데모 계정 · {connection.keyLabel ?? '연결됨'}
+                        {t('demo.blofinAccount', { label: connection.keyLabel ?? t('demo.linked') })}
                       </span>
                       <button type="button" className="demo-reset" data-demo-bf-refresh onClick={() => void refreshDemoAccount()} disabled={syncing}>
                         <RefreshCw size={11} strokeWidth={2.4} className={syncing ? 'is-spin' : undefined} aria-hidden="true" />
-                        {syncing ? '동기화 중' : '새로고침'}
+                        {syncing ? t('demo.syncing') : t('demo.refresh')}
                       </button>
                     </header>
                     <div className="demo-hero-total">
-                      <span>데모 계정 자산{liveSnapshot?.live ? ' · 실시간' : ''}</span>
+                      <span>{t('demo.demoAssets')}{liveSnapshot?.live ? t('wallet.liveSuffix') : ''}</span>
                       <b className="num" data-demo-bf-equity>
                         {liveSnapshot ? fmtUsdt(liveSnapshot.liveEquity) : '—'} <small>USDT</small>
                       </b>
                     </div>
                     <div className="demo-hero-stats">
                       <div>
-                        <span>가용 잔고</span>
+                        <span>{t('demo.available')}</span>
                         <b className="num" data-demo-bf-available>{liveSnapshot ? fmtUsdt(liveSnapshot.available) : '—'}</b>
                       </div>
                       <div>
-                        <span>미실현 손익</span>
+                        <span>{t('demo.unrealized')}</span>
                         <b className={cn('num', (liveSnapshot?.liveUnrealizedPnl ?? 0) > 0 ? 'up' : (liveSnapshot?.liveUnrealizedPnl ?? 0) < 0 ? 'down' : '')}>
                           {liveSnapshot ? signedUsdt(liveSnapshot.liveUnrealizedPnl) : '—'}
                         </b>
                       </div>
                       <div>
-                        <span>포지션</span>
+                        <span>{t('demo.positionsLabel')}</span>
                         <b className="num">{liveSnapshot?.positions.length ?? 0}</b>
                       </div>
                     </div>
@@ -644,16 +658,16 @@ export function DemoTradingSheet({
                   {/* BloFin 데모 주문 */}
                   <section className="demo-order" data-demo-bf-order>
                     <div className="demo-field-head">
-                      <span>종목</span>
+                      <span>{t('demo.symbolLabel')}</span>
                       <button type="button" className="demo-symbol-link" data-demo-symbol onClick={() => setPickerOpen(true)}>
-                        {baseOf(instId)}{meta.nameKo ? ` · ${meta.nameKo}` : ''} · {price !== undefined ? fmtPrice(price, precision) : '—'}
+                        {baseOf(instId)}{meta.nameKo && lang === 'ko' ? ` · ${meta.nameKo}` : ''} · {price !== undefined ? fmtPrice(price, precision) : '—'}
                       </button>
                     </div>
                     <div className="demo-field-head">
-                      <span>레버리지</span>
+                      <span>{t('demo.leverage')}</span>
                       <b className="num">{leverage}x</b>
                     </div>
-                    <div className="demo-lev-row" role="group" aria-label="레버리지 선택">
+                    <div className="demo-lev-row" role="group" aria-label={t('demo.leverageAria')}>
                       {DEMO_LEVERAGES.map((lev) => (
                         <button
                           key={lev}
@@ -667,8 +681,8 @@ export function DemoTradingSheet({
                       ))}
                     </div>
                     <div className="demo-field-head">
-                      <span>증거금 (USDT)</span>
-                      <span className="demo-field-hint">시장가 · 교차</span>
+                      <span>{t('demo.margin')}</span>
+                      <span className="demo-field-hint">{t('demo.marketCross')}</span>
                     </div>
                     <div className="demo-margin-row">
                       <input
@@ -679,30 +693,30 @@ export function DemoTradingSheet({
                         min={1}
                         step={10}
                         value={marginInput}
-                        aria-label="블로핀 데모 증거금 USDT"
+                        aria-label={t('demo.blofinMarginAria')}
                         onChange={(event) => setMarginInput(event.target.value)}
                       />
                     </div>
                     <p className="demo-notional num">
-                      명목가 <b>{fmtUsdt(notional)} USDT</b> · 주문 금액과 수량은 블로핀 데모 계약 단위로 자동 계산돼요
+                      {t('demo.notional', { value: fmtUsdt(notional) })}
                     </p>
                   </section>
 
                   <div className="demo-action-row">
                     <button type="button" className="demo-side-btn is-long" data-demo-bf-long disabled={busy || !price} onClick={() => void submitOrder('long')}>
-                      <span>롱</span>
-                      <em>{busy ? '주문 중…' : price ? `진입 ${fmtPrice(price, precision)}` : '시세 대기'}</em>
+                      <span>{t('common.long')}</span>
+                      <em>{busy ? t('demo.ordering') : price ? t('demo.entryPrice', { price: fmtPrice(price, precision) }) : t('demo.priceWaiting')}</em>
                     </button>
                     <button type="button" className="demo-side-btn is-short" data-demo-bf-short disabled={busy || !price} onClick={() => void submitOrder('short')}>
-                      <span>숏</span>
-                      <em>{busy ? '주문 중…' : price ? `진입 ${fmtPrice(price, precision)}` : '시세 대기'}</em>
+                      <span>{t('common.short')}</span>
+                      <em>{busy ? t('demo.ordering') : price ? t('demo.entryPrice', { price: fmtPrice(price, precision) }) : t('demo.priceWaiting')}</em>
                     </button>
                   </div>
 
                   {snapshot ? (
                     <ul className="demo-pos-list" data-demo-bf-pos-list>
                       {liveSnapshot && liveSnapshot.positions.length === 0 ? (
-                        <li className="demo-empty">블로핀 데모 계정에 열린 포지션이 없어요</li>
+                        <li className="demo-empty">{t('demo.noBlofinPositions')}</li>
                       ) : null}
                       {liveSnapshot?.positions.map((position) => (
                         <DemoApiPositionRow
@@ -714,15 +728,15 @@ export function DemoTradingSheet({
                       ))}
                     </ul>
                   ) : (
-                    <p className="demo-empty">동기화를 누르면 블로핀 데모 계좌의 잔고·포지션을 불러옵니다</p>
+                    <p className="demo-empty">{t('demo.syncToLoad')}</p>
                   )}
 
                   <button type="button" className="ghost-btn demo-disconnect" data-demo-disconnect onClick={() => void doDisconnect()} disabled={connecting}>
-                    연결 해제
+                    {t('demo.disconnect')}
                   </button>
                   <p className="demo-note">
                     <ShieldCheck size={12} strokeWidth={2.1} aria-hidden="true" />
-                    블로핀 데모 트레이딩(가상 자금) 계좌만 사용합니다 · 키는 AES-256-GCM 암호문으로 서버에만 저장돼요.
+                    {t('demo.blofinFoot')}
                   </p>
                 </>
               )}
@@ -752,6 +766,7 @@ function DemoLocalPositionRow({
   price: number | undefined
   onClose: () => void
 }) {
+  const { t } = useI18n()
   const metrics = demoPositionPnl(position, price)
   const liq = demoLiquidationPrice(position.entry, position.side, position.leverage)
   const roi = metrics.roiPct
@@ -762,19 +777,19 @@ function DemoLocalPositionRow({
     <li className="demo-pos" data-demo-position>
       <div className="demo-pos-top">
         <span className="demo-pos-inst">{baseOf(position.instId)}</span>
-        <span className={cn('bfb-side', position.side)}>{position.side === 'long' ? '롱' : '숏'}</span>
+        <span className={cn('bfb-side', position.side)}>{position.side === 'long' ? t('common.long') : t('common.short')}</span>
         <span className="demo-pos-lev num">{position.leverage}x</span>
         <span className={cn('demo-pos-roi num', roiTone)}>{roi === null ? '—' : `${roi > 0 ? '+' : ''}${roi.toFixed(2)}%`}</span>
         <button type="button" className="demo-close-btn" data-demo-close onClick={onClose} disabled={!price}>
           <X size={12} strokeWidth={2.4} aria-hidden="true" />
-          청산
+          {t('demo.closeBtn')}
         </button>
       </div>
       <div className="demo-pos-sub num">
         <span className={cn(roiTone)}>{signedUsdt(pnl)}</span>
-        <span>진입 {fmtPrice(position.entry, precision)}</span>
-        <span>청산가 {fmtPrice(liq, precision)}</span>
-        <span>증거금 {fmtUsdt(position.margin)}</span>
+        <span>{t('demo.entryShort', { value: fmtPrice(position.entry, precision) })}</span>
+        <span>{t('demo.liqPrice', { value: fmtPrice(liq, precision) })}</span>
+        <span>{t('demo.marginTag', { value: fmtUsdt(position.margin) })}</span>
       </div>
     </li>
   )
@@ -791,6 +806,7 @@ function DemoApiPositionRow({
   busy: boolean
   onClose: () => void
 }) {
+  const { t } = useI18n()
   const roi = position.liveRoi ?? position.unrealizedPnlRatio
   const pnl = position.livePnl
   const roiTone = (roi ?? 0) > 0 ? 'up' : (roi ?? 0) < 0 ? 'down' : ''
@@ -799,19 +815,19 @@ function DemoApiPositionRow({
     <li className="demo-pos" data-demo-bf-position>
       <div className="demo-pos-top">
         <span className="demo-pos-inst">{position.instId}</span>
-        <span className={cn('bfb-side', position.side)}>{position.side === 'long' ? '롱' : '숏'}</span>
+        <span className={cn('bfb-side', position.side)}>{position.side === 'long' ? t('common.long') : t('common.short')}</span>
         <span className="demo-pos-lev num">{position.leverage}x</span>
         <span className={cn('demo-pos-roi num', roiTone)}>{formatPnlPercent(roi)}</span>
         <button type="button" className="demo-close-btn" data-demo-bf-close onClick={onClose} disabled={busy}>
           <X size={12} strokeWidth={2.4} aria-hidden="true" />
-          청산
+          {t('demo.closeBtn')}
         </button>
       </div>
       <div className="demo-pos-sub num">
         <span className={cn(pnlTone)}>{formatSignedUsdt(pnl)}</span>
-        <span>진입 {position.entryPrice ?? '—'}</span>
-        <span>청산가 {position.liquidationPrice ?? '—'}</span>
-        <span>증거금 {position.margin ?? '—'}</span>
+        <span>{t('demo.entryShort', { value: position.entryPrice ?? '—' })}</span>
+        <span>{t('demo.liqPrice', { value: position.liquidationPrice ?? '—' })}</span>
+        <span>{t('demo.marginTag', { value: position.margin ?? '—' })}</span>
       </div>
     </li>
   )

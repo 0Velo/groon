@@ -1,4 +1,5 @@
 import { cn } from '../lib/format'
+import { useI18n } from '../lib/i18n'
 
 /** Groon v0.10.4 — 5탭: 피드 · 예측 · 차트 · 지갑 · 설정 (지갑/설정 분리). */
 export type Tab = 'chat' | 'predict' | 'chart' | 'wallet' | 'settings'
@@ -38,12 +39,14 @@ const ICON = {
   ),
 } as const
 
-const TABS: { key: Tab; label: string; icon: keyof typeof ICON }[] = [
-  { key: 'chat', label: '피드', icon: 'chat' },
-  { key: 'predict', label: '예측', icon: 'predict' },
-  { key: 'chart', label: '차트', icon: 'chart' },
-  { key: 'wallet', label: '지갑', icon: 'wallet' },
-  { key: 'settings', label: '설정', icon: 'settings' },
+/* v0.16.7 — 라벨은 i18n 사전의 키로 두고, 렌더 시점의 언어로 번역한다.
+ * label 은 v0.10.4 한국어 원문 보존용(기존 테스트·추적). */
+const TABS: { key: Tab; label: string; labelKey: string; icon: keyof typeof ICON }[] = [
+  { key: 'chat', label: '피드', labelKey: 'tab.feed', icon: 'chat' },
+  { key: 'predict', label: '예측', labelKey: 'tab.predict', icon: 'predict' },
+  { key: 'chart', label: '차트', labelKey: 'tab.chart', icon: 'chart' },
+  { key: 'wallet', label: '지갑', labelKey: 'tab.wallet', icon: 'wallet' },
+  { key: 'settings', label: '설정', labelKey: 'tab.settings', icon: 'settings' },
 ]
 
 interface TabBarProps {
@@ -52,8 +55,9 @@ interface TabBarProps {
 }
 
 export function TabBar({ tab, onChange }: TabBarProps) {
+  const { t } = useI18n()
   return (
-    <nav className="tabbar" aria-label="화면 전환" data-tabbar-tabs={TABS.length}>
+    <nav className="tabbar" aria-label={t('tab.navAria')} data-tabbar-tabs={TABS.length}>
       {TABS.map((item) => (
         <button
           key={item.key}
@@ -66,7 +70,7 @@ export function TabBar({ tab, onChange }: TabBarProps) {
           <span className="tab-icon" aria-hidden="true">
             {ICON[item.icon]}
           </span>
-          <span className="tab-label">{item.label}</span>
+          <span className="tab-label">{t(item.labelKey)}</span>
         </button>
       ))}
     </nav>

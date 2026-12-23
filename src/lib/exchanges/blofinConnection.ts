@@ -7,6 +7,7 @@
  */
 import { supabase } from '../supabase'
 import { parseBloFinSyncSnapshot, type BloFinSyncSnapshot } from './blofin'
+import { t, type Lang } from '../i18n'
 
 export type ExchangeConnectionState = 'unlinked' | 'connected' | 'disconnected'
 
@@ -45,8 +46,9 @@ export function connectionStateOf(connection: ExchangeConnection | null | undefi
   return 'unlinked'
 }
 
-export function connectionStatusLabel(connection: ExchangeConnection | null | undefined): string {
-  return CONNECTION_STATUS_LABEL[connectionStateOf(connection)]
+export function connectionStatusLabel(connection: ExchangeConnection | null | undefined, lang: Lang = 'ko'): string {
+  const state = connectionStateOf(connection)
+  return t(state === 'connected' ? 'conn.connected' : state === 'disconnected' ? 'conn.disconnected' : 'conn.unlinked', undefined, lang)
 }
 
 function timeOf(value: unknown): number | null {

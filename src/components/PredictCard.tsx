@@ -22,6 +22,7 @@ import {
 
 import { autoLiveOf, autoPctText, autoLiveParts } from '../lib/autoMarket'
 import { PredictMiniChart } from './PredictMiniChart'
+import { useI18n, t as tLang, type Lang } from '../lib/i18n'
 
 interface PredictCardProps {
   prediction: Prediction
@@ -49,9 +50,9 @@ interface PredictCardProps {
   onResolve: (prediction: Prediction, outcome: Side | 'canceled') => void
 }
 
-function countdown(closesAt: number, now: number): { text: string; urgent: boolean; closed: boolean } {
+function countdown(closesAt: number, now: number, lang: Lang = 'ko'): { text: string; urgent: boolean; closed: boolean } {
   const left = closesAt - now
-  if (left <= 0) return { text: '마감', urgent: false, closed: true }
+  if (left <= 0) return { text: tLang('pcard.closed', undefined, lang), urgent: false, closed: true }
   const totalMinutes = Math.floor(left / 60_000)
   if (totalMinutes < 60) {
     const seconds = Math.floor((left % 60_000) / 1000)
@@ -59,10 +60,10 @@ function countdown(closesAt: number, now: number): { text: string; urgent: boole
   }
   const hours = Math.floor(totalMinutes / 60)
   if (hours < 24) {
-    return { text: `${hours}시간 ${totalMinutes % 60}분 남음`, urgent: false, closed: false }
+    return { text: tLang('pcard.timeLeftHours', { hours, mins: totalMinutes % 60 }, lang), urgent: false, closed: false }
   }
   const days = Math.floor(hours / 24)
-  return { text: `${days}일 ${hours % 24}시간 남음`, urgent: false, closed: false }
+  return { text: tLang('pcard.timeLeftDays', { days, hours: hours % 24 }, lang), urgent: false, closed: false }
 }
 
 function fmtTime(ts: number): string {
@@ -71,11 +72,11 @@ function fmtTime(ts: number): string {
   return `${date.getMonth() + 1}.${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-function timeAgoShort(ts: number, now: number): string {
+function timeAgoShort(ts: number, now: number, lang: Lang = 'ko'): string {
   const min = Math.max(0, Math.floor((now - ts) / 60_000))
-  if (min < 1) return '방금'
-  if (min < 60) return `${min}분 전`
-  return `${Math.floor(min / 60)}시간 전`
+  if (min < 1) return tLang('pcard.justNow', undefined, lang)
+  if (min < 60) return tLang('pcard.minAgo', { min }, lang)
+  return tLang('pcard.hourAgo', { hour: Math.floor(min / 60) }, lang)
 }
 
 export function PredictCard({
@@ -94,6 +95,7 @@ export function PredictCard({
   onBet,
   onResolve,
 }: PredictCardProps) {
+  const { t, lang } = useI18n()
   // 금액: 고정 칩(amount) 하나, 또는 '직접 입력'(customText) 하나.
   const [chipAmount, setChipAmount] = useState(AMOUNT_CHIPS[1])
   // null 이면 고정 칩 모드, 문자열이면 직접 입력 모드(빈 문자열 = 아직 안 적음).
@@ -109,7 +111,7 @@ export function PredictCard({
   const BIG_AMOUNT = 10_000
   const [armed, setArmed] = useState<{ side: Side; until: number } | null>(null)
   const percent = yesPercent(prediction)
-  const clock = countdown(prediction.closesAt, now)
+  const clock = countdown(prediction.closesAt, now, lang)
   const open = prediction.status === 'open' && !clock.closed
   const locked = prediction.status === 'locked' || (prediction.status === 'open' && clock.closed)
   const resolved = prediction.status === 'resolved'
@@ -118,7 +120,7 @@ export function PredictCard({
   const auto = isAutoPrediction(prediction)
   // 5분·15분 업다운 마켓은 시안 v2 처럼 '위/아래'로 표기한다.
   const updown = prediction.autoKind === 'updown5' || prediction.autoKind === 'updown15'
-  const sideName = (side: Side) => (updown ? (side === 'yes' ? '위' : '아래') : side === 'yes' ? prediction.yesLabel : prediction.noLabel)
+  const sideName = (side: Side) => (updown ? (side === 'yes' ? t('pcard.up') : t('pcard.down')) : side === 'yes' ? prediction.yesLabel : prediction.noLabel)
   const feePct = Math.round((prediction.feeBps / 100) * 10) / 10
   // 하우스 풀 — 한쪽 풀만 있으면 반대편에 소액 시드(25%)가 깔린 상태로 본다.
   const houseOn = houseSeedBps !== null && houseSeedBps !== undefined
@@ -144,9 +146,9 @@ export function PredictCard({
   const multLabel = (side: Side) => {
     // 금액이 아직 하한(100P)에 못 미치면 배당은 계산하지 않는다 — '×0.00' 대신 '—'.
     if (amount < MIN_AMOUNT) return '—'
-    if (total <= 0) return '첫 베팅'
+    if (total <= 0) return t('pcard.firstBet')
     const base = `×${multOf(side).toFixed(2)}`
-    return reverse === side ? `역배 ${base}` : base
+    return reverse === side ? t('pcard.reverse', { base }) : base
   }
   // 잔액보다 큰 금액은 아예 누를 수 없게 (보유 P가 모자란데 걸리는 것처럼 보이지 않도록).
   const short = walletPoints !== null && amount > walletPoints
@@ -223,14 +225,14 @@ export function PredictCard({
           <h3 className="pred-question">{prediction.title}</h3>
         </div>
         <span className={cn('pred-clock countdown num', clock.urgent && 'is-urgent', clock.closed && 'is-closed')}>
-          {resolved ? '정산 완료' : canceled ? '취소됨' : locked ? '마감' : clock.text}
+          {resolved ? t('pcard.settled') : canceled ? t('pcard.canceled') : locked ? t('pcard.closed') : clock.text}
         </span>
       </div>
       <div className="pred-tags">
         <span className="pred-cat">{predictionLabel(prediction)}</span>
         {auto ? (
           <span className="pred-auto" title={autoSettleHint(prediction)}>
-            자동 정산
+            {t('pcard.autoSettle')}
           </span>
         ) : null}
         {prediction.description ? <span className="pred-desc-inline">{prediction.description.replace(/`/g, '')}</span> : null}
@@ -246,7 +248,7 @@ export function PredictCard({
                   <div className="pp-base num">{liveParts.line}</div>
                 </div>
                 <div className="pp-col right">
-                  <div className="pp-lbl">현재가</div>
+                  <div className="pp-lbl">{t('pcard.currentPrice')}</div>
                   <div className={cn('pp-now num', autoLive.tone)}>{liveParts.live}</div>
                   <div className={cn('pp-diff num', autoLive.tone)}>{autoPctText(autoLive)}</div>
                 </div>
@@ -267,7 +269,7 @@ export function PredictCard({
                 <span className="pred-live-label">{autoLive.lineLabel}</span>
                 <b className="num">{liveParts.line}</b>
               </span>
-              <span className="pred-live-pct">시세 연결 중…</span>
+              <span className="pred-live-pct">{t('pcard.liveConnecting')}</span>
             </div>
           )}
         </div>
@@ -277,7 +279,7 @@ export function PredictCard({
         <span className="pred-legend-side up">
           <b>{sideName('yes')}</b> <em className="num">{percent}%</em>
         </span>
-        <span className="pool-total num">판돈 {fmtPoints(total)}P</span>
+        <span className="pool-total num">{t('pcard.pot', { total: fmtPoints(total) })}</span>
         <span className="pred-legend-side pred-legend-side--no down">
           <em className="num">{100 - percent}%</em> <b>{sideName('no')}</b>
         </span>
@@ -288,10 +290,10 @@ export function PredictCard({
       </div>
 
       {houseOn && open ? (
-        <button type="button" className="pool-house" onClick={onOpenHouse} aria-label="하우스 풀 안내 보기">
-          <span className="ph-tag">하우스 풀</span>
+        <button type="button" className="pool-house" onClick={onOpenHouse} aria-label={t('pcard.houseAria')}>
+          <span className="ph-tag">{t('pcard.house')}</span>
           <span className="ph-text">
-            한쪽만 걸리면 {houseSeedPct}% 시드 · 환불 없이 정산
+            {t('pcard.houseText', { pct: houseSeedPct })}
             {housePool ? ` · +${fmtPoints(housePool.amount)}` : ''}
           </span>
           <ChevronRight size={14} strokeWidth={2.2} aria-hidden="true" />
@@ -300,13 +302,13 @@ export function PredictCard({
 
       {bet ? (
         <div className="my-bet pred-mine">
-          <div className="mb-title">내 베팅</div>
+          <div className="mb-title">{t('pcard.myBet')}</div>
           <div className="mb-text num">
             {fmtPoints(bet.amount)} · {sideName(bet.side)}
             {bet.settled ? (
               <span className={cn('pred-mine-result', (bet.payout ?? 0) > bet.amount ? 'is-win' : 'is-lose')}>
                 {' '}
-                {bet.payout && bet.payout > bet.amount ? `정산 +${fmtPoints(bet.payout)}` : bet.payout ? '전액 환불' : '미적중'}
+                {bet.payout && bet.payout > bet.amount ? t('pcard.resultWin', { amount: fmtPoints(bet.payout) }) : bet.payout ? t('pcard.fullRefund') : t('pcard.miss')}
               </span>
             ) : null}
           </div>
@@ -315,14 +317,14 @@ export function PredictCard({
 
       {resolved && prediction.outcome ? (
         <p className="pred-result">
-          결과 · <b>{prediction.outcome === 'yes' ? prediction.yesLabel : prediction.noLabel}</b>
+          {t('pcard.result')} · <b>{prediction.outcome === 'yes' ? prediction.yesLabel : prediction.noLabel}</b>
         </p>
       ) : null}
 
       {open ? (
         <div className="pred-bet">
-          <div className="bet-lbl">베팅 금액</div>
-          <div className="pred-chips presets" role="group" aria-label="베팅 금액">
+          <div className="bet-lbl">{t('pcard.betAmount')}</div>
+          <div className="pred-chips presets" role="group" aria-label={t('pcard.betAmount')}>
             {AMOUNT_CHIPS.filter((chip) => chip !== 500).map((chip) => (
               <button
                 key={chip}
@@ -351,7 +353,7 @@ export function PredictCard({
                 setArmed(null)
               }}
             >
-              전액
+              {t('pcard.allIn')}
             </button>
           </div>
           {customOpen ? (
@@ -366,8 +368,8 @@ export function PredictCard({
                   autoComplete="off"
                   enterKeyHint="done"
                   maxLength={7}
-                  placeholder={`${MIN_AMOUNT} 이상 입력`}
-                  aria-label="직접 입력할 베팅 금액"
+                  placeholder={t('pcard.minInput', { min: MIN_AMOUNT })}
+                  aria-label={t('pcard.customAria')}
                   value={customText ? Number(customText).toLocaleString('ko-KR') : ''}
                   onChange={(event) => {
                     // 숫자만 — 붙여넣은 '3,500P' 도 3500 으로.
@@ -387,14 +389,14 @@ export function PredictCard({
                   type="button"
                   className="pred-custom-max"
                   disabled={maxAmount === null || maxAmount < MIN_AMOUNT}
-                  aria-label={maxAmount === null ? '보유 전액' : `보유 전액 ${fmtPoints(maxAmount)} 넣기`}
+                  aria-label={maxAmount === null ? t('pcard.holdAll') : t('pcard.holdAllAmount', { amount: fmtPoints(maxAmount) })}
                   onClick={() => {
                     if (maxAmount === null) return
                     setCustomText(String(maxAmount))
                     setArmed(null)
                   }}
                 >
-                  최대
+                  {t('pcard.max')}
                 </button>
               </span>
             </div>
@@ -410,13 +412,13 @@ export function PredictCard({
               disabled={busy || short || tooSmall}
               aria-label={
                 armedSide === 'yes'
-                  ? `${fmtPoints(amount)} ${sideName('yes')} 한 번 더 눌러 확정`
+                  ? t('pcard.tapAgainAria', { amount: fmtPoints(amount), side: sideName('yes') })
                   : undefined
               }
               onClick={() => press('yes')}
             >
               <span className="pred-side-label sb-main">
-                {armedSide === 'yes' ? '한 번 더 눌러 확정' : sideName('yes')}
+                {armedSide === 'yes' ? t('pcard.tapAgain') : sideName('yes')}
               </span>
               <span
                 className={cn(
@@ -426,7 +428,7 @@ export function PredictCard({
                   armedSide === 'yes' && 'is-armed',
                 )}
               >
-                {armedSide === 'yes' ? `${armedLeft}초 안에` : multLabel('yes')}
+                {armedSide === 'yes' ? t('pcard.withinSecs', { secs: armedLeft }) : multLabel('yes')}
               </span>
             </button>
             <button
@@ -439,13 +441,13 @@ export function PredictCard({
               disabled={busy || short || tooSmall}
               aria-label={
                 armedSide === 'no'
-                  ? `${fmtPoints(amount)} ${sideName('no')} 한 번 더 눌러 확정`
+                  ? t('pcard.tapAgainAria', { amount: fmtPoints(amount), side: sideName('no') })
                   : undefined
               }
               onClick={() => press('no')}
             >
               <span className="pred-side-label sb-main">
-                {armedSide === 'no' ? '한 번 더 눌러 확정' : sideName('no')}
+                {armedSide === 'no' ? t('pcard.tapAgain') : sideName('no')}
               </span>
               <span
                 className={cn(
@@ -455,46 +457,47 @@ export function PredictCard({
                   armedSide === 'no' && 'is-armed',
                 )}
               >
-                {armedSide === 'no' ? `${armedLeft}초 안에` : multLabel('no')}
+                {armedSide === 'no' ? t('pcard.withinSecs', { secs: armedLeft }) : multLabel('no')}
               </span>
             </button>
           </div>
           <div className="pred-foot">
-            <span>파리뮤추얼 · 수수료 {feePct}%</span>
-            <span className="num">{fmtTime(prediction.closesAt)} 마감</span>
+            <span>{t('pcard.footer', { fee: feePct })}</span>
+            <span className="num">{t('pcard.closesAt', { time: fmtTime(prediction.closesAt) })}</span>
           </div>
           <p className={cn('pred-hint', (short || tooSmall) && 'is-short', armedSide && 'is-armed')}>
             {!canBet
-              ? '로그인하면 P로 베팅할 수 있어요'
+              ? t('pcard.hintLogin')
               : short
-                ? `잔액이 부족해요 · 보유 ${fmtPoints(walletPoints ?? 0)}`
+                ? t('pcard.hintShort', { points: fmtPoints(walletPoints ?? 0) })
                 : tooSmall
-                  ? `${MIN_AMOUNT.toLocaleString('ko-KR')}P부터 걸 수 있어요`
+                  ? t('pcard.hintMin', { min: MIN_AMOUNT.toLocaleString('ko-KR') })
                   : armedSide
-                    ? `${fmtPoints(amount)}는 큰 금액이에요 · 한 번 더 누르면 확정돼요`
-                    : `${amount.toLocaleString('ko-KR')}P 걸면 성공 시 ${fmtPoints(
-                        houseOn
-                          ? Math.max(
-                              effectivePayout(prediction, 'yes', amount, houseSeedBps),
-                              effectivePayout(prediction, 'no', amount, houseSeedBps),
-                            )
-                          : Math.max(expectedPayout(prediction, 'yes', amount), expectedPayout(prediction, 'no', amount)),
-                      )} (수수료 ${feePct}% 반영${
-                        houseOn && (houseAppliesTo(prediction, 'yes') || houseAppliesTo(prediction, 'no'))
-                          ? ' · 하우스 풀 포함'
-                          : ''
-                      })`}
+                    ? t('pcard.hintArmed', { amount: fmtPoints(amount) })
+                    : t('pcard.hintPayout', {
+                        amount: amount.toLocaleString('ko-KR'),
+                        payout: fmtPoints(
+                          houseOn
+                            ? Math.max(
+                                effectivePayout(prediction, 'yes', amount, houseSeedBps),
+                                effectivePayout(prediction, 'no', amount, houseSeedBps),
+                              )
+                            : Math.max(expectedPayout(prediction, 'yes', amount), expectedPayout(prediction, 'no', amount)),
+                        ),
+                        fee: feePct,
+                        house: houseOn && (houseAppliesTo(prediction, 'yes') || houseAppliesTo(prediction, 'no')) ? t('pcard.houseIncluded') : '',
+                      })}
           </p>
         </div>
       ) : null}
 
       {open ? (
-        <div className="live-join" aria-label="실시간 참여">
+        <div className="live-join" aria-label={t('pcard.liveJoinAria')}>
           <div className="lj-head">
-            <span className="lj-title">실시간 참여</span>
+            <span className="lj-title">{t('pcard.liveJoin')}</span>
             <span className="lj-live">
               <span className="live-dot" aria-hidden="true" />
-              실시간
+              {t('pcard.live')}
             </span>
           </div>
           <div className="lj-list">
@@ -514,11 +517,11 @@ export function PredictCard({
                     </span>
                     <span className="lj-amt num">{fmtPoints(row.amount)}</span>
                   </span>
-                  <em className="lj-time num">{timeAgoShort(row.createdAt, now)}</em>
+                  <em className="lj-time num">{timeAgoShort(row.createdAt, now, lang)}</em>
                 </div>
               ))
             ) : (
-              <div className="lj-empty">아직 참여 기록이 없어요 · 첫 베팅을 걸어보세요</div>
+              <div className="lj-empty">{t('pcard.noJoins')}</div>
             )}
           </div>
         </div>
@@ -526,7 +529,7 @@ export function PredictCard({
 
       {locked && !resolved ? (
         <p className="pred-hint">
-          {auto ? '마감됐어요. 곧 자동으로 정산돼요.' : '베팅이 마감됐어요. 운영자가 결과를 정산합니다.'}
+          {auto ? t('pcard.lockedAuto') : t('pcard.lockedManual')}
         </p>
       ) : null}
 
@@ -534,8 +537,9 @@ export function PredictCard({
         confirming ? (
           <div className="pred-admin pred-admin--confirm">
             <span className="pred-admin-ask">
-              {confirming === 'canceled' ? '취소' : confirming === 'yes' ? prediction.yesLabel : prediction.noLabel}로
-              정산할까요?
+              {t('pcard.settleAsk', {
+                outcome: confirming === 'canceled' ? t('pcard.cancel') : confirming === 'yes' ? prediction.yesLabel : prediction.noLabel,
+              })}
             </span>
             <button
               type="button"
@@ -546,10 +550,10 @@ export function PredictCard({
                 setConfirming(null)
               }}
             >
-              정산
+              {t('pcard.settle')}
             </button>
             <button type="button" className="pred-admin-btn" onClick={() => setConfirming(null)}>
-              닫기
+              {t('pcard.close')}
             </button>
           </div>
         ) : auto ? (
@@ -561,19 +565,19 @@ export function PredictCard({
               className="pred-admin-btn pred-admin-btn--ghost"
               onClick={() => setConfirming('canceled')}
             >
-              마켓 취소
+              {t('pcard.cancelMarket')}
             </button>
           </div>
         ) : (
           <div className="pred-admin">
             <button type="button" className="pred-admin-btn" onClick={() => setConfirming('yes')}>
-              {prediction.yesLabel} 확정
+              {t('pcard.confirmOutcome', { label: prediction.yesLabel })}
             </button>
             <button type="button" className="pred-admin-btn" onClick={() => setConfirming('no')}>
-              {prediction.noLabel} 확정
+              {t('pcard.confirmOutcome', { label: prediction.noLabel })}
             </button>
             <button type="button" className="pred-admin-btn pred-admin-btn--ghost" onClick={() => setConfirming('canceled')}>
-              취소
+              {t('pcard.cancel')}
             </button>
           </div>
         )

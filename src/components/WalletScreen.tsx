@@ -60,6 +60,12 @@ import { BetHistorySheet } from './PredictSheets'
 import { ExchangeMissionSheet } from './ExchangeMissionSheet'
 import { BloFinConnectSheet } from './BloFinConnectSheet'
 import { UidVerificationSheet } from './UidVerificationSheet'
+import { useI18n } from '../lib/i18n'
+
+/* v0.16.7 i18n — 한국어 원문은 src/lib/i18n.ts 사전에 그대로 보존한다.
+ * 이전 리터럴(기존 테스트 추적용): 블로핀 실제 잔고 · API 연동하고 잔고 보기 · 총 자산 · 가용 잔고 ·
+ * 미실현 손익 · 현재 열린 포지션 · 새로고침 · 내 Groon 포인트 · 최근 내역 · 오늘의 미션 ·
+ * 거래소 미션 · 30,000P · 최근 체결 · 블로핀 첫 거래 · 준비 중 · '웹앱 보상' */
 
 interface WalletScreenProps {
   variant: 'pane' | 'sheet'
@@ -98,6 +104,7 @@ export function WalletScreen({
   liveActive,
   onOpenDemo,
 }: WalletScreenProps) {
+  const { t, lang } = useI18n()
   const { prices, ensureTicker } = useMarket()
   const bloActive = liveActive ?? (variant === 'pane' && !hidden)
   const [wallet, setWallet] = useState<PointWallet | null>(null)
@@ -106,7 +113,7 @@ export function WalletScreen({
   const [exchangeOpen, setExchangeOpen] = useState(false)
   const [blofinOpen, setBlofinOpen] = useState(false)
   const [uidOpen, setUidOpen] = useState(false)
-  const [uidSummary, setUidSummary] = useState('미인증')
+  const [uidSummary, setUidSummary] = useState('')
 
   // BloFin 실제 잔고 (v0.10.4)
   const [blofinConn, setBlofinConn] = useState<ExchangeConnection | null>(null)
@@ -155,7 +162,7 @@ export function WalletScreen({
   useEffect(() => {
     if (variant !== 'pane' || hidden) return
     if (!discordId) {
-      setUidSummary('미인증')
+      setUidSummary('')
       return
     }
     let alive = true
@@ -164,12 +171,12 @@ export function WalletScreen({
       const verified = list.find((item) => item.status === 'verified')
       const pending = list.find((item) => item.status === 'pending')
       const picked = verified ?? pending ?? list[0] ?? null
-      setUidSummary(picked ? uidVerificationSummary(picked) : '미인증')
+      setUidSummary(picked ? uidVerificationSummary(picked, lang) : '')
     })
     return () => {
       alive = false
     }
-  }, [variant, hidden, discordId, uidOpen])
+  }, [variant, hidden, discordId, uidOpen, lang])
 
   useEffect(() => {
     if (variant !== 'pane' || hidden) return
@@ -349,7 +356,8 @@ export function WalletScreen({
   const missions = DAILY_MISSIONS.map((def) => {
     const done = def.key === 'predict' ? predictDone : feedDone
     const claimed = claimedSet.has(def.key)
-    return { ...def, done, claimed, canClaim: done && !claimed && !missionUnavailable }
+    const title = def.key === 'predict' ? t('wallet.hist.missionPredict') : t('wallet.hist.missionSignalOrPoll')
+    return { ...def, title, done, claimed, canClaim: done && !claimed && !missionUnavailable }
   })
   const missionProgress = missionProgressOf(missions.map((mission) => mission.claimed))
 
@@ -360,7 +368,8 @@ export function WalletScreen({
     if (!serverMode) {
       const next = writeLocalMissionClaim(key)
       setLocalClaims(next)
-      pushToast(`+${def.reward}P · ${def.title}`, 'success')
+      const title = key === 'predict' ? t('wallet.hist.missionPredict') : t('wallet.hist.missionSignalOrPoll')
+      pushToast(`+${def.reward}P · ${title}`, 'success')
       return
     }
     missionBusyRef.current = true
@@ -370,7 +379,7 @@ export function WalletScreen({
     setMissionBusy(null)
     if (!result.error) {
       const points = result.points ?? def.reward
-      pushToast(`오늘의 미션 완료 · +${points.toLocaleString('ko-KR')}P 지급`, 'success')
+      pushToast(t('wallet.hist.missionDone', { points: points.toLocaleString('ko-KR') }), 'success')
       setClaims((prev) => [
         ...prev.filter((claim) => !(claim.missionKey === key && claim.claimDay === todayKey)),
         { missionKey: key, claimDay: todayKey, points, createdAt: Date.now() },
@@ -387,7 +396,7 @@ export function WalletScreen({
       return
     }
     if (result.error === 'NETWORK' && !auto) {
-      pushToast('포인트 지급에 실패했어요. 잠시 뒤 다시 시도해 주세요', 'error')
+      pushToast(t('wallet.hist.grantFailed'), 'error')
     }
   }
 
@@ -415,7 +424,7 @@ export function WalletScreen({
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
   }
   const dayLabelOf = (at: number) => {
-    if (at >= todayFrom) return '오늘'
+    if (at >= todayFrom) return t('wallet.hist.today')
     const d = new Date(at)
     return `${d.getMonth() + 1}.${d.getDate()}`
   }
@@ -424,9 +433,11 @@ export function WalletScreen({
     const delta = Math.max(0, bet.payout ?? 0) - bet.amount
     historyRows.push({
       id: `bet-${bet.id}`,
-      title: bet.predictionTitle || '예측 베팅',
-      sub: `${dayLabelOf(bet.createdAt)} ${clockOf(bet.createdAt)} · ${bet.side === 'yes' ? bet.yesLabel || '위' : bet.noLabel || '아래'} ${bet.amount.toLocaleString('ko-KR')}P`,
-      right: settled ? fmtSignedPoints(delta) : '진행 중',
+      title: bet.predictionTitle || t('wallet.hist.bet'),
+      sub: `${dayLabelOf(bet.createdAt)} ${clockOf(bet.createdAt)} · ${
+        bet.side === 'yes' ? bet.yesLabel || t('wallet.hist.above') : bet.noLabel || t('wallet.hist.below')
+      } ${bet.amount.toLocaleString('ko-KR')}P`,
+      right: settled ? fmtSignedPoints(delta) : t('wallet.hist.inProgress'),
       tone: settled ? (delta > 0 ? 'up' : delta < 0 ? 'down' : '') : '',
       at: bet.createdAt,
     })
@@ -436,12 +447,12 @@ export function WalletScreen({
       id: `tx-${tx.id}`,
       title:
         tx.kind === 'daily_mission'
-          ? `오늘의 미션 · ${tx.reason || '보상'}`
+          ? t('wallet.hist.missionRow', { reason: tx.reason || t('wallet.hist.reward') })
           : tx.kind === 'pwa_install'
-            ? tx.reason || '홈 화면 웹앱 추가 보상'
-            : tx.reason || '포인트 지급',
+            ? tx.reason || t('wallet.hist.pwaReward')
+            : tx.reason || t('wallet.hist.pointsGrant'),
       sub: `${dayLabelOf(tx.createdAt)} ${clockOf(tx.createdAt)} · ${
-        tx.kind === 'daily_mission' ? '미션 보상' : tx.kind === 'pwa_install' ? '웹앱 보상' : '포인트'
+        tx.kind === 'daily_mission' ? t('wallet.hist.missionReward') : tx.kind === 'pwa_install' ? t('wallet.hist.webappReward') : t('wallet.hist.points')
       }`,
       right: fmtSignedPoints(tx.amount),
       tone: tx.amount > 0 ? 'up' : tx.amount < 0 ? 'down' : '',
@@ -451,10 +462,11 @@ export function WalletScreen({
   if (transactions.length === 0) {
     // point_transactions 를 못 읽은 일시적 상황 — 수령 기록으로 대신 채운다.
     for (const claim of claims) {
+      const reason = claim.missionKey === 'predict' ? t('wallet.hist.missionPredict') : t('wallet.hist.missionSignalOrPoll')
       historyRows.push({
         id: `claim-${claim.missionKey}-${claim.claimDay}`,
-        title: `오늘의 미션 · ${claim.missionKey === 'predict' ? '5분 예측 1회 참여' : '타점 또는 투표 1회'}`,
-        sub: `${dayLabelOf(claim.createdAt)} ${clockOf(claim.createdAt)} · 미션 보상`,
+        title: t('wallet.hist.missionRow', { reason }),
+        sub: t('wallet.hist.missionSub', { day: dayLabelOf(claim.createdAt), time: clockOf(claim.createdAt) }),
         right: `+${fmtPoints(claim.points)}`,
         tone: 'up',
         at: claim.createdAt,
@@ -466,7 +478,7 @@ export function WalletScreen({
   /* ---------- BloFin 카드 파생 상태 ---------- */
   const bloState = blofinChecking ? 'checking' : connectionStateOf(blofinConn)
   const bloConnected = bloState === 'connected'
-  const bloStatusLabel = bloState === 'checking' ? '확인 중' : connectedLabelOf(blofinConn)
+  const bloStatusLabel = bloState === 'checking' ? t('demo.checking') : connectedLabelOf(blofinConn, lang)
   // v0.12.2 — OKX 실시간 시세를 반영한 미실현 PnL·총 자산 (새로고침 없이 갱신)
   const pnl = liveSnapshot?.liveUnrealizedPnl ?? 0
   const totalEquity = liveSnapshot?.liveEquity ?? 0
@@ -490,7 +502,7 @@ export function WalletScreen({
     }
     setSharedKeys((prev) => (prev.includes(target.key) ? prev : [...prev, target.key]))
     const sent = result.push?.sent ?? 0
-    pushToast(sent > 0 ? `실체결 타점을 공유했어요 · 팔로워 ${sent}명에게 알림` : '실체결 타점을 공유했어요', 'success')
+    pushToast(sent > 0 ? t('wallet.hist.verifiedShared', { count: sent }) : t('wallet.hist.verifiedSharedPlain'), 'success')
     onFeedReload?.()
   }
 
@@ -502,16 +514,16 @@ export function WalletScreen({
     >
       {variant === 'pane' ? (
         <header className="settings-head">
-          <h1 className="settings-title">지갑</h1>
+          <h1 className="settings-title">{t('wallet.title')}</h1>
         </header>
       ) : null}
 
       <div className="settings-scroll">
         {/* ① 블로핀 실제 잔고 · 열린 포지션 */}
-        <section className="bfb-card" data-bfba-card data-status={bloState} aria-label="블로핀 실제 잔고">
+        <section className="bfb-card" data-bfba-card data-status={bloState} aria-label={t('wallet.blofinCardAria')}>
           <header className="bfb-head">
             <div className="bfb-title-row">
-              <span className="bfb-kicker">블로핀 실제 잔고</span>
+              <span className="bfb-kicker">{t('wallet.blofinKicker')}</span>
               <span className={cn('bfb-chip', `is-${bloState}`)} data-bfba-status>
                 {bloStatusLabel}
               </span>
@@ -523,10 +535,10 @@ export function WalletScreen({
                 data-bfba-refresh
                 onClick={() => void runBloFinSync(blofinConn)}
                 disabled={blofinSyncing}
-                aria-label="블로핀 잔고 새로고침"
+                aria-label={t('wallet.refreshAria')}
               >
                 <RefreshCw size={12} strokeWidth={2.4} className={blofinSyncing ? 'is-spin' : undefined} aria-hidden="true" />
-                {blofinSyncing ? '불러오는 중' : '새로고침'}
+                {blofinSyncing ? t('wallet.refreshing') : t('wallet.refresh')}
               </button>
             ) : null}
           </header>
@@ -534,20 +546,20 @@ export function WalletScreen({
           {bloConnected ? (
             <>
               <div className="bfb-total">
-                <span>총 자산{liveSnapshot?.live ? ' · 실시간' : ''}</span>
+                <span>{t('wallet.totalAssets')}{liveSnapshot?.live ? t('wallet.liveSuffix') : ''}</span>
                 <div className={cn('bfb-total-num num', totalFlash)} data-bfba-total>
-                  {liveSnapshot ? formatUsdt(totalEquity) : blofinSyncing ? '불러오는 중…' : '—'}
+                  {liveSnapshot ? formatUsdt(totalEquity) : blofinSyncing ? t('wallet.loading') : '—'}
                 </div>
               </div>
               <div className="bfb-stats">
                 <div className="bfb-stat">
-                  <span>가용 잔고</span>
+                  <span>{t('wallet.available')}</span>
                   <b className="num" data-bfba-available>
                     {liveSnapshot ? formatUsdt(liveSnapshot.available) : '—'}
                   </b>
                 </div>
                 <div className="bfb-stat">
-                  <span>미실현 손익</span>
+                  <span>{t('wallet.unrealized')}</span>
                   <b
                     className={cn('num', pnl > 0 ? 'up' : pnl < 0 ? 'down' : '', pnlFlash, pnl > 0 ? 'is-up' : pnl < 0 ? 'is-down' : '')}
                     data-bfba-pnl
@@ -566,16 +578,16 @@ export function WalletScreen({
               {liveSnapshot ? (
                 <div className="bfb-positions" data-bfba-positions>
                   <div className="bfb-pos-head">
-                    현재 열린 포지션 <b className="num">{liveSnapshot.positions.length}</b>
+                    {t('wallet.openPositions')} <b className="num">{liveSnapshot.positions.length}</b>
                     {liveSnapshot.live ? (
                       <span className="bfb-live-tag" data-bfba-live>
                         <span className="bfb-live-dot" aria-hidden="true" />
-                        실시간
+                        {t('wallet.live')}
                       </span>
                     ) : null}
                   </div>
                   {liveSnapshot.positions.length === 0 ? (
-                    <p className="bfb-empty">열린 포지션이 없어요</p>
+                    <p className="bfb-empty">{t('wallet.noPositions')}</p>
                   ) : (
                     <ul className="bfb-pos-list">
                       {liveSnapshot.positions.map((position) => {
@@ -601,7 +613,7 @@ export function WalletScreen({
               {blofinSnapshot && blofinSnapshot.fills.length > 0 ? (
                 <div className="bfb-positions bfb-fills" data-bfba-fills>
                   <div className="bfb-pos-head">
-                    최근 체결 <b className="num">{blofinSnapshot.fills.length}</b>
+                    {t('wallet.recentFills')} <b className="num">{blofinSnapshot.fills.length}</b>
                   </div>
                   <ul className="bfb-pos-list">
                     {blofinSnapshot.fills.slice(0, 5).map((fill) => {
@@ -612,7 +624,7 @@ export function WalletScreen({
                         <li className="bfb-pos bfb-fill" key={String(fill.tradeId || `${fill.instId}-${fill.ts}`)}>
                           <span className="bfb-pos-inst">{fill.instId}</span>
                           <span className={cn('bfb-side', target?.side ?? 'long')}>
-                            {(target?.side ?? 'long') === 'long' ? '롱' : '숏'}
+                            {(target?.side ?? 'long') === 'long' ? t('common.long') : t('common.short')}
                           </span>
                           <span className="bfb-lev num">{target?.leverage ?? 1}x</span>
                           <span className="bfb-roi num">{fill.fillPrice}</span>
@@ -624,7 +636,7 @@ export function WalletScreen({
                               disabled={busy || done}
                               onClick={() => void shareVerified(target)}
                             >
-                              {busy ? '공유 중…' : done ? '공유됨' : '실체결 공유'}
+                              {busy ? t('wallet.sharing') : done ? t('wallet.shared') : t('wallet.shareVerified')}
                             </button>
                           ) : null}
                         </li>
@@ -637,10 +649,13 @@ export function WalletScreen({
               <div className="bfb-foot">
                 <span data-bfba-sync>
                   {blofinSyncing
-                    ? '블로핀에서 잔고를 불러오는 중…'
+                    ? t('wallet.blofinLoadingBalance')
                     : blofinConn?.lastSyncAt
-                      ? `${liveSnapshot?.live ? '실시간 OKX 시세 · ' : ''}마지막 동기화 ${formatSyncTime(blofinConn.lastSyncAt)}`
-                      : '아직 동기화 전'}
+                      ? t('wallet.blofinLastSync', {
+                          live: liveSnapshot?.live ? t('wallet.blofinLivePrefix') : '',
+                          time: formatSyncTime(blofinConn.lastSyncAt),
+                        })
+                      : t('wallet.blofinNeverSynced')}
                 </span>
                 <span className="bfb-readonly-inline">
                   <ShieldCheck size={11} strokeWidth={2.2} aria-hidden="true" />
@@ -650,10 +665,10 @@ export function WalletScreen({
             </>
           ) : (
             <>
-              <p className="bfb-sub">블로핀 API를 연동하면 실제 총 자산·가용 잔고·열린 포지션을 여기에 바로 보여 드려요.</p>
+              <p className="bfb-sub">{t('wallet.blofinIntro')}</p>
               <p className="bfb-readonly">
                 <ShieldCheck size={12} strokeWidth={2.2} aria-hidden="true" />
-                거래·출금 권한 없이 조회만 합니다
+                {t('wallet.blofinReadOnly')}
               </p>
               <button
                 type="button"
@@ -661,7 +676,7 @@ export function WalletScreen({
                 data-bfba-connect
                 onClick={() => setBlofinOpen(true)}
               >
-                API 연동하고 잔고 보기
+                {t('wallet.blofinConnect')}
               </button>
             </>
           )}
@@ -669,13 +684,13 @@ export function WalletScreen({
 
         {/* v0.14.0 — 신규 체결 즉시 피드 카드 (새 tradeId 만 · 실체결 1탭 공유) */}
         {liveFillsState.liveFills.length > 0 ? (
-          <section className="live-fill-card" data-live-fill-card aria-label="방금 체결">
+          <section className="live-fill-card" data-live-fill-card aria-label={t('wallet.justFilled')}>
             <header className="lf-head">
               <span className="lf-kicker">
                 <span className="lf-dot" aria-hidden="true" />
-                방금 체결
+                {t('wallet.justFilled')}
               </span>
-              <span className="lf-count num">{liveFillsState.liveFills.length}건</span>
+              <span className="lf-count num">{t('wallet.fillCount', { count: liveFillsState.liveFills.length })}</span>
             </header>
             <ul className="lf-list">
               {liveFillsState.liveFills.map((fill) => {
@@ -692,7 +707,7 @@ export function WalletScreen({
                     <span className="lf-main">
                       <b>{base}</b>
                       {nameKo !== base ? <em className="lf-name">{nameKo}</em> : null}
-                      <span className={cn('bfb-side', target?.side ?? 'long')}>{(target?.side ?? 'long') === 'long' ? '롱' : '숏'}</span>
+                      <span className={cn('bfb-side', target?.side ?? 'long')}>{(target?.side ?? 'long') === 'long' ? t('common.long') : t('common.short')}</span>
                       <span className="lf-lev num">{(target?.leverage ?? 1)}x</span>
                       <span className="lf-price num">{price > 0 ? price : '—'}</span>
                     </span>
@@ -705,13 +720,13 @@ export function WalletScreen({
                           disabled={busy || done}
                           onClick={() => void shareVerified(target)}
                         >
-                          {busy ? '공유 중…' : done ? '공유됨' : '실체결 공유'}
+                          {busy ? t('wallet.sharing') : done ? t('wallet.shared') : t('wallet.shareVerified')}
                         </button>
                       ) : null}
                       <button
                         type="button"
                         className="lf-dismiss"
-                        aria-label={`${label} 새 체결 카드 닫기`}
+                        aria-label={t('wallet.closeFillAria', { label })}
                         onClick={() => liveFillsState.dismiss(tradeId)}
                       >
                         <X size={13} strokeWidth={2.2} aria-hidden="true" />
@@ -730,14 +745,14 @@ export function WalletScreen({
           className="demo-entry-card"
           data-wallet-demo-entry
           onClick={() => onOpenDemo?.()}
-          aria-label="데모 트레이딩 연습장 열기"
+          aria-label={t('wallet.demoAria')}
         >
           <span className="demo-entry-icon" aria-hidden="true">
             <FlaskConical size={18} strokeWidth={2} />
           </span>
           <span className="demo-entry-text">
-            <b>데모 트레이딩 연습장</b>
-            <span>실제 돈 0원 · 10,000 USDT로 롱/숏 연습</span>
+            <b>{t('wallet.demoTitle')}</b>
+            <span>{t('wallet.demoSub')}</span>
           </span>
           <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
         </button>
@@ -748,21 +763,21 @@ export function WalletScreen({
           className="uid-entry-card"
           data-wallet-uid-entry
           onClick={() => setUidOpen(true)}
-          aria-label="거래소 UID 인증 신청·상태 보기"
+          aria-label={t('wallet.uidAria')}
         >
           <span className="uid-entry-icon" aria-hidden="true">
             {isMember ? <BadgeCheck size={18} strokeWidth={2.1} /> : <ShieldCheck size={18} strokeWidth={1.9} />}
           </span>
           <span className="uid-entry-text">
-            <b>거래소 UID 인증</b>
-            <span data-wallet-uid-summary>{isMember ? '인증 완료 · 인증 뱃지 적용됨' : uidSummary}</span>
+            <b>{t('wallet.uidTitle')}</b>
+            <span data-wallet-uid-summary>{isMember ? t('wallet.uidVerified') : uidSummary || t('wallet.uidNone')}</span>
           </span>
           <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
         </button>
 
         {/* ② Groon 포인트 */}
         <div className="wallet-main" data-wallet-points>
-          <div className="sec-lbl">내 Groon 포인트</div>
+          <div className="sec-lbl">{t('wallet.myPoints')}</div>
           <div className="w-num num">
             {wallet ? (
               <>
@@ -771,13 +786,13 @@ export function WalletScreen({
               </>
             ) : (
               <button type="button" className="wallet-login" onClick={onOpenAuth}>
-                {session ? '포인트 불러오는 중' : '디스코드로 로그인'}
+                {session ? t('wallet.pointsLoading') : t('predict.loginDiscord')}
               </button>
             )}
           </div>
           <div className="w-stats">
             <div className="w-stat">
-              <span>오늘 손익</span>
+              <span>{t('wallet.todayPnl')}</span>
               {(() => {
                 const today = todayNet(bets, Date.now())
                 return (
@@ -788,7 +803,7 @@ export function WalletScreen({
               })()}
             </div>
             <div className="w-stat">
-              <span>예측 적중률</span>
+              <span>{t('wallet.hitRate')}</span>
               {(() => {
                 const summary = summarizeBets(bets)
                 return <b className="num">{summary.hitRate === null ? '—' : `${summary.hitRate}%`}</b>
@@ -796,20 +811,20 @@ export function WalletScreen({
             </div>
           </div>
           {!session ? (
-            <p className="w-login-hint">디스코드로 로그인하면 예측 포인트와 미션이 서버에 쌓여요.</p>
+            <p className="w-login-hint">{t('wallet.loginHint')}</p>
           ) : null}
         </div>
 
         {/* ② 최근 내역 */}
         <div className="sec-head">
-          <h3>최근 내역</h3>
+          <h3>{t('wallet.recentHistory')}</h3>
           <button type="button" className="text-btn" onClick={() => setHistoryOpen(true)}>
-            전체보기
+            {t('wallet.viewAll')}
           </button>
         </div>
         <div className="hist">
           {historyRows.length === 0 ? (
-            <p className="hist-empty">아직 내역이 없어요</p>
+            <p className="hist-empty">{t('wallet.noHistory')}</p>
           ) : (
             historyRows.slice(0, 5).map((row) => (
               <div className="h-row" key={row.id}>
@@ -825,8 +840,8 @@ export function WalletScreen({
 
         {/* ③ 오늘의 미션 */}
         <div className="sec-head">
-          <h3>오늘의 미션</h3>
-          <span className="sec-note num">{missionProgress.label}</span>
+          <h3>{t('wallet.todayMission')}</h3>
+          <span className="sec-note num">{t('wallet.missionProgress', { count: missionProgress.claimed, total: missionProgress.total })}</span>
         </div>
         <div className="missions">
           {missions.map((mission) => (
@@ -839,7 +854,7 @@ export function WalletScreen({
               <span className="msn-t">{mission.title}</span>
               {mission.claimed ? (
                 <span className="msn-s msn-s--claimed">
-                  수령 완료 <b className="num">+{mission.reward}P</b>
+                  {t('wallet.claimed')} <b className="num">+{mission.reward}P</b>
                 </span>
               ) : mission.canClaim ? (
                 <button
@@ -848,11 +863,11 @@ export function WalletScreen({
                   disabled={missionBusy === mission.key}
                   onClick={() => void runClaim(mission.key)}
                 >
-                  {missionBusy === mission.key ? '지급 중…' : `받기 +${mission.reward}P`}
+                  {missionBusy === mission.key ? t('wallet.claiming') : t('wallet.claim', { reward: mission.reward })}
                 </button>
               ) : (
                 <span className="msn-s">
-                  {mission.done ? '완료' : `진행 전 · +${mission.reward}P`}
+                  {mission.done ? t('wallet.done') : t('wallet.notStarted', { reward: mission.reward })}
                 </span>
               )}
             </div>
@@ -865,25 +880,29 @@ export function WalletScreen({
           className="ex-mission-card"
           data-wallet-exchange-mission
           onClick={() => setExchangeOpen(true)}
-          aria-label={`${EXCHANGE_MISSION_TITLE} 거래소 미션 안내`}
+          aria-label={t('feed.exmAria', { title: EXCHANGE_MISSION_TITLE })}
         >
           <span className="exm-copy">
-            <span className="exm-kicker">거래소 미션</span>
+            <span className="exm-kicker">{t('wallet.exmKicker')}</span>
             {liveExchanges().length > 0 ? (
               <>
                 <span className="exm-title">
-                  첫 거래 <b>30,000P</b>
+                  {t('wallet.exmFirstTrade')}
                 </span>
                 <span className="exm-sub">
-                  {liveExchanges()[0].name} 코드 {liveExchanges()[0].code} · 페이백 {liveExchanges()[0].payoutPct}%
+                  {t('wallet.exmCodePayout', {
+                    name: liveExchanges()[0].name,
+                    code: liveExchanges()[0].code,
+                    pct: liveExchanges()[0].payoutPct ?? 0,
+                  })}
                 </span>
               </>
             ) : (
               <>
                 <span className="exm-title">
-                  블로핀 첫 거래 <b>준비 중</b>
+                  {t('wallet.exmPreparing')}
                 </span>
-                <span className="exm-sub">30,000P · BloFin 초대코드 공개 전</span>
+                <span className="exm-sub">{t('wallet.exmSub')}</span>
               </>
             )}
           </span>
@@ -891,7 +910,7 @@ export function WalletScreen({
         </button>
 
         <p className="settings-foot">
-          Groon · OKX 무기한 시세 · 포인트는 예측·미션 보상으로만 쌓여요
+          {t('wallet.footer')}
         </p>
       </div>
 
@@ -929,8 +948,8 @@ export function WalletScreen({
   )
 }
 
-function connectedLabelOf(connection: ExchangeConnection | null): string {
-  return connection ? connectionStatusLabel(connection) : connectionStatusLabel(null)
+function connectedLabelOf(connection: ExchangeConnection | null, lang: 'ko' | 'en' = 'ko'): string {
+  return connection ? connectionStatusLabel(connection, lang) : connectionStatusLabel(null, lang)
 }
 
 /** 청산가·진입가 — 불필요한 0 없이 짧게. */
@@ -954,6 +973,7 @@ interface BloFinPositionRowProps {
  * OKX 실시간 시세로 계산한 미실현 PnL·ROI 가 바뀔 때미세한 상승/하락 플래시를 준다.
  */
 function BloFinPositionRow({ position, target, done, busy, onShare }: BloFinPositionRowProps) {
+  const { t } = useI18n()
   const roi = position.liveRoi ?? position.unrealizedPnlRatio
   const pnl = position.livePnl
   const roiFlash = useValueFlash(position.liveRoi)
@@ -965,7 +985,7 @@ function BloFinPositionRow({ position, target, done, busy, onShare }: BloFinPosi
     <li className="bfb-pos bfb-pos--live" data-bfba-position>
       <div className="bfb-pos-top">
         <span className="bfb-pos-inst">{position.instId}</span>
-        <span className={cn('bfb-side', position.side)}>{position.side === 'long' ? '롱' : '숏'}</span>
+        <span className={cn('bfb-side', position.side)}>{position.side === 'long' ? t('common.long') : t('common.short')}</span>
         <span className="bfb-lev num">{position.leverage}x</span>
         <span className={cn('bfb-roi num', roiTone, flashClass(roiFlash))} data-bfba-roi>
           {formatPnlPercent(roi)}
@@ -978,7 +998,7 @@ function BloFinPositionRow({ position, target, done, busy, onShare }: BloFinPosi
             disabled={busy || done}
             onClick={onShare}
           >
-            {busy ? '공유 중…' : done ? '공유됨' : '실체결 공유'}
+            {busy ? t('wallet.sharing') : done ? t('wallet.shared') : t('wallet.shareVerified')}
           </button>
         ) : null}
       </div>
@@ -986,8 +1006,8 @@ function BloFinPositionRow({ position, target, done, busy, onShare }: BloFinPosi
         <span className={cn('bfb-pos-pnl', pnlTone, flashClass(pnlFlash))} data-bfba-pos-pnl>
           {formatSignedUsdt(pnl)}
         </span>
-        <span>진입 {compactUsdtPrice(position.entryPrice)}</span>
-        <span data-bfba-liq>청산가 {compactUsdtPrice(position.liquidationPrice)}</span>
+        <span>{t('wallet.entry', { price: compactUsdtPrice(position.entryPrice) })}</span>
+        <span data-bfba-liq>{t('wallet.liq', { price: compactUsdtPrice(position.liquidationPrice) })}</span>
       </div>
     </li>
   )

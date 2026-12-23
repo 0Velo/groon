@@ -1,11 +1,13 @@
 import { User } from 'lucide-react'
 import type { SocketStatus } from '../lib/types'
 import { cn } from '../lib/format'
+import { useI18n } from '../lib/i18n'
 
-const LABEL: Record<SocketStatus, string> = {
-  open: '실시간',
-  connecting: '연결 중',
-  offline: '오프라인',
+/* v0.16.7 — 상태 라벨은 i18n 키로 둔다. */
+const LABEL_KEY: Record<SocketStatus, string> = {
+  open: 'live.open',
+  connecting: 'live.connecting',
+  offline: 'live.offline',
 }
 
 interface LiveBadgeProps {
@@ -24,8 +26,9 @@ interface LiveBadgeProps {
 }
 
 export function LiveBadge({ status, count = null, avatars = [], members, onClick }: LiveBadgeProps) {
+  const { t } = useI18n()
   const online = status === 'open' && typeof count === 'number'
-  const label = online ? `${count}명 접속` : LABEL[status]
+  const label = online ? t('live.online', { count: count ?? 0 }) : t(LABEL_KEY[status])
   const source = members && members.length
     ? members.slice(0, 3)
     : avatars.map((url) => ({ nickname: '', avatarUrl: url })).slice(0, 3)
@@ -64,7 +67,7 @@ export function LiveBadge({ status, count = null, avatars = [], members, onClick
         type="button"
         className={cn('live', 'online-btn', `live--${status}`, 'live--action')}
         onClick={onClick}
-        aria-label={`${label} — 접속자 목록 보기`}
+        aria-label={t('live.aria', { label })}
         aria-haspopup="dialog"
       >
         {body}

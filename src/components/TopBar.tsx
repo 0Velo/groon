@@ -2,6 +2,7 @@ import settingsIcon from '../assets/icons/settings.png'
 import type { SocketStatus } from '../lib/types'
 import type { PresenceState } from '../hooks/usePresence'
 import { LiveBadge } from './LiveBadge'
+import { useI18n } from '../lib/i18n'
 
 interface TopBarProps {
   presence: PresenceState
@@ -31,17 +32,18 @@ export function TopBar({
   onSettings,
   onPredict,
 }: TopBarProps) {
+  const { t } = useI18n()
   return (
     <div className="toprow">
       <h1 className="brand">Groon</h1>
       <div className="top-right">
         {desktop && onPredict ? (
-          <button type="button" className="top-pill" onClick={onPredict} aria-label="예측">
-            예측
+          <button type="button" className="top-pill" onClick={onPredict} aria-label={t('topbar.predict')}>
+            {t('topbar.predict')}
           </button>
         ) : null}
-        <button type="button" className="top-pill" onClick={onOpenRanking} aria-label="오늘의 랭킹 보기">
-          랭킹
+        <button type="button" className="top-pill" onClick={onOpenRanking} aria-label={t('topbar.rankAria')}>
+          {t('topbar.rank')}
         </button>
         <LiveBadge
           status={presence.status ?? status}
@@ -50,13 +52,13 @@ export function TopBar({
           onClick={presence.status === 'open' && presence.count !== null ? onOpenOnline : undefined}
         />
         {desktop && onSettings ? (
-          <button type="button" className="icon-btn" onClick={onSettings} aria-label="설정">
+          <button type="button" className="icon-btn" onClick={onSettings} aria-label={t('topbar.settingsAria')}>
             <img className="icon-btn-icon" src={settingsIcon} alt="" aria-hidden="true" width={20} height={20} draggable={false} />
           </button>
         ) : null}
         {!authed ? (
           <button type="button" className="login-pill" onClick={onLogin}>
-            로그인
+            {t('topbar.login')}
           </button>
         ) : null}
       </div>

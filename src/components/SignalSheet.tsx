@@ -9,6 +9,7 @@ import { fetchTicker } from '../lib/okx'
 import { CoinPicker } from './CoinPicker'
 import { Sheet } from './Sheet'
 import { BloFinConnectSheet } from './BloFinConnectSheet'
+import { useI18n } from '../lib/i18n'
 
 interface SignalSheetProps {
   open: boolean
@@ -33,6 +34,7 @@ function livePrice(prices: Record<string, Ticker>, instId: string): number {
 }
 
 export function SignalSheet({ open, initialInstId, initialSide, initialLeverage, prefillKey = 0, prices, onClose, onSubmit, authed = false, onRequireLogin }: SignalSheetProps) {
+  const { t, lang } = useI18n()
   const [instId, setInstId] = useState(initialInstId)
   const [side, setSide] = useState<Side>('long')
   const [entry, setEntry] = useState('')
@@ -120,13 +122,13 @@ export function SignalSheet({ open, initialInstId, initialSide, initialLeverage,
   const valid = (value: number) => isFinite(value) && value > 0
 
   let error: string | null = null
-  if (!valid(entryNum)) error = '진입가를 입력해 주세요'
-  else if (!valid(tpNum)) error = '목표가를 입력해 주세요'
+  if (!valid(entryNum)) error = t('sigsheet.errEntry')
+  else if (!valid(tpNum)) error = t('sigsheet.errTp')
   else if (side === 'long' ? tpNum <= entryNum : tpNum >= entryNum)
-    error = side === 'long' ? '롱 목표가는 진입가보다 높아야 합니다' : '숏 목표가는 진입가보다 낮아야 합니다'
-  else if (!valid(slNum)) error = '손절가를 입력해 주세요'
+    error = side === 'long' ? t('sigsheet.errTpLong') : t('sigsheet.errTpShort')
+  else if (!valid(slNum)) error = t('sigsheet.errSl')
   else if (side === 'long' ? slNum >= entryNum : slNum <= entryNum)
-    error = side === 'long' ? '롱 손절가는 진입가보다 낮아야 합니다' : '숏 손절가는 진입가보다 높아야 합니다'
+    error = side === 'long' ? t('sigsheet.errSlLong') : t('sigsheet.errSlShort')
 
   const rr = error ? null : riskReward(entryNum, tpNum, slNum)
 
@@ -157,7 +159,7 @@ export function SignalSheet({ open, initialInstId, initialSide, initialLeverage,
   return (
     <Sheet
       open={open}
-      title="타점 공유"
+      title={t('sigsheet.title')}
       onClose={onClose}
       footer={
         <div className="sheet-footer-inner">
@@ -166,20 +168,20 @@ export function SignalSheet({ open, initialInstId, initialSide, initialLeverage,
               <span>{error}</span>
             ) : (
               <span>
-                손익비 <b className="num">{rr === null ? '—' : `1 : ${rr.toFixed(1)}`}</b>
+                {t('sigsheet.rr')} <b className="num">{rr === null ? '—' : `1 : ${rr.toFixed(1)}`}</b>
                 <span className="sheet-status-sep">·</span>
-                {side === 'long' ? '롱' : '숏'} {leverage}x
+                {side === 'long' ? t('common.long') : t('common.short')} {leverage}x
               </span>
             )}
           </div>
           <button type="button" className="primary-btn" disabled={!!error} onClick={submit}>
-            피드에 올리기
+            {t('sigsheet.post')}
           </button>
         </div>
       }
     >
       <div className="sheet-section">
-        <div className="chips chips--sheet" role="group" aria-label="종목">
+        <div className="chips chips--sheet" role="group" aria-label={t('sigsheet.symbolsAria')}>
           {SYMBOLS.some((symbol) => symbol.instId === instId) || TRADITIONAL_QUICK.some((symbol) => symbol.instId === instId) ? null : (
             <button type="button" className="chip is-active" aria-pressed="true">
               {baseOf(instId)}
@@ -208,22 +210,22 @@ export function SignalSheet({ open, initialInstId, initialSide, initialLeverage,
             </button>
           ))}
           <button type="button" className="chip" onClick={() => setPickerOpen(true)}>
-            전체 종목
+            {t('chart.allSymbols')}
           </button>
         </div>
         <p className="sheet-hint num">
-          {baseOf(instId)} 현재가 {price > 0 ? fmtPrice(price, precision) : '불러오는 중'} · OKX 무기한
+          {t('sigsheet.currentPrice', { base: baseOf(instId), price: price > 0 ? fmtPrice(price, precision) : t('sigsheet.loading') })}
         </p>
       </div>
 
-      <div className="side-toggle" role="group" aria-label="포지션 방향">
+      <div className="side-toggle" role="group" aria-label={t('sigsheet.sideAria')}>
         <button
           type="button"
           className={cn('side-btn long', side === 'long' && 'is-active')}
           aria-pressed={side === 'long'}
           onClick={() => chooseSide('long')}
         >
-          롱
+          {t('common.long')}
         </button>
         <button
           type="button"
@@ -231,17 +233,17 @@ export function SignalSheet({ open, initialInstId, initialSide, initialLeverage,
           aria-pressed={side === 'short'}
           onClick={() => chooseSide('short')}
         >
-          숏
+          {t('common.short')}
         </button>
       </div>
 
       <div className="field">
         <div className="field-head">
           <label className="field-label" htmlFor="signal-entry">
-            진입가
+            {t('sigsheet.entry')}
           </label>
           <button type="button" className="field-action" onClick={fillLive}>
-            현재가로
+            {t('sigsheet.useLive')}
           </button>
         </div>
         <input
@@ -258,7 +260,7 @@ export function SignalSheet({ open, initialInstId, initialSide, initialLeverage,
       <div className="field-row">
         <div className="field">
           <label className="field-label" htmlFor="signal-tp">
-            목표가
+            {t('sigsheet.tp')}
           </label>
           <input
             id="signal-tp"
@@ -272,7 +274,7 @@ export function SignalSheet({ open, initialInstId, initialSide, initialLeverage,
         </div>
         <div className="field">
           <label className="field-label" htmlFor="signal-sl">
-            손절가
+            {t('sigsheet.sl')}
           </label>
           <input
             id="signal-sl"
@@ -289,19 +291,19 @@ export function SignalSheet({ open, initialInstId, initialSide, initialLeverage,
       {tpPnl !== null && slPnl !== null ? (
         <p className="sheet-pnl num">
           <span>
-            목표 <b className="up-text">{fmtPct(tpPnl, 1)}</b>
+            {t('sigsheet.tpShort')} <b className="up-text">{fmtPct(tpPnl, 1)}</b>
           </span>
           <span className="sheet-status-sep">·</span>
           <span>
-            손절 <b className="down-text">{fmtPct(slPnl, 1)}</b>
+            {t('sigsheet.slShort')} <b className="down-text">{fmtPct(slPnl, 1)}</b>
           </span>
-          <span className="sheet-pnl-note">{leverage}x 기준</span>
+          <span className="sheet-pnl-note">{t('sigsheet.basis', { leverage })}</span>
         </p>
       ) : null}
 
       <div className="field">
         <div className="field-head">
-          <span className="field-label">레버리지</span>
+          <span className="field-label">{t('sigsheet.leverage')}</span>
           <span className="field-value num">{leverage}x</span>
         </div>
         <input
@@ -311,7 +313,7 @@ export function SignalSheet({ open, initialInstId, initialSide, initialLeverage,
           max={100}
           step={1}
           value={leverage}
-          aria-label="레버리지"
+          aria-label={t('sigsheet.leverage')}
           style={{ ['--fill' as string]: `${((leverage - 1) / 99) * 100}%` }}
           onChange={(event) => setLeverage(Number(event.target.value))}
         />
@@ -331,7 +333,7 @@ export function SignalSheet({ open, initialInstId, initialSide, initialLeverage,
 
       <div className="field">
         <label className="field-label" htmlFor="signal-note">
-          한 줄 메모
+          {t('sigsheet.note')}
         </label>
         <input
           id="signal-note"
@@ -340,15 +342,21 @@ export function SignalSheet({ open, initialInstId, initialSide, initialLeverage,
           maxLength={60}
           value={note}
           onChange={(event) => setNote(event.target.value)}
-          placeholder="근거를 한 줄로 (선택)"
+          placeholder={t('sigsheet.notePlaceholder')}
         />
       </div>
 
-      <button type="button" className="bf-signal-entry" onClick={() => setBlofinOpen(true)} aria-label="블로핀 API 연동">
+      <button type="button" className="bf-signal-entry" onClick={() => setBlofinOpen(true)} aria-label={t('sigsheet.blofin')}>
         <ShieldCheck size={15} strokeWidth={2.1} aria-hidden="true" />
         <span className="bf-signal-entry-text">
-          <b>블로핀 API 연동</b>
-          <em>실제 체결은 타점 카드에 <span>실체결 · BloFin</span> 배지가 붙어요</em>
+          <b>{t('sigsheet.blofin')}</b>
+          <em>
+            {lang === 'ko' ? (
+              <>실제 체결은 타점 카드에 <span>실체결 · BloFin</span> 배지가 붙어요</>
+            ) : (
+              t('sigsheet.blofinNote')
+            )}
+          </em>
         </span>
         <ChevronRight size={14} strokeWidth={2} aria-hidden="true" />
       </button>

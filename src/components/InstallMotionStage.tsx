@@ -1,5 +1,6 @@
 import { Check, Plus, Share } from 'lucide-react'
 import { cn } from '../lib/format'
+import { useI18n } from '../lib/i18n'
 
 /**
  * 홈 화면에 추가 3단계 자동 루프 모션 무대 (v0.10.4).
@@ -14,6 +15,7 @@ export function InstallMotionStage({
   compact?: boolean
   className?: string
 }) {
+  const { lang, t } = useI18n()
   return (
     <span
       className={cn('ibm', compact ? 'ibm--compact' : 'ibm--full', className)}
@@ -42,7 +44,7 @@ export function InstallMotionStage({
               <span className="ibm-plus">
                 <Plus size={8} strokeWidth={3} />
               </span>
-              <span className="ibm-menu-t">홈 화면에 추가</span>
+              <span className="ibm-menu-t">{lang === 'ko' ? '홈 화면에 추가' : t('install.addToHome')}</span>
             </span>
             <span className="ibm-menu-tap" />
           </span>

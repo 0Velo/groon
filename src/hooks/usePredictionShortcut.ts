@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { loadOpenAutoMarkets, watchPredictions, type OpenAutoMarket } from '../lib/predictions'
+import { t, type Lang } from '../lib/i18n'
 
 export interface MarketShortcut {
   /** 이 코인의 진행 중 예측 수. */
@@ -8,12 +9,12 @@ export interface MarketShortcut {
   kind: string
 }
 
-/** 마켓 종류 → 화면에 쓰는 짧은 이름. */
-export function marketKindLabel(kind: string): string {
-  if (kind === 'updown5') return '5분 예측'
-  if (kind === 'updown15') return '15분 예측'
-  if (kind.startsWith('price_')) return '목표가 예측'
-  return '예측'
+/** 마켓 종류 → 화면에 쓰는 짧은 이름. v0.16.7 — lang 으로 한/영 전환(기본 한국어). */
+export function marketKindLabel(kind: string, lang: Lang = 'ko'): string {
+  if (kind === 'updown5') return t('mk.updown5', undefined, lang)
+  if (kind === 'updown15') return t('mk.updown15', undefined, lang)
+  if (kind.startsWith('price_')) return t('mk.price', undefined, lang)
+  return t('mk.generic', undefined, lang)
 }
 
 /**

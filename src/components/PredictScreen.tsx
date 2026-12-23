@@ -37,20 +37,21 @@ import { PredictCard } from './PredictCard'
 import { BetHistorySheet, CreatePredictionSheet, PayoutSheet } from './PredictSheets'
 import { HousePoolSheet } from './HousePoolSheet'
 import { MarketBriefing } from './MarketBriefing'
+import { useI18n } from '../lib/i18n'
 
-const FILTERS: { value: CategoryFilter; label: string }[] = [
-  { value: 'all', label: '전체' },
-  { value: 'crypto', label: '코인' },
-  { value: 'macro', label: '경제·금리' },
-  { value: 'politics', label: '정치·이슈' },
+const FILTERS: { value: CategoryFilter; labelKey: string }[] = [
+  { value: 'all', labelKey: 'predict.filter.all' },
+  { value: 'crypto', labelKey: 'predict.filter.crypto' },
+  { value: 'macro', labelKey: 'predict.filter.macro' },
+  { value: 'politics', labelKey: 'predict.filter.politics' },
 ]
 
-const BET_MESSAGE: Record<BetError, string> = {
-  GUEST: '로그인하면 베팅할 수 있어요',
-  INSUFFICIENT: '포인트가 부족해요',
-  CLOSED: '이미 마감된 예측이에요',
-  AMOUNT: '금액을 다시 확인해 주세요',
-  NETWORK: '베팅을 보내지 못했어요. 잠시 뒤 다시 해 주세요',
+const BET_MESSAGE_KEY: Record<BetError, string> = {
+  GUEST: 'predict.errGuest',
+  INSUFFICIENT: 'predict.errInsufficient',
+  CLOSED: 'predict.errClosed',
+  AMOUNT: 'predict.errAmount',
+  NETWORK: 'predict.errNetwork',
 }
 
 interface PredictScreenProps {
@@ -71,6 +72,7 @@ interface PredictScreenProps {
 }
 
 export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, notify, onBack, onRequireLogin, onlineCount = null, briefingItems = [] }: PredictScreenProps) {
+  const { t } = useI18n()
   const state = usePredictions(discordId, notify)
   const [payoutOpen, setPayoutOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
@@ -122,7 +124,7 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
   const joinRowsFor = (predictionId: string): RecentBetRow[] => {
     const mine: RecentBetRow[] = bets
       .filter((bet) => bet.predictionId === predictionId)
-      .map((bet) => ({ predictionId, author: '나', side: bet.side, amount: bet.amount, createdAt: bet.createdAt }))
+      .map((bet) => ({ predictionId, author: t('predict.me'), side: bet.side, amount: bet.amount, createdAt: bet.createdAt }))
     const remote = recentJoin.filter((row) => row.predictionId === predictionId)
     return [...remote, ...mine].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6)
   }
@@ -137,9 +139,9 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
         net: summary.net,
       }),
     ).then((result) => {
-      if (result === 'failed') pushToast('인증샷을 만들지 못했어요', 'error')
-      else if (result === 'shared') pushToast('인증샷 카드를 공유했어요', 'success')
-      else if (result === 'downloaded') pushToast('인증샷 카드를 저장했어요', 'success')
+      if (result === 'failed') pushToast(t('predict.toastShotFailed'), 'error')
+      else if (result === 'shared') pushToast(t('predict.toastShotShared'), 'success')
+      else if (result === 'downloaded') pushToast(t('predict.toastShotSaved'), 'success')
     })
   }
   // 시험(로컬) 모드는 목업 포인트로 바로 해 볼 수 있고, 서버 모드는 로그인 + 지갑이 필요하다.
@@ -148,34 +150,34 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
   const placeBet = async (prediction: Parameters<typeof state.bet>[0], side: 'yes' | 'no', amount: number) => {
     if (state.mode === 'server' && !authed) {
       onRequireLogin()
-      pushToast(BET_MESSAGE.GUEST)
+      pushToast(t(BET_MESSAGE_KEY.GUEST))
       return
     }
     const error = await state.bet(prediction, side, amount)
     if (error) {
-      pushToast(BET_MESSAGE[error], error === 'NETWORK' ? 'error' : 'info')
+      pushToast(t(BET_MESSAGE_KEY[error]), error === 'NETWORK' ? 'error' : 'info')
       if (error === 'GUEST') onRequireLogin()
       return
     }
-    pushToast(`${fmtPoints(amount)} 베팅 완료`, 'success')
+    pushToast(t('predict.toastBetDone', { amount: fmtPoints(amount) }), 'success')
   }
 
   const resolve = async (prediction: Parameters<typeof state.resolve>[0], outcome: 'yes' | 'no' | 'canceled') => {
     const error = await state.resolve(prediction, outcome)
     if (error) {
       pushToast(
-        error === 'FORBIDDEN' ? '운영자만 정산할 수 있어요' : error === 'ALREADY' ? '이미 정산된 예측이에요' : '정산하지 못했어요',
+        error === 'FORBIDDEN' ? t('predict.toastAdminOnly') : error === 'ALREADY' ? t('predict.toastAlreadySettled') : t('predict.toastSettleFailed'),
         'error',
       )
       return
     }
-    pushToast(outcome === 'canceled' ? '예측을 취소했습니다' : '정산했습니다', 'success')
+    pushToast(outcome === 'canceled' ? t('predict.toastCanceled') : t('predict.toastSettled'), 'success')
   }
 
   const openPayout = () => {
     if (state.mode === 'server' && !authed) {
       onRequireLogin()
-      pushToast(BET_MESSAGE.GUEST)
+      pushToast(t(BET_MESSAGE_KEY.GUEST))
       return
     }
     setPayoutOpen(true)
@@ -185,7 +187,7 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
   const openHistory = () => {
     if (state.mode === 'server' && !authed) {
       onRequireLogin()
-      pushToast('로그인하면 내 베팅 내역을 볼 수 있어요')
+      pushToast(t('predict.toastLoginForHistory'))
       return
     }
     setBetHistoryOpen(true)
@@ -193,13 +195,13 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
 
   const payoutError = async (input: { solAddress: string; points: number }): Promise<PayoutError | null> => {
     const error = await state.requestPayout(input)
-    if (!error) pushToast('환전 신청을 접수했어요', 'success')
+    if (!error) pushToast(t('predict.toastExchangeRequested'), 'success')
     return error
   }
 
   const createPrediction = async (draft: Parameters<typeof state.createPrediction>[0]): Promise<string | null> => {
     const error = await state.createPrediction(draft)
-    if (!error) pushToast('예측을 추가했습니다', 'success')
+    if (!error) pushToast(t('predict.toastAdded'), 'success')
     return error
   }
 
@@ -255,19 +257,19 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
       <header className={cn('predict-head', !desktop && !isAdmin && 'is-mobile-hidden')}>
         <div className="predict-head-main">
           {desktop ? (
-            <button type="button" className="icon-btn predict-back" onClick={onBack} aria-label="채팅으로">
+            <button type="button" className="icon-btn predict-back" onClick={onBack} aria-label={t('predict.backAria')}>
               <ChevronLeft size={20} strokeWidth={2.1} />
             </button>
           ) : null}
           <div className="predict-head-text">
-            <h1 className="predict-title">예측</h1>
-            <p className="predict-sub">맞히면 받아요 · 수수료 5%</p>
+            <h1 className="predict-title">{t('predict.title')}</h1>
+            <p className="predict-sub">{t('predict.sub')}</p>
           </div>
         </div>
         {isAdmin ? (
           <button type="button" className="ghost-btn predict-add" onClick={() => setCreateOpen(true)}>
             <img className="predict-add-icon" src={plusIcon} alt="" aria-hidden="true" width={14} height={14} draggable={false} />
-            예측 추가
+            {t('predict.add')}
           </button>
         ) : null}
       </header>
@@ -293,7 +295,7 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
           onHistory={openHistory}
         />
 
-        <div className="predict-filters" role="tablist" aria-label="예측 카테고리">
+        <div className="predict-filters" role="tablist" aria-label={t('predict.filtersAria')}>
           {FILTERS.map((item) => (
             <button
               key={item.value}
@@ -303,7 +305,7 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
               className={cn('predict-filter', state.filter === item.value && 'is-active')}
               onClick={() => state.setFilter(item.value)}
             >
-              {item.label}
+              {t(item.labelKey)}
             </button>
           ))}
         </div>
@@ -316,15 +318,15 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
             onClick={() => setOnlyLive((on) => !on)}
           >
             <span className="predict-live-dot" aria-hidden="true" />
-            진행 중만
+            {t('predict.onlyLive')}
           </button>
         </div>
 
         <div className="predict-list">
           {state.loading && list.length === 0 ? (
-            <p className="predict-empty">예측을 불러오는 중…</p>
+            <p className="predict-empty">{t('predict.loading')}</p>
           ) : shownList.length === 0 ? (
-            <p className="predict-empty">{onlyLive ? '지금 진행 중인 예측이 없어요' : '아직 열린 예측이 없어요'}</p>
+            <p className="predict-empty">{onlyLive ? t('predict.emptyLive') : t('predict.emptyOpen')}</p>
           ) : (
             shownList.map((prediction) => {
               const instId = prediction.autoKind ? autoInstIdOf(prediction) : null
@@ -355,7 +357,7 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
               className="predict-more"
               onClick={() => setPastShown((shown) => shown + PAST_PAGE * 3)}
             >
-              지난 예측 더 보기
+              {t('predict.morePast')}
               <span className="predict-more-count num">{hiddenPast}</span>
             </button>
           ) : null}
@@ -363,15 +365,15 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
 
         <div className="stat-strip">
           <div>
-            <span>참여자</span>
-            <b className="num">{onlineCount && onlineCount > 0 ? `${onlineCount}명` : '—'}</b>
+            <span>{t('predict.participants')}</span>
+            <b className="num">{onlineCount && onlineCount > 0 ? t('predict.peopleCount', { count: onlineCount }) : '—'}</b>
           </div>
           <div>
-            <span>내 적중률</span>
+            <span>{t('predict.myHitRate')}</span>
             <b className="num">{summary.hitRate === null ? '—' : `${summary.hitRate}%`}</b>
           </div>
           <div>
-            <span>오늘 수익</span>
+            <span>{t('predict.todayProfit')}</span>
             <b className={cn('num', todayPnl > 0 ? 'up' : todayPnl < 0 ? 'down' : '')}>
               {todayPnl === 0 ? '0P' : fmtSignedPoints(todayPnl)}
             </b>
@@ -380,7 +382,7 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
 
         {state.mode === 'local' ? (
           <p className="predict-demo">
-            시험 화면 · 서버 연결 전이라 이 기기에만 저장돼요
+            {t('predict.testMode')}
           </p>
         ) : null}
       </div>
@@ -436,6 +438,7 @@ function WalletCard({
   onPayout: () => void
   onHistory: () => void
 }) {
+  const { t } = useI18n()
   const showBalance = authed || !!wallet
   // 아직 정산 전인 베팅 수 — 버튼에 작게 붙여 내역이 있다는 걸 알린다.
   const pendingBets = bets.filter((bet) => !bet.settled).length
@@ -444,7 +447,7 @@ function WalletCard({
     <div className={cn('wallet-card', !showBalance && 'is-guest')}>
       <div className="pred-summary">
         <div className="pred-summary-left">
-          <div className="sec-lbl">예측 포인트</div>
+          <div className="sec-lbl">{t('predict.pointsLabel')}</div>
           <div className="ps-num num">
             {showBalance ? (
               <>
@@ -453,19 +456,19 @@ function WalletCard({
               </>
             ) : (
               <button type="button" className="wallet-login" onClick={onLogin}>
-                디스코드로 로그인
+                {t('predict.loginDiscord')}
               </button>
             )}
           </div>
           <div className="ps-sub">
-            {wallet?.isMember ? <span className="wallet-tag">가입회원</span> : null}
+            {wallet?.isMember ? <span className="wallet-tag">{t('predict.memberTag')}</span> : null}
             {wallet?.hasTag ? <span className="wallet-tag wallet-tag--bitback">[비트백]</span> : null}
             {showBalance ? (
               <>
-                총 보유 <span className="num">{pointsText}P</span> · 50,000P = {wonOf(50_000).toLocaleString('ko-KR')}원
+                {t('predict.holding', { points: pointsText, won: wonOf(50_000).toLocaleString('ko-KR') })}
               </>
             ) : (
-              '로그인하면 포인트가 보여요'
+              t('predict.loginForPoints')
             )}
           </div>
         </div>
@@ -475,37 +478,37 @@ function WalletCard({
             className="streak-toggle"
             aria-expanded={roundsOpen}
             aria-controls="roundHistory"
-            aria-label="최근 5회차 결과 펼치기"
+            aria-label={t('predict.recent5Aria')}
             onClick={onToggleRounds}
           >
-            <span className="streak-label">{streak}연승</span>
+            <span className="streak-label">{t('predict.streak', { streak })}</span>
             <span className="ps-sub">
-              최근 5회 <ChevronDown className="streak-caret" size={12} strokeWidth={2.2} aria-hidden="true" />
+              {t('predict.recent5')} <ChevronDown className="streak-caret" size={12} strokeWidth={2.2} aria-hidden="true" />
             </span>
           </button>
         </div>
       </div>
 
       {jackpotOn ? (
-        <div className="jackpot streak-jackpot" role="group" aria-label="연승 잭팟">
+        <div className="jackpot streak-jackpot" role="group" aria-label={t('predict.jackpotAria')}>
           <div className="jp-top sj-top">
-            <span className="jp-title sj-title">연승 잭팟</span>
-            <span className="jp-goal sj-goal">{streakGoalText(streak)}</span>
-            <button type="button" className="jp-share sj-share" onClick={onShareStreak} aria-label="연승 결과 인증샷 저장">
+            <span className="jp-title sj-title">{t('predict.jackpot')}</span>
+            <span className="jp-goal sj-goal">{streakGoalText(streak, t)}</span>
+            <button type="button" className="jp-share sj-share" onClick={onShareStreak} aria-label={t('predict.streakShotAria')}>
               {streak > 0 ? <Camera size={13} strokeWidth={2.2} aria-hidden="true" /> : null}
-              인증샷
+              {t('feed.shareCard')}
             </button>
           </div>
           <div className="jp-chips sj-chips">
             <span className={cn('jp-chip sj-chip', streak >= 3 && 'is-hit')}>
-              <b>3연승</b> <span className="num">+{fmtPoints(STREAK_BONUSES[3])}</span>
+              <b>{t('predict.streak3')}</b> <span className="num">+{fmtPoints(STREAK_BONUSES[3])}</span>
             </span>
             <span className={cn('jp-chip sj-chip', streak >= 5 && 'is-hit')}>
-              <b>5연승</b> <span className="num">+{fmtPoints(STREAK_BONUSES[5])}</span>
+              <b>{t('predict.streak5')}</b> <span className="num">+{fmtPoints(STREAK_BONUSES[5])}</span>
             </span>
             {streakBonus > 0 ? (
               <span className="jp-earned sj-earned">
-                받은 잭팟 <b className="num">+{fmtPoints(streakBonus)}</b>
+                {t('predict.receivedJackpot')} <b className="num">+{fmtPoints(streakBonus)}</b>
               </span>
             ) : null}
           </div>
@@ -513,9 +516,9 @@ function WalletCard({
       ) : null}
 
       {roundsOpen ? (
-        <div className="round-history" id="roundHistory" aria-label="최근 5회차 결과">
+        <div className="round-history" id="roundHistory" aria-label={t('predict.roundHistoryAria')}>
           {rounds.length === 0 ? (
-            <p className="round-empty">아직 정산된 예측이 없어요</p>
+            <p className="round-empty">{t('predict.noSettled')}</p>
           ) : (
             rounds.map((round) => (
               (() => {
@@ -526,13 +529,13 @@ function WalletCard({
                     <span className="r-mult">{round.title}</span>
                     {milestone ? (
                       <span className="r-jackpot">
-                        {milestone.streak}연승 +{fmtPoints(milestone.points)}
+                        {t('predict.streak', { streak: milestone.streak })} +{fmtPoints(milestone.points)}
                       </span>
                     ) : round.state === 'win' && round.multiple !== null ? (
                       <span className="r-x num">{round.multiple.toFixed(2)}x</span>
                     ) : null}
                     <span className={cn('r-hit', round.state === 'win' ? 'on' : 'off')}>
-                      {milestone ? '잭팟' : round.state === 'win' ? '적중' : round.state === 'refund' ? '환불' : '미적중'}
+                      {milestone ? t('predict.jackpotTag') : round.state === 'win' ? t('predict.win') : round.state === 'refund' ? t('predict.refund') : t('predict.miss')}
                     </span>
                   </div>
                 )
@@ -543,15 +546,20 @@ function WalletCard({
       ) : null}
 
       <div className="wallet-foot">
-        <span className="wallet-rate">수수료 5% · 파리뮤추얼</span>
+        <span className="wallet-rate">{t('predict.fee')}</span>
         <div className="wallet-actions">
-          <button type="button" className="wallet-mine" onClick={onHistory} aria-label={`내 베팅 내역${pendingBets > 0 ? ` · 진행 중 ${pendingBets}건` : ''}`}>
+          <button
+            type="button"
+            className="wallet-mine"
+            onClick={onHistory}
+            aria-label={pendingBets > 0 ? t('predict.myHistoryPendingAria', { count: pendingBets }) : t('predict.myHistoryAria')}
+          >
             <img className="wallet-mine-icon" src={historyIcon} alt="" aria-hidden="true" width={14} height={14} draggable={false} />
-            내 내역
+            {t('predict.myHistory')}
             {pendingBets > 0 ? <b className="wallet-mine-count num">{pendingBets}</b> : null}
           </button>
           <button type="button" className="wallet-sol" onClick={onPayout}>
-            SOL 환전
+            {t('predict.solExchange')}
           </button>
         </div>
       </div>
@@ -560,8 +568,8 @@ function WalletCard({
 }
 
 /** 잭팟 안내 한 줄 — 다음 목표와 남은 승수. */
-function streakGoalText(streak: number): string {
+function streakGoalText(streak: number, t: (key: string, params?: Record<string, string | number>) => string): string {
   const goal = nextStreakGoal(streak)
-  if (goal.target === null) return `${streak}연승 최고 기록!`
-  return `${goal.target}연승까지 ${goal.left}승 · +${fmtPoints(goal.points)}`
+  if (goal.target === null) return t('predict.goalBest', { streak })
+  return t('predict.goalNext', { target: goal.target, left: goal.left, points: fmtPoints(goal.points) })
 }

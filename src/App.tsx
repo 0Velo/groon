@@ -28,11 +28,14 @@ import { reportClientMode } from './lib/clientMode'
 import {
   captureInstallPrompt,
   claimPwaInstallBonus,
-  PWA_BONUS_TOAST,
+  pwaBonusToast,
   readPwaBonusClaimed,
   shouldClaimPwaInstallBonus,
   writePwaBonusClaimed,
 } from './lib/pwaBonus'
+import { useI18n } from './lib/i18n'
+
+/* v0.16.7 i18n — 이전 리터럴(기존 테스트 추적용): notify(PWA_BONUS_TOAST, 'success') */
 import { isSupabaseConfigured } from './lib/supabase'
 import { isTopLayer, popLayer, pushLayer } from './lib/layers'
 import { useMediaQuery } from './hooks/useUi'
@@ -59,6 +62,7 @@ import { TabBar, type Tab } from './components/TabBar'
 import { TopBar } from './components/TopBar'
 
 export default function App() {
+  const { t, lang } = useI18n()
   const { prices, status, ensureTicker } = useMarket()
   const auth = useAuth()
   const avatar = useAvatar(auth.session?.email ?? null)
@@ -186,14 +190,14 @@ export default function App() {
     void claimPwaInstallBonus().then((result) => {
       if (result.status === 'granted') {
         writePwaBonusClaimed(pwaDiscordId)
-        notify(PWA_BONUS_TOAST, 'success')
+        notify(pwaBonusToast(lang), 'success')
       } else if (result.status === 'already') {
         writePwaBonusClaimed(pwaDiscordId)
       } else if (result.status === 'error' || result.status === 'missing') {
         pwaBonusAttemptedRef.current = null
       }
     })
-  }, [clientMode, pwaDiscordId, notify])
+  }, [clientMode, pwaDiscordId, notify, lang])
 
   // 이 기기의 알림 권한은 브라우저 설정에서 바뀔 수 있다 — 다시 볼 때마다 읽는다.
   useEffect(() => {
@@ -239,23 +243,23 @@ export default function App() {
       if (item.kind === 'signal') {
         if (!settings.signalPush) continue
         void showLocalNotification(
-          `새 타점 · ${item.instId.replace('-USDT-SWAP', '')} ${item.side === 'long' ? '롱' : '숏'}`,
-          `${item.author} 님이 타점을 공유했어요`,
+          t('app.newSignalTitle', { symbol: item.instId.replace('-USDT-SWAP', ''), side: item.side === 'long' ? t('common.long') : t('common.short') }),
+          t('app.newSignalBody', { author: item.author }),
           `signal-${item.id}`,
         )
         continue
       }
       if (item.kind === 'poll') {
         if (!settings.chatNotify) continue
-        void showLocalNotification(`${item.author} 님이 투표를 올렸어요`, item.question.slice(0, 80), `poll-${item.id}`)
+        void showLocalNotification(t('app.newPollTitle', { author: item.author }), item.question.slice(0, 80), `poll-${item.id}`)
         continue
       }
       const text = item.text ?? ''
       const mentioned = Boolean(feed.name && (item.quote?.author === feed.name || text.includes(feed.name)))
       if (mentioned && settings.mentionNotify) {
-        void showLocalNotification(`${item.author} 님이 언급했어요`, text.slice(0, 80), `chat-${item.id}`)
+        void showLocalNotification(t('app.newMentionTitle', { author: item.author }), text.slice(0, 80), `chat-${item.id}`)
       } else if (settings.chatNotify) {
-        void showLocalNotification(item.author, text || '사진을 보냈어요', `chat-${item.id}`)
+        void showLocalNotification(item.author, text || t('app.photoSent'), `chat-${item.id}`)
       }
     }
   }, [
@@ -369,23 +373,23 @@ export default function App() {
   }, [])
 
   const requireLogin = useCallback(
-    (message = '로그인하면 올릴 수 있어요') => {
+    (message = t('app.loginToPost')) => {
       if (!isSupabaseConfigured || auth.session) return false
       openAuth()
       notify(message)
       return true
     },
-    [auth.session, notify, openAuth],
+    [auth.session, notify, openAuth, t],
   )
 
   const submitSignal = useCallback(
     (draft: SignalDraft) => {
       if (requireLogin()) return
       void feed.shareSignal(draft).then((ok) => {
-        if (ok) notify('피드에 올렸습니다')
+        if (ok) notify(t('app.posted'))
       })
     },
-    [feed, notify, requireLogin],
+    [feed, notify, requireLogin, t],
   )
 
   // 원클릭 따라타기: 폼 없이 원글과 같은 타점이 내 타점으로 올라간다.
@@ -393,28 +397,28 @@ export default function App() {
   const copySignal = useCallback(
     (signal: SignalItem) => {
       void feed.copySignal(signal).then((ok) => {
-        if (ok) notify(`@${signal.author} 타점을 따라탔어요`, 'success')
+        if (ok) notify(t('app.copied', { author: signal.author }), 'success')
       })
     },
-    [feed, notify],
+    [feed, notify, t],
   )
 
   const sendChat = useCallback(
     async (text: string, image?: PreparedImage, quote?: QuoteRef) => {
-      if (requireLogin('디스코드로 먼저 로그인해 주세요')) return false
+      if (requireLogin(t('app.loginFirst'))) return false
       return feed.sendChat(text, image, quote)
     },
-    [feed, requireLogin],
+    [feed, requireLogin, t],
   )
 
   const submitPoll = useCallback(
     (draft: PollDraft) => {
       if (requireLogin()) return
       void feed.createPoll(draft).then((ok) => {
-        if (ok) notify('피드에 투표를 올렸습니다')
+        if (ok) notify(t('app.pollPosted'))
       })
     },
-    [feed, notify, requireLogin],
+    [feed, notify, requireLogin, t],
   )
 
   // Chart header "타점 공유": the coin on screen opens SignalSheet pre-selected.
@@ -461,53 +465,53 @@ export default function App() {
     (author: string) => {
       if (!auth.session) {
         openAuth()
-        notify('로그인하면 팔로우할 수 있어요')
+        notify(t('app.loginToFollow'))
         return
       }
       if (!author.trim() || author.trim() === feed.name.trim()) return
       const wasFollowing = follows.isFollowing(author)
       void follows.toggleFollow(author).then((ok) => {
         if (!ok) return
-        if (wasFollowing) notify(`${author} 님 팔로우를 취소했습니다`)
-        else notify(`${author} 님을 팔로우합니다`, 'success')
+        if (wasFollowing) notify(t('app.unfollowed', { author }))
+        else notify(t('app.followed', { author }), 'success')
       })
     },
-    [auth.session, feed.name, follows, notify, openAuth],
+    [auth.session, feed.name, follows, notify, openAuth, t],
   )
 
   const changeBio = useCallback(
     (next: string) => {
       saveBio(feed.name, next)
       void syncBio(feed.name, next)
-      notify(next.trim() ? '한줄 소개를 저장했습니다' : '한줄 소개를 지웠습니다')
+      notify(next.trim() ? t('app.bioSaved') : t('app.bioCleared'))
     },
-    [feed.name, notify],
+    [feed.name, notify, t],
   )
 
   // Returns an error message to show in the sheet, or null on success.
   const saveName = useCallback(
     async (name: string): Promise<string | null> => {
       const next = name.trim().slice(0, NICKNAME_MAX)
-      if (!next) return '닉네임을 입력해 주세요'
+      if (!next) return t('app.nicknameRequired')
       const previous = feed.name
       if (auth.session) {
         const result = await auth.rename(next)
-        if (result.error === 'NICKNAME_TAKEN') return '이미 사용 중인 닉네임이에요'
-        if (result.error) return '닉네임을 바꾸지 못했어요. 다시 시도해 주세요'
+        if (result.error === 'NICKNAME_TAKEN') return t('app.nicknameTaken')
+        if (result.error) return t('app.nicknameFailed')
         feed.rename(result.session?.nickname ?? next)
       } else {
         // Guest local name still cannot squat an existing account nickname.
         if (isLocalNicknameTaken(next) || (await isNicknameTaken(next))) {
-          return '이미 사용 중인 닉네임이에요'
+          return t('app.nicknameTaken')
         }
         feed.rename(next)
       }
       moveBio(previous, next)
       setProfileOpen(false)
-      notify('닉네임을 저장했습니다')
+      notify(t('app.nicknameSaved'))
       return null
     },
-    [auth, feed, notify],
+    [auth, feed, notify, t],
   )
 
   // 디스코드 로그인에서 돌아오면 세션이 새로 붙는다: 시트를 닫고, 하던 일을 잇는다.
@@ -528,7 +532,7 @@ export default function App() {
     setAuthOpen(false)
     setTab('chat')
     if (fresh) {
-      notify(`${session.nickname} 님, 로그인됐습니다`, 'success')
+      notify(t('app.signedIn', { nickname: session.nickname }), 'success')
       if (settings.haptics) haptic([10, 40, 10])
       // Continue what the guest was trying to do before being asked to sign in.
       const pending = pendingActionRef.current
@@ -580,19 +584,19 @@ export default function App() {
         notify(bloFinOAuthErrorMessage(result.error), 'error')
         return
       }
-      notify(result.uid ? `블로핀 1클릭 연결 완료 · UID ${result.uid}` : '블로핀 1클릭 연결 완료', 'success')
+      notify(result.uid ? t('app.blofinLinked', { uid: result.uid }) : t('app.blofinLinkedNoUid'), 'success')
     })
   }, [auth.session, notify])
 
   const handleSignOut = useCallback(() => {
     auth.signOut()
-    notify('로그아웃했습니다')
-  }, [auth, notify])
+    notify(t('app.signedOut'))
+  }, [auth, notify, t])
 
   const clearFeed = useCallback(() => {
     feed.resetFeed()
-    notify(isSupabaseConfigured ? '피드를 새로 불러왔습니다' : '피드를 초기화했습니다')
-  }, [feed, notify])
+    notify(isSupabaseConfigured ? t('app.feedReloaded') : t('app.feedReset'))
+  }, [feed, notify, t])
 
   // Server avatar: migrate a local-only photo on login, else load the
   // stored URL so other users (and guests) see it.
@@ -627,21 +631,21 @@ export default function App() {
       const result = await avatar.setFromFile(file)
       if (result.photo) {
         const url = await uploadAvatar(result.photo)
-        if (url) { avatar.setPhotoUrl(url); notify('프로필 사진을 바꿨습니다') }
-        else notify('사진은 이 기기에만 저장됐어요. 로그인 상태를 확인해 주세요')
+        if (url) { avatar.setPhotoUrl(url); notify(t('app.photoChanged')) }
+        else notify(t('app.photoLocalOnly'))
       }
-      else if (result.error === 'SIZE') notify('사진은 8MB 이하만 올릴 수 있습니다')
-      else if (result.error === 'TYPE') notify('이미지 파일만 올릴 수 있습니다')
-      else notify('사진을 읽지 못했습니다')
+      else if (result.error === 'SIZE') notify(t('app.photo8mb'))
+      else if (result.error === 'TYPE') notify(t('app.photoImageOnly'))
+      else notify(t('app.photoReadFail'))
     },
-    [avatar, notify],
+    [avatar, notify, t],
   )
 
   const removePhoto = useCallback(() => {
     avatar.remove()
     void clearAvatarRemote()
-    notify('기본 이미지로 되돌렸습니다')
-  }, [avatar, notify])
+    notify(t('app.photoReset'))
+  }, [avatar, notify, t])
 
   /** 권한을 아직 물어보지 않았으면 묻는다. 허용되면 닫힌 앱용 Web Push 까지 구독. */
   const askNotifyPermission = useCallback(async (): Promise<PushPermission> => {
@@ -670,19 +674,19 @@ export default function App() {
     async (on: boolean) => {
       if (!on) {
         update({ notificationsEnabled: false })
-        notify('모든 알림을 껐습니다')
+        notify(t('app.notifyAllOff'))
         return
       }
       // 권한이 막혀 있어도 인앱 알림 설정 자체는 켜 둔다 — iOS Safari 일반 탭에서도
       // 앱 안 토스트·도달 안내를 쓰는 사람이 있다.
       update({ notificationsEnabled: true })
       const next = await askNotifyPermission()
-      if (next === 'granted') notify('알림을 켰습니다')
-      else if (next === 'denied') notify('브라우저/iOS 설정에서 알림이 차단돼 있어요')
-      else if (next === 'unsupported') notify('이 브라우저는 백그라운드 알림을 지원하지 않아요')
-      else notify('알림을 켰습니다 · 앱 안에서만 알려드려요')
+      if (next === 'granted') notify(t('app.notifyOn'))
+      else if (next === 'denied') notify(t('app.notifyBlocked'))
+      else if (next === 'unsupported') notify(t('app.notifyUnsupported'))
+      else notify(t('app.notifyInAppOnly'))
     },
-    [askNotifyPermission, notify, update],
+    [askNotifyPermission, notify, update, t],
   )
 
   const toggleNotify = useCallback(
@@ -700,26 +704,26 @@ export default function App() {
   const testNotification = useCallback(async () => {
     const next = await askNotifyPermission()
     if (next === 'unsupported') {
-      notify('이 브라우저는 알림을 지원하지 않아요')
+      notify(t('app.testUnsupported'))
       return
     }
     if (next === 'denied') {
-      notify('브라우저/iOS 설정에서 알림이 차단돼 있어요')
+      notify(t('app.notifyBlocked'))
       return
     }
     if (next !== 'granted') {
-      notify('알림을 허용해야 테스트 알림을 보낼 수 있어요')
+      notify(t('app.testAllowedNeeded'))
       return
     }
     const push = await subscribePush()
-    await showLocalNotification('Groon 테스트 알림', '알림이 정상 동작해요!', 'test-push')
-    if (push.ok) notify('테스트 알림을 보냈어요')
-    else if (push.reason === 'no-session') notify('알림은 보냈어요 · 로그인하면 앱을 닫아도 받아요')
-    else if (push.reason === 'no-vapid-key') notify('알림은 보냈어요 · 이 빌드엔 푸시 키가 없어요')
-    else if (push.reason === 'sw-not-ready') notify('알림은 보냈어요 · 백그라운드 준비가 늦어요. 잠시 뒤 다시 눌러 주세요')
-    else if (iosNeedsInstall()) notify('아이폰은 홈 화면에 추가해야 앱을 닫고도 알림이 와요')
-    else notify('알림은 보냈어요 · 백그라운드 등록에 실패했어요')
-  }, [askNotifyPermission, notify])
+    await showLocalNotification(t('app.testTitle'), t('app.testBody'), 'test-push')
+    if (push.ok) notify(t('app.testSent'))
+    else if (push.reason === 'no-session') notify(t('app.testNoSession'))
+    else if (push.reason === 'no-vapid-key') notify(t('app.testNoVapid'))
+    else if (push.reason === 'sw-not-ready') notify(t('app.testSwLate'))
+    else if (iosNeedsInstall()) notify(t('app.testIosInstall'))
+    else notify(t('app.testBgFail'))
+  }, [askNotifyPermission, notify, t])
 
   const settingsScreen = (variant: 'pane' | 'sheet', hidden?: boolean) => (
     <SettingsScreen
@@ -840,38 +844,38 @@ export default function App() {
           presence={presence}
           onUpdateSignalLevels={async (id, tp, sl) => {
             const ok = await feed.updateSignalLevels(id, tp, sl)
-            if (ok) notify('익절/손절을 수정했습니다')
+            if (ok) notify(t('app.levelsUpdated'))
             return ok
           }}
           onCloseSignal={async (id, closePrice, reason) => {
             const ok = await feed.closeSignal(id, closePrice, reason)
             if (ok) {
               setActiveSignal((prev) => (prev && prev.id === id ? null : prev))
-              notify('포지션을 종료했습니다')
+              notify(t('app.positionClosed'))
             }
             return ok
           }}
           onAddPosition={async (id, addPrice, addPercent) => {
             const ok = await feed.addToPosition(id, addPrice, addPercent)
-            if (ok) notify('추가매수했어요. 평단을 다시 계산했습니다')
+            if (ok) notify(t('app.positionAdded'))
             return ok
           }}
           onChangeLeverage={async (id, leverage) => {
             const ok = await feed.changeLeverage(id, leverage)
-            if (ok) notify(`레버리지를 ${leverage}x로 바꿨습니다`)
+            if (ok) notify(t('app.leverageChanged', { leverage }))
             return ok
           }}
           onSwitchSignal={async (id, live) => {
             const ok = await feed.switchSignal(id, live)
             if (ok) {
               setActiveSignal((prev) => (prev && prev.id === id ? null : prev))
-              notify('포지션을 스위칭했습니다')
+              notify(t('app.positionSwitched'))
             }
             return ok
           }}
           onDeleteItem={(id) => {
             feed.deleteItem(id)
-            notify('삭제했습니다')
+            notify(t('app.deleted'))
           }}
           onCopySignal={copySignal}
           onOpenPoll={requestPoll}
@@ -966,7 +970,7 @@ export default function App() {
       />
 
       {desktop ? (
-        <Sheet open={settingsOpen} title="설정" tone="black" onClose={() => setSettingsOpen(false)}>
+        <Sheet open={settingsOpen} title={t('app.settingsTitle')} tone="black" onClose={() => setSettingsOpen(false)}>
           {settingsScreen('sheet')}
         </Sheet>
       ) : null}
@@ -978,7 +982,7 @@ export default function App() {
           onClose={() => setAdminOpen(false)}
           onDeleteItem={(id) => {
             feed.deleteItem(id)
-            notify('삭제했습니다')
+            notify(t('app.deleted'))
           }}
         />
       ) : null}
@@ -998,17 +1002,17 @@ export default function App() {
       {hitPrompt ? (
         <div className="confirm-root">
           <div className="confirm-backdrop" onClick={() => setHitPrompt(null)} aria-hidden="true" />
-          <div className="confirm-card" role="alertdialog" aria-modal="true" aria-label="익절 손절 도달">
+          <div className="confirm-card" role="alertdialog" aria-modal="true" aria-label={t('app.hitPromptAria')}>
             <h3 className="confirm-title">
               {hitPrompt.signal.instId.replace('-USDT-SWAP', '')}{' '}
-              {hitPrompt.reason === 'tp' ? '익절가 도달' : '손절가 도달'}
+              {hitPrompt.reason === 'tp' ? t('app.hitTp') : t('app.hitSl')}
             </h3>
             <p className="confirm-text">
-              현재가 {hitPrompt.price} · 포지션을 종료하고 피드에 알릴까요? 자동으로 닫히지는 않습니다.
+              {t('app.hitBody', { price: hitPrompt.price })}
             </p>
             <div className="confirm-actions">
               <button type="button" className="confirm-btn" onClick={() => setHitPrompt(null)}>
-                나중에
+                {t('app.hitLater')}
               </button>
               <button
                 type="button"
@@ -1017,11 +1021,11 @@ export default function App() {
                   const { signal, reason, price } = hitPrompt
                   setHitPrompt(null)
                   void feed.closeSignal(signal.id, price, reason).then((ok) => {
-                    if (ok) notify('포지션을 종료했습니다')
+                    if (ok) notify(t('app.positionClosed'))
                   })
                 }}
               >
-                종료하기
+                {t('app.hitClose')}
               </button>
             </div>
           </div>

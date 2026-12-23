@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { isTopLayer, popLayer, pushLayer } from '../lib/layers'
 import { focusFirst, keepFocusInside } from '../lib/focus'
+import { useI18n } from '../lib/i18n'
 
 interface SheetProps {
   open: boolean
@@ -18,6 +19,7 @@ interface SheetProps {
 }
 
 export function Sheet({ open, title, onClose, children, footer, tone = 'surface', layer = 50, bodyClassName }: SheetProps) {
+  const { t } = useI18n()
   const dialogId = useId()
   const panelRef = useRef<HTMLDivElement | null>(null)
   // Parents pass a fresh arrow each render; the focus effect must not re-run on that.
@@ -73,7 +75,7 @@ export function Sheet({ open, title, onClose, children, footer, tone = 'surface'
         <div className="sheet-grip" aria-hidden="true" />
         <div className="sheet-head">
           <h2 className="sheet-title">{title}</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="닫기">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('sheet.closeAria')}>
             <X size={18} strokeWidth={2} />
           </button>
         </div>

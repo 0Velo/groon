@@ -8,6 +8,7 @@
  */
 import type { SignalItem } from './types'
 import { supabase } from './supabase'
+import { t, type Lang } from './i18n'
 
 /** 숨김 상태에서 실체결 공유를 시도했을 때의 안내 문구 — 서버(blofin-sync)와 동일. */
 export const TRADE_HIDDEN_SHARE_MESSAGE = '현재 실체결 숨김 중 — 공개로 전환 후 공유 가능'
@@ -152,8 +153,6 @@ export async function loadHiddenVerifiedAuthors(): Promise<Set<string>> {
 }
 
 /** 설정 스위치 힌트 문구. */
-export function tradePrivacyHint(hidden: boolean): string {
-  return hidden
-    ? '켜짐 · 다른 유저에게 피드·랭킹·프로필의 내 실체결이 보이지 않고, 공유도 잠겨요'
-    : '켜면 다른 유저에게 피드·랭킹·프로필의 내 실체결(타점·ROI·진입가)이 보이지 않아요'
+export function tradePrivacyHint(hidden: boolean, lang: Lang = 'ko'): string {
+  return t(hidden ? 'privacy.hintOn' : 'privacy.hintOff', undefined, lang)
 }

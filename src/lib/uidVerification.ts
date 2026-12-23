@@ -7,6 +7,7 @@
  * 바꿔 인증 뱃지를 즉시 부여한다.
  */
 import { supabase } from './supabase'
+import { t, type Lang } from './i18n'
 
 export type UidExchange = 'blofin'
 export type UidVerificationStatus = 'pending' | 'verified' | 'rejected'
@@ -70,11 +71,11 @@ export function uidStatusLabel(status: UidVerificationStatus | null | undefined)
 }
 
 /** 시트에 그대로 보여 주는 한 줄 상태 문구. */
-export function uidVerificationSummary(v: Pick<UidVerification, 'status' | 'uid'> | null | undefined): string {
-  if (!v) return '미인증'
-  if (v.status === 'pending') return `심사 중 (UID ${v.uid})`
-  if (v.status === 'verified') return `인증 완료 · 인증 뱃지 적용됨 (UID ${v.uid})`
-  return `거절됨 · 다시 신청할 수 있어요 (UID ${v.uid})`
+export function uidVerificationSummary(v: Pick<UidVerification, 'status' | 'uid'> | null | undefined, lang: Lang = 'ko'): string {
+  if (!v) return t('uid.none', undefined, lang)
+  if (v.status === 'pending') return t('uid.pending', { uid: v.uid }, lang)
+  if (v.status === 'verified') return t('uid.verified', { uid: v.uid }, lang)
+  return t('uid.rejected', { uid: v.uid }, lang)
 }
 
 function timeOf(value: unknown): number | null {

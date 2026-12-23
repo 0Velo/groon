@@ -18,6 +18,7 @@ import type { Drawing, DrawTool } from '../lib/chartDrawings'
 import { tickCandle } from '../lib/liveCandle'
 import { PRICE_SCALE_WIDTH } from './chart/types'
 import { useChartDrawings } from './chart/useChartDrawings'
+import { useI18n, t } from '../lib/i18n'
 import { DrawingOverlay } from './chart/DrawingOverlay'
 
 interface PriceChartProps {
@@ -82,6 +83,7 @@ export function PriceChart({
   onEditDrawing,
   onBeginEdit,
 }: PriceChartProps) {
+  const { lang } = useI18n()
   const mainHostRef = useRef<HTMLDivElement | null>(null)
   const rsiHostRef = useRef<HTMLDivElement | null>(null)
   const overlayRef = useRef<SVGSVGElement | null>(null)
@@ -327,11 +329,11 @@ export function PriceChart({
         position: marker.side === 'long' ? ('belowBar' as const) : ('aboveBar' as const),
         color: marker.side === 'long' ? CHART_COLORS.up : CHART_COLORS.down,
         shape: marker.side === 'long' ? ('arrowUp' as const) : ('arrowDown' as const),
-        text: marker.side === 'long' ? '롱' : '숏',
+        text: marker.side === 'long' ? t('common.long', undefined, lang) : t('common.short', undefined, lang),
         size: 1,
       })),
     )
-  }, [candles, analysis])
+  }, [candles, analysis, lang])
 
   // A live ticker tick moves only the forming bar: `update()` on the last candle
   // keeps the history and the scroll position exactly where they are, while a
@@ -421,7 +423,7 @@ export function PriceChart({
         axisLabelVisible: true,
         axisLabelColor: '#111111',
         axisLabelTextColor: '#FFFFFF',
-        title: '진입',
+        title: t('chart.entry', undefined, lang),
       }),
       series.createPriceLine({
         price: signal.tp,
@@ -431,7 +433,7 @@ export function PriceChart({
         axisLabelVisible: true,
         axisLabelColor: CHART_COLORS.up,
         axisLabelTextColor: '#FFFFFF',
-        title: '목표',
+        title: t('chart.target', undefined, lang),
       }),
       series.createPriceLine({
         price: signal.sl,
@@ -441,10 +443,10 @@ export function PriceChart({
         axisLabelVisible: true,
         axisLabelColor: CHART_COLORS.down,
         axisLabelTextColor: '#FFFFFF',
-        title: '손절',
+        title: t('chart.stop', undefined, lang),
       }),
     ]
-  }, [signal])
+  }, [signal, lang])
 
   const lastClose = candles.length ? candles[candles.length - 1].close : null
   const precision = precisionFor(lastClose ?? 1)

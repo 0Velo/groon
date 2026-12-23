@@ -11,6 +11,7 @@ import {
   type EasySide,
 } from '../lib/chartMode'
 import { formatEasyPrice } from '../lib/easyChart'
+import { useI18n } from '../lib/i18n'
 import { EasyPriceChart } from './EasyPriceChart'
 
 interface EasyChartViewProps {
@@ -49,14 +50,15 @@ export function EasyChartView({
   trend,
   onPickSide,
 }: EasyChartViewProps) {
+  const { t, lang } = useI18n()
   const base = baseOf(instId)
   const lastClose = candles.length ? candles[candles.length - 1].close : undefined
   const shownPrice = price ?? lastClose
   const tone = easySummaryTone({ changePct, fundingPct, buyPct, trend })
   const badgeTone = changePct === null || !Number.isFinite(changePct) ? 'flat' : changePct > 0 ? 'up' : changePct < 0 ? 'down' : 'flat'
   const summary = useMemo(
-    () => buildEasySummary({ changePct, fundingPct, buyPct, trend }),
-    [changePct, fundingPct, buyPct, trend],
+    () => buildEasySummary({ changePct, fundingPct, buyPct, trend }, lang),
+    [changePct, fundingPct, buyPct, trend, lang],
   )
   const traditional = assetClassOf(instId) !== 'crypto'
   const koName = traditional && displayNameOf(instId) !== base ? displayNameOf(instId) : null
@@ -76,11 +78,11 @@ export function EasyChartView({
           <span className={cn('easy-change-badge', badgeTone)} data-easy-change>
             {changePct === null || !Number.isFinite(changePct) ? '—' : fmtPct(changePct, 1)}
           </span>
-          <span className="easy-change-caption">24시간</span>
+          <span className="easy-change-caption">{t('easy.24h')}</span>
         </div>
       </div>
 
-      <div className="tf-bar easy-tf-bar" role="tablist" aria-label="기간" data-easy-tf-row>
+      <div className="tf-bar easy-tf-bar" role="tablist" aria-label={t('easy.periodAria')} data-easy-tf-row>
         {EASY_TIMEFRAME_OPTIONS.map((option) => (
           <button
             key={option.key}
@@ -91,7 +93,7 @@ export function EasyChartView({
             data-easy-tf={option.key}
             onClick={() => onTimeframe(option.key)}
           >
-            {option.label}
+            {t(`easy.tf.${option.key}`)}
           </button>
         ))}
       </div>
@@ -99,14 +101,14 @@ export function EasyChartView({
       <div className="easy-chart-card">
         {state === 'error' ? (
           <div className="chart-notice chart-notice--error easy-chart-notice">
-            <p>시세를 불러오지 못했습니다</p>
+            <p>{t('chart.loadFailed')}</p>
             <button type="button" className="ghost-btn" onClick={retry}>
               <RotateCw size={14} strokeWidth={2} />
-              다시 시도
+              {t('common.retry')}
             </button>
           </div>
         ) : state === 'loading' && !candles.length ? (
-          <div className="chart-notice chart-skeleton easy-chart-notice" aria-label="시세 불러오는 중">
+          <div className="chart-notice chart-skeleton easy-chart-notice" aria-label={t('chart.skeletonAria')}>
             <span className="skeleton-line skeleton-line--wide" />
             <span className="skeleton-line" />
             <span className="skeleton-line skeleton-line--short" />
@@ -127,6 +129,7 @@ export function EasyChartView({
         <p className="easy-summary-text">{summary}</p>
       </div>
 
+      {/* v0.16.7 i18n — easy.longTitle: 오를 것 같다 (롱) · easy.shortTitle: 내릴 것 같다 (숏) */}
       <div className="easy-actions" data-easy-actions>
         <button
           type="button"
@@ -134,8 +137,8 @@ export function EasyChartView({
           data-easy-action="long"
           onClick={() => onPickSide('long')}
         >
-          <span className="easy-action-title">오를 것 같다</span>
-          <span className="easy-action-tag">(롱)</span>
+          <span className="easy-action-title">{t('easy.longTitle')}</span>
+          <span className="easy-action-tag">{t('easy.longTag')}</span>
         </button>
         <button
           type="button"
@@ -143,11 +146,11 @@ export function EasyChartView({
           data-easy-action="short"
           onClick={() => onPickSide('short')}
         >
-          <span className="easy-action-title">내릴 것 같다</span>
-          <span className="easy-action-tag">(숏)</span>
+          <span className="easy-action-title">{t('easy.shortTitle')}</span>
+          <span className="easy-action-tag">{t('easy.shortTag')}</span>
         </button>
       </div>
-      <p className="easy-actions-hint">누르면 아래 주문 화면으로 이어져요</p>
+      <p className="easy-actions-hint">{t('easy.actionsHint')}</p>
     </div>
   )
 }

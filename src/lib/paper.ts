@@ -8,6 +8,7 @@
  * 돈이 아닌 '손맛'용이라 실제 포인트·지갑에는 손대지 않는다(모의 증거금 PAPER_MARGIN).
  */
 import type { Side, SignalItem } from './types'
+import { t, type Lang } from './i18n'
 
 export const PAPER_STORAGE_KEY = 'groon.paper.v1'
 
@@ -226,8 +227,8 @@ export function paperTone(pct: number | null): 'up' | 'down' | 'flat' {
   return 'flat'
 }
 
-export function paperCloseLabel(reason: PaperPosition['closeReason']): string {
-  if (reason === 'tp') return '익절'
-  if (reason === 'sl') return '손절'
-  return '종료'
+export function paperCloseLabel(reason: PaperPosition['closeReason'], lang: Lang = 'ko'): string {
+  if (reason === 'tp') return t('paper.reasonTp', undefined, lang)
+  if (reason === 'sl') return t('paper.reasonSl', undefined, lang)
+  return t('paper.reasonClose', undefined, lang)
 }

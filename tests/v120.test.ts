@@ -394,7 +394,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   eq('styles.css 마지막 import 가 v166.css', imports[imports.length - 1], 'v166.css')
 
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.16.6', pkg.version, '0.16.6')
+  eq('package.json 버전 0.16.7', pkg.version, '0.16.7')
   check('test 스크립트에 test:v120 포함', pkg.scripts.test.includes('test:v120'))
   check('test:v120 스크립트 존재', Boolean(pkg.scripts['test:v120']))
 

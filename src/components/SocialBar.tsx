@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Heart, MessageCircle, Reply } from 'lucide-react'
 import { cn } from '../lib/format'
 import type { ReactionChip } from '../hooks/useReactions'
+import { useI18n } from '../lib/i18n'
 
 interface SocialBarProps {
   likeCount: number
@@ -32,6 +33,7 @@ export function SocialBar({
   onReact,
   className,
 }: SocialBarProps) {
+  const { t } = useI18n()
   const [burst, setBurst] = useState(0)
   const [pickerOpen, setPickerOpen] = useState(false)
   const handleLike = () => {
@@ -49,7 +51,7 @@ export function SocialBar({
         <button
           type="button"
           className="social-btn social-btn--reply"
-          aria-label="답장"
+          aria-label={t('social.replyAria')}
           onClick={stop(onReply)}
         >
           <Reply size={15} strokeWidth={2} aria-hidden="true" />
@@ -58,7 +60,7 @@ export function SocialBar({
       <button
         type="button"
         className={cn('social-btn', liked && 'is-liked')}
-        aria-label={liked ? '좋아요 취소' : '좋아요'}
+        aria-label={liked ? t('social.unlikeAria') : t('social.likeAria')}
         aria-pressed={liked}
         onClick={stop(handleLike)}
       >
@@ -83,21 +85,21 @@ export function SocialBar({
       <button
         type="button"
         className="social-btn social-btn--comment"
-        aria-label={`댓글 ${commentCount}개`}
+        aria-label={t('social.commentsAria', { count: commentCount })}
         onClick={stop(onComments)}
       >
         <MessageCircle size={15} strokeWidth={2} aria-hidden="true" />
         <span className="num count-roll" key={`comments-${commentCount}`}>{commentCount}</span>
       </button>
       {onReact && reactions && reactions.length ? (
-        <div className="reacts" role="group" aria-label="리액션">
+        <div className="reacts" role="group" aria-label={t('social.reactsAria')}>
           {reactions.map((reaction) => (
             <button
               key={reaction.emoji}
               type="button"
               className={cn('rx', reaction.mine && 'on')}
               aria-pressed={reaction.mine}
-              aria-label={`${reaction.emoji} 리액션, ${reaction.count}개`}
+              aria-label={t('social.reactWithAria', { emoji: reaction.emoji, count: reaction.count })}
               onClick={stop(() => onReact(reaction.emoji))}
             >
               <span className="rx-pill">
@@ -111,7 +113,7 @@ export function SocialBar({
               <button
                 type="button"
                 className="rx-add"
-                aria-label="리액션 추가"
+                aria-label={t('social.addReactAria')}
                 aria-expanded={pickerOpen}
                 onClick={stop(() => setPickerOpen((open) => !open))}
               >
@@ -124,7 +126,7 @@ export function SocialBar({
                       key={emoji}
                       type="button"
                       className="rx rx-opt"
-                      aria-label={`${emoji} 리액션 추가`}
+                      aria-label={t('social.addReactEmojiAria', { emoji })}
                       onClick={stop(() => {
                         onReact(emoji)
                         setPickerOpen(false)

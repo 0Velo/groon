@@ -15,6 +15,7 @@ import { useAnimatedNumber } from '../hooks/useAnimatedNumber'
 import { useValueFlash } from '../hooks/useValueFlash'
 import { SocialBar } from './SocialBar'
 import { Sparkline } from './Sparkline'
+import { useI18n } from '../lib/i18n'
 
 interface SignalCardProps {
   signal: SignalItem
@@ -70,6 +71,7 @@ interface SignalCardProps {
 }
 
 export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdmin = false, authorIsMember, onOpenProfile, onManage, onOpen, onOpenSource, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onPaper, paper = null, onPaperClose, onCopy, copied = false, copyCount = 0, followers = 0, onShare, onPaperShare, grade = null, reactions, reactionRest, onReact, active = true }: SignalCardProps) {
+  const { t } = useI18n()
   const closed = signal.status === 'closed'
   const sourceAuthor = copySourceOf(signal)
   const live = price?.last
@@ -115,9 +117,9 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
   const progressText = progressPct === null ? '—' : `${progressPct}%`
 
   const levels = [
-    { key: 'entry', label: '진입', value: signal.entry },
-    { key: 'current', label: '현재', value: current },
-    { key: 'target', label: '목표', value: signal.tp },
+    { key: 'entry', label: t('sig.entry'), value: signal.entry },
+    { key: 'current', label: t('sig.current'), value: current },
+    { key: 'target', label: t('sig.target'), value: signal.tp },
   ]
 
   // 내 모의 따라타기 — 실시간 OKX 시세로 계산한 모의 수익률.
@@ -143,12 +145,12 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
           onOpen(signal)
         }
       }}
-      aria-label={`${baseOf(signal.instId)} ${signal.side === 'long' ? '롱' : '숏'} 타점을 차트로 열기`}
+      aria-label={t('sig.openChartAria', { symbol: baseOf(signal.instId), side: signal.side === 'long' ? t('common.long') : t('common.short') })}
     >
       <button
         type="button"
         className="author-avatar-btn signal-avatar"
-        aria-label={`${signal.author} 프로필 보기`}
+        aria-label={t('common.viewProfile', { name: signal.author })}
         onClick={(event) => {
           event.stopPropagation()
           onOpenProfile?.()
@@ -169,20 +171,20 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
         <button
           type="button"
           className="author-name-btn"
-          aria-label={`${signal.author} 프로필 보기`}
+          aria-label={t('common.viewProfile', { name: signal.author })}
           onClick={(event) => {
             event.stopPropagation()
             onOpenProfile?.()
           }}
         >
-          <span className="sig-author">{signal.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
+          <span className="sig-author">{signal.author}{mine ? <span className="me-suffix">{t('common.me')}</span> : null}</span>
           <MiniGradeBadge grade={grade} />
           <ProfileBadge isAdmin={authorIsAdmin} isMember={authorIsMember} />
         </button>
         <span className="sig-time">{timeAgo(signal.createdAt, now)}</span>
         {closed ? (
           <span className="closed-badge">
-            종료{signal.closeReason === 'tp' ? ' · 익절' : signal.closeReason === 'sl' ? ' · 손절' : ''}
+            {t('sig.closed')}{signal.closeReason === 'tp' ? t('sig.closedTp') : signal.closeReason === 'sl' ? t('sig.closedSl') : ''}
           </span>
         ) : null}
         <span className="sig-head-actions">
@@ -190,23 +192,23 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
             <button
               type="button"
               className="sig-manage"
-              aria-label="내 타점 관리"
-              title="내 타점 관리"
+              aria-label={t('sig.manageAria')}
+              title={t('sig.manageAria')}
               onClick={(event) => {
                 event.stopPropagation()
                 onManage()
               }}
             >
               <MoreHorizontal size={15} strokeWidth={2.2} />
-              관리
+              {t('sig.manage')}
             </button>
           ) : null}
           {onDelete ? (
             <button
               type="button"
               className="sig-delete"
-              aria-label="타점 삭제"
-              title="타점 삭제"
+              aria-label={t('sig.deleteAria')}
+              title={t('sig.deleteAria')}
               onClick={(event) => {
                 event.stopPropagation()
                 onDelete()
@@ -225,7 +227,7 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
               <button
                 type="button"
                 className="sig-note-src"
-                aria-label={`${sourceAuthor} 프로필 보기`}
+                aria-label={t('common.viewProfile', { name: sourceAuthor })}
                 onClick={(event) => {
                   event.stopPropagation()
                   onOpenSource(sourceAuthor)
@@ -246,7 +248,7 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
           <div className="trade-id">
             <b className="sig-symbol">{baseOf(signal.instId)}</b>
             <span className={cn('side-text', signal.side)}>
-              {signal.side === 'long' ? '롱' : '숏'} <span className="num">{signal.leverage}배</span>
+              {signal.side === 'long' ? t('common.long') : t('common.short')} <span className="num">{t('sig.leverage', { leverage: signal.leverage })}</span>
             </span>
           </div>
           <span className={cn('sig-pnl num', tone, pnlFlash)} data-sig-pnl>{fmtPnl(animatedPnl)}</span>
@@ -287,52 +289,52 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
 
         <div className="trade-foot">
           <span>
-            손절 <b className="num">{fmtPrice(signal.sl, precision)}</b>
+            {t('sig.stop')} <b className="num">{fmtPrice(signal.sl, precision)}</b>
           </span>
           <span>
-            목표까지 <b className="num">{progressText}</b>
+            {t('sig.toTarget')} <b className="num">{progressText}</b>
           </span>
         </div>
 
         {followers > 0 ? (
           <span className="sig-following" data-following-count={followers}>
             <span className="sf-dot" aria-hidden="true" />
-            <b className="num">{followers}</b>명 따라타는 중
+            {t('sig.followers', { count: followers })}
           </span>
         ) : null}
 
         {paper ? (
           <div className="my-follow" data-paper-ticket>
             <div className="mf-info">
-              <div className="mf-lbl">내 모의 따라타기</div>
+              <div className="mf-lbl">{t('sig.myPaper')}</div>
               <div className={cn('mf-pnl num', paperPctTone)}>{fmtPnl(paperPct)}</div>
-              <div className="mf-sub num">모의 {paperPoints === null ? '—' : fmtSignedPoints(paperPoints)}</div>
+              <div className="mf-sub num">{t('feed.paperPnl', { points: paperPoints === null ? '—' : fmtSignedPoints(paperPoints) })}</div>
             </div>
             <div className="mf-btns">
               {onPaperShare ? (
                 <button
                   type="button"
                   className="mf-btn mf-shot"
-                  aria-label="모의 결과 인증샷 저장"
+                  aria-label={t('sig.paperShotAria')}
                   onClick={(event) => {
                     event.stopPropagation()
                     onPaperShare()
                   }}
                 >
-                  인증샷
+                  {t('feed.shareCard')}
                 </button>
               ) : null}
               {onPaperClose ? (
                 <button
                   type="button"
                   className="mf-btn mf-close"
-                  aria-label="모의 포지션 종료"
+                  aria-label={t('sig.paperCloseAria')}
                   onClick={(event) => {
                     event.stopPropagation()
                     onPaperClose()
                   }}
                 >
-                  종료
+                  {t('feed.close')}
                 </button>
               ) : null}
             </div>
@@ -360,53 +362,53 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
             <button
               type="button"
               className="sig-share-btn"
-              aria-label={`${baseOf(signal.instId)} 타점 인증샷 저장`}
+              aria-label={t('sig.shotAria', { symbol: baseOf(signal.instId) })}
               onClick={(event) => {
                 event.stopPropagation()
                 onShare?.()
               }}
             >
               <Camera size={13} strokeWidth={2.2} aria-hidden="true" />
-              인증샷
+              {t('feed.shareCard')}
             </button>
           ) : null}
           {paper ? (
             <span className="follow-btn on sig-follow-btn is-following" aria-pressed="true">
-              따라타는 중
+              {t('sig.following')}
             </span>
           ) : onPaper ? (
             <button
               type="button"
               className="sig-copy-btn follow-btn sig-follow-btn"
-              aria-label={`${signal.author} 님 타점 1탭 따라타기(모의 진입)`}
+              aria-label={t('sig.followAria', { author: signal.author })}
               onClick={(event) => {
                 event.stopPropagation()
                 onPaper()
               }}
             >
-              따라타기
+              {t('sig.follow')}
             </button>
           ) : null}
           {onCopy && !copied ? (
             <button
               type="button"
               className="sig-mirror-btn"
-              aria-label={`${signal.author} 님 타점을 내 타점으로 올리기${copyCount > 0 ? ` · ${copyCount}명 올림` : ''}`}
+              aria-label={copyCount > 0 ? `${t('sig.copyAria', { author: signal.author })} · ${t('sig.copiedCount', { count: copyCount })}` : t('sig.copyAria', { author: signal.author })}
               onClick={(event) => {
                 event.stopPropagation()
                 onCopy()
               }}
             >
-              타점 올리기
+              {t('sig.copy')}
             </button>
           ) : copied ? (
             <span className="sig-copy-count">
               <Check size={12} strokeWidth={3} aria-hidden="true" />
-              올림
+              {t('sig.copied')}
             </span>
           ) : copyCount > 0 ? (
             <span className="sig-copy-count">
-              올린 사람 <b className="num">{copyCount}</b>명
+              {t('sig.copiedCount', { count: copyCount })}
             </span>
           ) : null}
         </div>

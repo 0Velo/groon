@@ -7,6 +7,7 @@ import type { MiniGrade } from '../lib/grade'
 import type { ReactionChip } from '../hooks/useReactions'
 import { Avatar } from './Avatar'
 import { SocialBar } from './SocialBar'
+import { useI18n, t as tLang, type Lang } from '../lib/i18n'
 
 interface PollCardProps {
   poll: PollItem
@@ -35,12 +36,12 @@ interface PollCardProps {
 }
 
 /** 남은 시간을 짧게 — 38분 · 2시간 · 3일. timeAgo 는 미래시각을 '방금'으로 뭉개므로 따로 둔다. */
-function fmtLeft(endsAt: number, now: number): string {
+function fmtLeft(endsAt: number, now: number, lang: Lang = 'ko'): string {
   const min = Math.max(1, Math.ceil((endsAt - now) / 60000))
-  if (min < 60) return `${min}분`
+  if (min < 60) return tLang('poll.leftMin', { min }, lang)
   const hour = Math.ceil(min / 60)
-  if (hour < 24) return `${hour}시간`
-  return `${Math.ceil(hour / 24)}일`
+  if (hour < 24) return tLang('poll.leftHour', { hour }, lang)
+  return tLang('poll.leftDay', { day: Math.ceil(hour / 24) }, lang)
 }
 
 export function PollCard({
@@ -65,6 +66,7 @@ export function PollCard({
   reactionRest,
   onReact,
 }: PollCardProps) {
+  const { t, lang } = useI18n()
   const closed = poll.endsAt !== undefined && poll.endsAt <= now
   const counts = tally?.counts ?? []
   const total = counts.reduce((sum, count) => sum + (count || 0), 0)
@@ -78,7 +80,7 @@ export function PollCard({
       <button
         type="button"
         className="author-avatar-btn poll-avatar"
-        aria-label={`${poll.author} 프로필 보기`}
+        aria-label={t('common.viewProfile', { name: poll.author })}
         onClick={onOpenProfile}
       >
         <Avatar name={poll.author} size={40} mine={mine} photo={photo} />
@@ -88,21 +90,21 @@ export function PollCard({
           <button
             type="button"
             className="author-name-btn"
-            aria-label={`${poll.author} 프로필 보기`}
+            aria-label={t('common.viewProfile', { name: poll.author })}
             onClick={onOpenProfile}
           >
-            <span className="sig-author">{poll.author}{mine ? <span className="me-suffix"> (나)</span> : null}</span>
+            <span className="sig-author">{poll.author}{mine ? <span className="me-suffix">{t('common.me')}</span> : null}</span>
             <MiniGradeBadge grade={grade} />
             <ProfileBadge isAdmin={authorIsAdmin} isMember={authorIsMember} />
           </button>
           <span className="sig-time">{timeAgo(poll.createdAt, now)}</span>
-          <span className="poll-kind-badge">투표</span>
+          <span className="poll-kind-badge">{t('poll.badge')}</span>
           {onDelete ? (
             <button
               type="button"
               className="sig-delete"
-              aria-label="투표 삭제"
-              title="투표 삭제"
+              aria-label={t('poll.deleteAria')}
+              title={t('poll.deleteAria')}
               onClick={onDelete}
             >
               <Trash2 size={14} strokeWidth={1.9} />
@@ -113,7 +115,7 @@ export function PollCard({
         <div className="poll">
           <p className="poll-question">{poll.question}</p>
 
-          <div className="poll-options" role={showResults ? 'list' : 'group'} aria-label="투표 항목">
+          <div className="poll-options" role={showResults ? 'list' : 'group'} aria-label={t('poll.optionsAria')}>
             {poll.options.map((option, index) => {
               const pct = pctOf(index)
               const isMine = myVote === index
@@ -126,8 +128,8 @@ export function PollCard({
                   disabled={closed}
                   aria-label={
                     closed
-                      ? `${option} ${pct}% (마감됨)`
-                      : `${option} ${pct}% — ${isMine ? '내 선택 변경' : '이 항목으로 변경'}`
+                      ? t('poll.closedOption', { option, pct })
+                      : `${option} ${pct}% — ${isMine ? t('poll.changeMine') : t('poll.changeOther')}`
                   }
                   onClick={() => {
                     if (!closed) onVote(index)
@@ -150,7 +152,7 @@ export function PollCard({
                   type="button"
                   className="poll-option popt"
                   role="listitem"
-                  aria-label={`${option}에 투표`}
+                  aria-label={t('poll.voteAria', { option })}
                   onClick={() => onVote(index)}
                 >
                   <span className="poll-option-row popt-in">
@@ -163,11 +165,11 @@ export function PollCard({
 
           <div className="poll-meta">
             <span className="poll-foot num" role="status">
-              {total > 0 ? `${total}명 참여` : '아직 표 없음'}
-              {closed ? <span className="poll-closed-label"> · 마감</span> : null}
-              {!closed && poll.endsAt !== undefined ? <span className="poll-ends-label"> · 마감까지 {fmtLeft(poll.endsAt, now)}</span> : null}
+              {total > 0 ? t('poll.participants', { count: total }) : t('poll.noVotes')}
+              {closed ? <span className="poll-closed-label">{t('poll.closed')}</span> : null}
+              {!closed && poll.endsAt !== undefined ? <span className="poll-ends-label">{t('poll.endsIn', { left: fmtLeft(poll.endsAt, now, lang) })}</span> : null}
             </span>
-            <span className="myvote">{myVote !== null ? `내 표: ${poll.options[myVote] ?? ''}` : closed ? '' : '눌러서 투표하기'}</span>
+            <span className="myvote">{myVote !== null ? t('poll.myVote', { option: poll.options[myVote] ?? '' }) : closed ? '' : t('poll.tapToVote')}</span>
           </div>
         </div>
 

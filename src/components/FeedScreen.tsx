@@ -71,28 +71,32 @@ import {
   type SlashSuggestion,
 } from '../lib/commands'
 import { EXCHANGE_MISSION_TITLE, liveExchanges } from '../lib/exchangeMission'
+import { t as tLang, useI18n, type Lang } from '../lib/i18n'
 
 type Filter = 'all' | 'following' | 'signal' | 'verified' | 'chat' | 'poll'
 
-const FILTER_TABS: { value: Filter; label: string }[] = [
-  { value: 'all', label: '전체' },
-  { value: 'signal', label: '타점' },
-  { value: 'verified', label: '실체결' },
-  { value: 'poll', label: '투표' },
-  { value: 'chat', label: '채팅' },
-  { value: 'following', label: '팔로잉' },
+const FILTER_TABS: { value: Filter; label: string; labelKey: string }[] = [
+  { value: 'all', label: '전체', labelKey: 'feed.filter.all' },
+  { value: 'signal', label: '타점', labelKey: 'feed.filter.signal' },
+  { value: 'verified', label: '실체결', labelKey: 'feed.filter.verified' },
+  { value: 'poll', label: '투표', labelKey: 'feed.filter.poll' },
+  { value: 'chat', label: '채팅', labelKey: 'feed.filter.chat' },
+  { value: 'following', label: '팔로잉', labelKey: 'feed.filter.following' },
 ]
 
-/** Snapshot shown in the quote row of a reply. */
-function quoteOf(item: FeedItem): QuoteRef {
+/** Snapshot shown in the quote row of a reply. v0.16.7 — lang 으로 롱/숏/사진을 번역한다. */
+function quoteOf(item: FeedItem, lang: Lang): QuoteRef {
   if (item.kind === 'signal') {
     return {
       id: item.id,
       author: item.author,
-      text: `${baseOf(item.instId)} ${item.side === 'long' ? '롱' : '숏'} ${item.leverage}x`,
+      text: `${baseOf(item.instId)} ${item.side === 'long' ? tLang('common.long', undefined, lang) : tLang('common.short', undefined, lang)} ${item.leverage}x`,
     }
   }
-  const body = item.kind === 'poll' ? `📊 ${item.question}` : item.text.trim() || (item.imageUrl ? '사진' : '')
+  const body =
+    item.kind === 'poll'
+      ? `📊 ${item.question}`
+      : item.text.trim() || (item.imageUrl ? tLang('feed.photo', undefined, lang) : '')
   return { id: item.id, author: item.author, text: body.slice(0, 80) }
 }
 interface FeedScreenProps {
@@ -196,6 +200,7 @@ export function FeedScreen({
   onQuickSignal,
   onPrefillSignal,
 }: FeedScreenProps) {
+  const { t, lang } = useI18n()
   const { prices, ensureTicker } = useMarket()
   const now = useNow()
   const online = useOnline()
@@ -222,29 +227,29 @@ export function FeedScreen({
   }, [paper.openList.map((pos) => pos.instId).join(','), ensureTicker])
 
   const notifyShare = (result: 'shared' | 'downloaded' | 'canceled' | 'failed') => {
-    if (result === 'failed') pushToast('인증샷을 만들지 못했어요', 'error')
-    else if (result === 'shared') pushToast('인증샷 카드를 공유했어요', 'success')
-    else if (result === 'downloaded') pushToast('인증샷 카드를 저장했어요', 'success')
+    if (result === 'failed') pushToast(t('feed.toastShotFailed'), 'error')
+    else if (result === 'shared') pushToast(t('feed.toastShotShared'), 'success')
+    else if (result === 'downloaded') pushToast(t('feed.toastShotSaved'), 'success')
   }
 
   const openPaper = (signal: SignalItem) => {
     const created = paper.open(signal)
     if (!created) return
     signalFollows.markFollowed(signal.id)
-    pushToast(`${baseOf(signal.instId)} ${signal.side === 'long' ? '롱' : '숏'} 모의 진입 · 따라타는 중`, 'success')
+    pushToast(t('feed.toastPaperEntered', { symbol: baseOf(signal.instId), side: signal.side === 'long' ? t('common.long') : t('common.short') }), 'success')
   }
 
   const closePaper = (position: PaperPosition) => {
     const live = prices[position.instId]?.last
     if (!live) {
-      pushToast('시세를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요', 'error')
+      pushToast(t('feed.toastPriceLoading'), 'error')
       return
     }
     const closed = paper.close(position.id, live)
     if (!closed) return
     signalFollows.markUnfollowed(closed.signalId)
     const pct = paperPnlPct(closed, closed.closePrice)
-    pushToast(`모의 ${paperCloseLabel(closed.closeReason)} · ${fmtPnl(pct)}`, (pct ?? 0) >= 0 ? 'success' : 'info')
+    pushToast(t('feed.toastPaperClosed', { reason: paperCloseLabel(closed.closeReason, lang), pnl: fmtPnl(pct) }), (pct ?? 0) >= 0 ? 'success' : 'info')
   }
 
   // 예전에 이 기기에서 따라타 둔 모의 포지션도 새 집계 원장에 올린다(동기화).
@@ -372,24 +377,24 @@ export function FeedScreen({
 
   const emptyText =
     filter === 'following'
-      ? '팔로우한 트레이더의 글이 없습니다'
+      ? t('feed.empty.following')
       : filter === 'signal'
-        ? '아직 공유된 타점이 없습니다'
+        ? t('feed.empty.signal')
         : filter === 'verified'
-          ? '아직 실체결 타점이 없습니다'
+          ? t('feed.empty.verified')
           : filter === 'poll'
-            ? '아직 올라온 투표가 없습니다'
-            : '아직 글이 없습니다'
+            ? t('feed.empty.poll')
+            : t('feed.empty.all')
   const emptyHint =
     filter === 'following'
-      ? '프로필이나 랭킹에서 팔로우를 눌러 모아 보세요'
+      ? t('feed.emptyHint.following')
       : filter === 'signal'
-        ? '＋ 버튼으로 첫 진입 구간을 공유해보세요'
+        ? t('feed.emptyHint.signal')
         : filter === 'verified'
-          ? '지갑 탭에서 블로핀을 연동하고 실제 포지션·체결을 1탭으로 공유해보세요'
+          ? t('feed.emptyHint.verified')
           : filter === 'poll'
-            ? '＋ 버튼으로 첫 투표를 만들어 보세요'
-            : '첫 메시지를 남겨 대화를 시작해보세요'
+            ? t('feed.emptyHint.poll')
+            : t('feed.emptyHint.all')
 
   // Other users' profile photos (guests included) + 운영자/가입회원 배지,
   // 모두 public_profiles 뷰 하나에서 온다.
@@ -546,10 +551,10 @@ export function FeedScreen({
       const code = error instanceof Error ? error.message : ''
       const message =
         code === 'TYPE'
-          ? '이미지 파일만 올릴 수 있어요'
+          ? t('feed.toastImageOnly')
           : code === 'SIZE'
-            ? '사진은 5MB 이하만 올릴 수 있어요'
-            : '사진을 읽지 못했어요'
+            ? t('feed.toastImage5mb')
+            : t('feed.toastImageReadFail')
       window.dispatchEvent(new CustomEvent('tcapp:toast', { detail: { message, type: 'error' } }))
     } finally {
       setPreparingImage(false)
@@ -595,7 +600,7 @@ export function FeedScreen({
   const runSlashCommand = async (raw: string) => {
     const parsed = parseSlash(raw)
     if (parsed.kind === 'unknown') {
-      pushToast('알 수 없는 명령어예요 · /시세 · /타점 · /예측 · /자랑', 'error')
+      pushToast(t('feed.toastUnknownCommand'), 'error')
       return
     }
     if (parsed.kind !== 'command' || slashBusy) return
@@ -604,18 +609,18 @@ export function FeedScreen({
       if (parsed.command === '시세') {
         const plan = resolvePriceCommand(parsed.args)
         if (!plan) {
-          pushToast('종목을 입력해 주세요 · 예: /시세 BTC')
+          pushToast(t('feed.toastEnterSymbol'))
           return
         }
         if (requireAuth()) return
         clearComposer()
         const ticker = await resolveLiveTicker(plan.instId)
         if (!ticker) {
-          pushToast('시세를 불러오지 못했어요', 'error')
+          pushToast(t('feed.toastPriceFailed'), 'error')
           return
         }
         const sent = await onSendChat(buildPriceCard(plan.symbol, ticker))
-        if (!sent) pushToast('시세 카드를 보내지 못했어요', 'error')
+        if (!sent) pushToast(t('feed.toastPriceCardFailed'), 'error')
         return
       }
       if (parsed.command === '타점') {
@@ -629,12 +634,12 @@ export function FeedScreen({
         clearComposer()
         const ticker = await resolveLiveTicker(plan.instId)
         if (!ticker) {
-          pushToast('시세를 불러오지 못했어요', 'error')
+          pushToast(t('feed.toastPriceFailed'), 'error')
           return
         }
         const draft = buildSignalDraft({ instId: plan.instId, side: plan.side, leverage: plan.leverage }, ticker.last)
         if (!draft) {
-          pushToast('타점을 만들지 못했어요', 'error')
+          pushToast(t('feed.toastSignalFailed'), 'error')
           return
         }
         onQuickSignal?.(draft)
@@ -643,7 +648,7 @@ export function FeedScreen({
       if (parsed.command === '예측') {
         clearComposer()
         onPredict?.()
-        pushToast('5분 예측으로 이동했어요')
+        pushToast(t('feed.toastMovedPredict'))
         return
       }
       if (parsed.command === '자랑') {
@@ -654,7 +659,7 @@ export function FeedScreen({
         const summary = summarizeBets(bets)
         const card = buildBragCard({ todayNet: todayNet(bets), hitRate: summary.hitRate, streak: winStreak(bets) })
         const sent = await onSendChat(card)
-        if (!sent) pushToast('인증 카드를 보내지 못했어요', 'error')
+        if (!sent) pushToast(t('feed.toastBragFailed'), 'error')
       }
     } finally {
       setSlashBusy(false)
@@ -678,7 +683,7 @@ export function FeedScreen({
     const image = pendingImage ?? undefined
     if ((!trimmed && !image) || preparingImage) return
     const reply = replyTo
-    const quote = reply ? quoteOf(reply) : undefined
+    const quote = reply ? quoteOf(reply, lang) : undefined
 
     // 낙관적 전송: sendChat 이 피드에 메시지를 바로 덧붙이므로, 여기서도 기다리지
     // 않고 입력 state 와 DOM 값·첨부·답장 표시를 그 자리에서 비운다.
@@ -699,7 +704,7 @@ export function FeedScreen({
 
     const sent = await onSendChat(trimmed, image, quote)
     if (sent) {
-      if (quote) pushToast(`${quote.author} 님에게 답장을 보냈습니다`, 'success')
+      if (quote) pushToast(t('feed.toastReplied', { author: quote.author }), 'success')
       return
     }
     // 실패: 서버에 못 들어간 메시지는 피드에서 거둬졌으니, 그 사이 새로 입력하지
@@ -718,7 +723,7 @@ export function FeedScreen({
     }
     const node = listRef.current?.querySelector<HTMLElement>(`[data-item-id="${quote.id}"]`)
     if (!node) {
-      pushToast('원글을 찾을 수 없어요', 'error')
+      pushToast(t('feed.toastQuoteMissing'), 'error')
       return
     }
     stickRef.current = false
@@ -751,7 +756,7 @@ export function FeedScreen({
           onSettings={desktop ? onSettings : undefined}
           onPredict={desktop ? onPredict : undefined}
         />
-        <div className="filter-row filter-row--six" role="tablist" aria-label="피드 필터">
+        <div className="filter-row filter-row--six" role="tablist" aria-label={t('feed.filterAria')}>
           {FILTER_TABS.map((tab) => (
             <button
               key={tab.value}
@@ -762,7 +767,7 @@ export function FeedScreen({
               data-filter={tab.value}
               onClick={() => setFilter(tab.value)}
             >
-              {tab.label}
+              {t(tab.labelKey)}
             </button>
           ))}
         </div>
@@ -778,10 +783,10 @@ export function FeedScreen({
         type="button"
         className="event-banner"
         onClick={() => setEventOpen(true)}
-        aria-label="크리스마스 SOL 지급 이벤트 조건 확인"
+        aria-label={t('feed.xmasAria')}
       >
-        <b>크리스마스 SOL 지급 이벤트</b>
-        <span>· 조건 확인</span>
+        <b>{t('feed.xmasEvent')}</b>
+        <span>{t('feed.xmasCheck')}</span>
         <ChevronRight size={13} strokeWidth={2.4} aria-hidden="true" />
       </button>
 
@@ -790,10 +795,10 @@ export function FeedScreen({
           type="button"
           className="event-banner event-banner--mission"
           onClick={() => setExchangeOpen(true)}
-          aria-label={`${EXCHANGE_MISSION_TITLE} 거래소 미션 안내`}
+          aria-label={t('feed.exmAria', { title: EXCHANGE_MISSION_TITLE })}
         >
           <b>{EXCHANGE_MISSION_TITLE}</b>
-          <span>· BloFin 첫 거래 미션 · 페이백 {liveExchanges()[0].payoutPct}%</span>
+          <span>{t('feed.exmBanner', { pct: liveExchanges()[0].payoutPct ?? 0 })}</span>
           <ChevronRight size={13} strokeWidth={2.4} aria-hidden="true" />
         </button>
       ) : null}
@@ -802,10 +807,10 @@ export function FeedScreen({
       <LoadBanner show={!online || stale} onRetry={onRetryLoad} />
 
       {paper.openList.length > 0 || paper.closedList.length > 0 ? (
-        <section className="paper-panel" aria-label="내 모의 따라타기">
+        <section className="paper-panel" aria-label={t('feed.paperAria')}>
           <div className="paper-head">
-            <span className="paper-title">내 모의 따라타기</span>
-            <span className="paper-seed">모의 시드 {fmtPoints(PAPER_MARGIN)}</span>
+            <span className="paper-title">{t('feed.paperTitle')}</span>
+            <span className="paper-seed">{t('feed.paperSeed', { amount: fmtPoints(PAPER_MARGIN) })}</span>
           </div>
           <div className="paper-rows">
             {paper.openList.map((position) => {
@@ -820,24 +825,24 @@ export function FeedScreen({
                   <div className="paper-info">
                     <b className="paper-sym">{baseOf(position.instId)}</b>
                     <span className={cn('paper-side', position.side)}>
-                      {position.side === 'long' ? '롱' : '숏'} {position.leverage}x
+                      {position.side === 'long' ? t('common.long') : t('common.short')} {position.leverage}x
                     </span>
                     <span className="paper-by">@{position.author}</span>
                   </div>
                   <div className="paper-nums">
                     <b className={cn('paper-pct num', tone)}>{fmtPnl(pct)}</b>
                     <span className="paper-sub num">
-                      진입 {fmtPrice(position.entry, precision)}
+                      {t('feed.entry', { price: fmtPrice(position.entry, precision) })}
                       {points !== null ? ` · ${fmtSignedPoints(points)}` : ''}
                     </span>
                   </div>
                   <button
                     type="button"
                     className="paper-close-btn"
-                    aria-label={`${baseOf(position.instId)} 모의 포지션 종료`}
+                    aria-label={t('feed.paperCloseAria', { symbol: baseOf(position.instId) })}
                     onClick={() => closePaper(position)}
                   >
-                    종료
+                    {t('feed.close')}
                   </button>
                 </div>
               )
@@ -851,28 +856,28 @@ export function FeedScreen({
                   <div className="paper-info">
                     <b className="paper-sym">{baseOf(position.instId)}</b>
                     <span className={cn('paper-side', position.side)}>
-                      {position.side === 'long' ? '롱' : '숏'} {position.leverage}x
+                      {position.side === 'long' ? t('common.long') : t('common.short')} {position.leverage}x
                     </span>
-                    <span className="paper-done">{paperCloseLabel(position.closeReason)}</span>
+                    <span className="paper-done">{paperCloseLabel(position.closeReason, lang)}</span>
                   </div>
                   <div className="paper-nums">
                     <b className={cn('paper-pct num', tone)}>{fmtPnl(pct)}</b>
                     <span className="paper-sub num">
-                      모의 {points === null ? '—' : fmtSignedPoints(points)}
+                      {t('feed.paperPnl', { points: points === null ? '—' : fmtSignedPoints(points) })}
                     </span>
                   </div>
                   <button
                     type="button"
                     className="paper-share-btn"
-                    aria-label={`${baseOf(position.instId)} 모의 결과 인증샷 저장`}
+                    aria-label={t('feed.paperShotAria', { symbol: baseOf(position.instId) })}
                     onClick={() => sharePaper(position)}
                   >
-                    인증샷
+                    {t('feed.shareCard')}
                   </button>
                   <button
                     type="button"
                     className="paper-dismiss-btn"
-                    aria-label="모의 기록 지우기"
+                    aria-label={t('feed.paperClearAria')}
                     onClick={() => paper.dismiss(position.id)}
                   >
                     <X size={14} strokeWidth={2.2} aria-hidden="true" />
@@ -1064,13 +1069,13 @@ export function FeedScreen({
           <div className="reply-bar" role="status">
             <CornerUpLeft size={13} strokeWidth={2.2} aria-hidden="true" />
             <span className="reply-bar-text">
-              <b>{replyTo.author}</b>에게 답장
+              {t('feed.replyTo', { author: replyTo.author })}
             </span>
             <button
               type="button"
               className="reply-bar-close"
               onClick={() => setReplyTo(null)}
-              aria-label="답장 취소"
+              aria-label={t('feed.replyCancelAria')}
             >
               <X size={13} strokeWidth={2.4} />
             </button>
@@ -1078,13 +1083,13 @@ export function FeedScreen({
         ) : null}
         {pendingImage ? (
           <div className="composer-preview">
-            <img className="composer-preview-img" src={pendingImage.dataUrl} alt="첨부 사진 미리보기" />
+            <img className="composer-preview-img" src={pendingImage.dataUrl} alt={t('feed.imagePreviewAlt')} />
             <span className="composer-preview-name">{pendingImage.name}</span>
             <button
               type="button"
               className="icon-btn icon-btn--sm"
               onClick={() => setPendingImage(null)}
-              aria-label="첨부 사진 제거"
+              aria-label={t('feed.imageRemoveAria')}
             >
               <X size={15} strokeWidth={2} />
             </button>
@@ -1099,11 +1104,11 @@ export function FeedScreen({
                 ? onOpenProfile({ author: name, avatarUrl: photo, isAdmin, mine: true })
                 : undefined
             }
-            aria-label="내 프로필 보기"
+            aria-label={t('feed.myProfileAria')}
           >
             <Avatar name={name} size={40} mine photo={photo} />
           </button>
-          <button type="button" className="plus-btn" onClick={() => setComposeOpen(true)} aria-label="타점·투표·사진 올리기">
+          <button type="button" className="plus-btn" onClick={() => setComposeOpen(true)} aria-label={t('feed.composeAria')}>
             <Plus size={22} strokeWidth={1.9} aria-hidden="true" />
           </button>
           <input
@@ -1201,8 +1206,8 @@ export function FeedScreen({
                 if (stickRef.current) pinToBottom()
               }, 250)
             }}
-            placeholder="타점이나 생각 남기기 · / 명령어"
-            aria-label="타점이나 생각 남기기"
+            placeholder={t('feed.placeholder')}
+            aria-label={t('feed.placeholderAria')}
             enterKeyHint="send"
             maxLength={280}
             autoComplete="off"
@@ -1211,17 +1216,17 @@ export function FeedScreen({
             type="submit"
             className="send-btn"
             disabled={(!text.trim() && !pendingImage) || preparingImage || slashBusy}
-            aria-label="보내기"
+            aria-label={t('feed.sendAria')}
             // Keep the input focused: letting mousedown move focus closes the
             // :has(.composer-input:focus) layout (tab bar returns), which shifts
             // the button mid-tap on Android/Chromium and swallows the tap.
             onMouseDown={(event) => event.preventDefault()}
           >
-            게시
+            {t('feed.post')}
           </button>
         </div>
         {slashSuggestions.length > 0 ? (
-          <div className="slash-pop" role="listbox" aria-label="명령어 자동완성">
+          <div className="slash-pop" role="listbox" aria-label={t('feed.slashAria')}>
             {slashSuggestions.map((suggestion, index) => (
               <button
                 key={suggestion.id}
@@ -1244,15 +1249,17 @@ export function FeedScreen({
       {pendingDelete ? (
         <div className="confirm-root">
           <div className="confirm-backdrop" onClick={() => setPendingDelete(null)} aria-hidden="true" />
-          <div className="confirm-card" role="alertdialog" aria-modal="true" aria-label="글 삭제">
-            <h3 className="confirm-title">글 삭제</h3>
+          <div className="confirm-card" role="alertdialog" aria-modal="true" aria-label={t('feed.deleteAria')}>
+            <h3 className="confirm-title">{t('feed.deleteTitle')}</h3>
             <p className="confirm-text">
-              {pendingDelete.author} 님의 {pendingDelete.kind === 'chat' ? '채팅' : pendingDelete.kind === 'poll' ? '투표' : '타점'}을 삭제합니다. 되돌릴 수
-              없습니다.
+              {t('feed.deleteBody', {
+                author: pendingDelete.author,
+                kind: t(pendingDelete.kind === 'chat' ? 'feed.deleteKind.chat' : pendingDelete.kind === 'poll' ? 'feed.deleteKind.poll' : 'feed.deleteKind.signal'),
+              })}
             </p>
             <div className="confirm-actions">
               <button type="button" className="confirm-btn" onClick={() => setPendingDelete(null)}>
-                취소
+                {t('common.cancel')}
               </button>
               <button
                 type="button"
@@ -1262,7 +1269,7 @@ export function FeedScreen({
                   setPendingDelete(null)
                 }}
               >
-                삭제
+                {t('common.delete')}
               </button>
             </div>
           </div>
@@ -1360,7 +1367,7 @@ export function FeedScreen({
           onClick={() => pinAfterLayout()}
         >
           <ArrowDown size={14} strokeWidth={2.4} aria-hidden="true" />
-          새 글 보기
+          {t('feed.newPosts')}
         </button>
       ) : null}
 

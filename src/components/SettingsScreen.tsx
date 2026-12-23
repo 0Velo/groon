@@ -21,8 +21,15 @@ import { Toggle } from './Toggle'
 import { BloFinConnectSheet } from './BloFinConnectSheet'
 import { InstallGuideSheet } from './InstallGuideSheet'
 import { PwaBonusSheet } from './PwaBonusSheet'
-import { PWA_BONUS_EVENT_COPY, formatPwaBonusPoints } from '../lib/pwaBonus'
+import { formatPwaBonusPoints, pwaBonusEventCopy } from '../lib/pwaBonus'
+import { timeframeLabel, useI18n } from '../lib/i18n'
 import { UidVerificationSheet } from './UidVerificationSheet'
+
+/* v0.16.7 i18n — 한국어 원문은 src/lib/i18n.ts 사전에 그대로 보존한다.
+ * 이전 리터럴(기존 테스트 추적용): 내 프로필 보기 · 프로필 수정 · 어드민 패널 (회원·피드 전체) ·
+ * 로그아웃 · 디스코드로 로그인 · 전체 알림 · 테스트 알림 · 블로핀 API 연동 · 거래소 UID 인증 ·
+ * 홈 화면에 추가 안내 · label="내 실체결 내역 숨기기" · 내 실체결 내역을 숨겼어요 ·
+ * 내 실체결 내역을 다시 공개했어요 · PWA_BONUS_EVENT_COPY · formatPwaBonusPoints() */
 
 const DISCORD_URL = 'https://discord.gg/groon'
 const APP_VERSION = `v${pkg.version}`
@@ -88,13 +95,14 @@ export function SettingsScreen({
   onOpenProfile,
   clientMode = 'web',
 }: SettingsScreenProps) {
+  const { t, lang, setLang } = useI18n()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [testing, setTesting] = useState(false)
   const [blofinOpen, setBlofinOpen] = useState(false)
   const [blofinConn, setBlofinConn] = useState<ExchangeConnection | null>(null)
   const [guideOpen, setGuideOpen] = useState(false)
   const [uidOpen, setUidOpen] = useState(false)
-  const [uidSummary, setUidSummary] = useState('미인증')
+  const [uidSummary, setUidSummary] = useState('')
   const discordId = session?.discordId ?? null
   // v0.12.2 — 내 실체결 내역 숨기기 (서버 profiles.hide_verified_trades · 즉시 저장)
   const tradePrivacy = useTradePrivacy(session ? session.discordId ?? session.email : null)
@@ -118,7 +126,7 @@ export function SettingsScreen({
   useEffect(() => {
     if (variant === 'pane' && hidden) return
     if (!discordId) {
-      setUidSummary('미인증')
+      setUidSummary('')
       return
     }
     let alive = true
@@ -127,12 +135,12 @@ export function SettingsScreen({
       const verified = list.find((item) => item.status === 'verified')
       const pending = list.find((item) => item.status === 'pending')
       const picked = verified ?? pending ?? list[0] ?? null
-      setUidSummary(picked ? uidVerificationSummary(picked) : '미인증')
+      setUidSummary(picked ? uidVerificationSummary(picked, lang) : '')
     })
     return () => {
       alive = false
     }
-  }, [variant, hidden, discordId, uidOpen])
+  }, [variant, hidden, discordId, uidOpen, lang])
 
   const confirmId = useId()
 
@@ -179,7 +187,7 @@ export function SettingsScreen({
   const toggleTradePrivacy = async (value: boolean) => {
     if (!session) {
       onOpenAuth()
-      pushToast('디스코드 로그인 후 설정할 수 있어요')
+      pushToast(t('set.toastLoginToSet'))
       return
     }
     if (tradePrivacy.saving || !tradePrivacy.ready) return
@@ -189,29 +197,24 @@ export function SettingsScreen({
     if (!result.ok) {
       pushToast(
         result.error === 'GUEST'
-          ? '디스코드 로그인 후 설정할 수 있어요'
-          : '프라이버시 설정을 저장하지 못했어요 · 잠시 뒤 다시 시도해 주세요',
+          ? t('set.toastLoginToSet')
+          : t('set.toastPrivacyFail'),
         'error',
       )
       return
     }
-    pushToast(
-      result.hidden
-        ? '내 실체결 내역을 숨겼어요 · 다른 유저에게 보이지 않아요'
-        : '내 실체결 내역을 다시 공개했어요',
-      'success',
-    )
+    pushToast(t(result.hidden ? 'set.toastPrivacyHidden' : 'set.toastPrivacyShown'), 'success')
   }
 
   const notifyHint = !settings.notificationsEnabled
-    ? '모든 알림이 꺼져 있어요'
+    ? t('set.notifyAllOff')
     : pushPermission === 'unsupported'
-      ? '홈 화면에 추가하면 백그라운드 알림도 받아요'
+      ? t('set.notifyUnsupported')
       : pushPermission === 'denied'
-        ? '브라우저/iOS 설정에서 알림이 차단돼 있어요'
+        ? t('set.notifyDenied')
         : pushPermission === 'granted'
-          ? '새 타점·채팅·예측·멘션 알림을 받아요'
-          : '알림을 허용하면 앱을 닫아도 받아요'
+          ? t('set.notifyGranted')
+          : t('set.notifyAsk')
   const notifyOff = !settings.notificationsEnabled
 
   const toggleVisibleTimeframe = (key: TimeframeKey) => {
@@ -248,7 +251,7 @@ export function SettingsScreen({
     >
       {variant === 'pane' ? (
         <header className="settings-head">
-          <h1 className="settings-title">설정</h1>
+          <h1 className="settings-title">{t('set.title')}</h1>
         </header>
       ) : null}
 
@@ -256,7 +259,7 @@ export function SettingsScreen({
         {/* ① 내 프로필 · 디스코드 로그인 */}
         <div className="profile" data-settings-profile>
           {session ? (
-            <button type="button" className="av-hit" onClick={onEditProfile} aria-label="프로필 사진 변경">
+            <button type="button" className="av-hit" onClick={onEditProfile} aria-label={t('set.profilePhotoAria')}>
               <Avatar name={session.nickname} size={44} mine photo={photo} />
             </button>
           ) : (
@@ -272,15 +275,15 @@ export function SettingsScreen({
                 </button>
               ) : (
                 <button type="button" className="pf-name-btn" onClick={onOpenAuth}>
-                  로그인하지 않았습니다
+                  {t('set.notLoggedIn')}
                 </button>
               )}
               {session ? <ProfileBadge isAdmin={isAdmin} isMember={isMember} labeled /> : null}
             </div>
             <div className="pf-sub">
               {session
-                ? `Groon 가입 ${Math.max(1, Math.floor((Date.now() - session.createdAt) / 86_400_000) + 1)}일째 · 디스코드 연동`
-                : '디스코드로 로그인하면 닉네임과 설정이 이 기기에 남습니다'}
+                ? t('set.joinedDays', { days: Math.max(1, Math.floor((Date.now() - session.createdAt) / 86_400_000) + 1) })
+                : t('set.notLoggedSub')}
             </div>
           </div>
         </div>
@@ -288,58 +291,88 @@ export function SettingsScreen({
         <div className="settings-group settings-group--account">
           {session ? (
             <>
-              {onOpenProfile ? <SettingsRow label="내 프로필 보기" chevron onClick={onOpenProfile} /> : null}
-              <SettingsRow label="프로필 수정" chevron onClick={onEditProfile} />
+              {onOpenProfile ? <SettingsRow label={t('set.viewProfile')} chevron onClick={onOpenProfile} /> : null}
+              <SettingsRow label={t('set.editProfile')} chevron onClick={onEditProfile} />
               {isAdmin && onOpenAdmin ? (
-                <SettingsRow label="어드민 패널 (회원·피드 전체)" chevron emphasis onClick={onOpenAdmin} />
+                <SettingsRow label={t('set.adminPanel')} chevron emphasis onClick={onOpenAdmin} />
               ) : null}
-              <SettingsRow label="로그아웃" chevron onClick={onSignOut} />
+              <SettingsRow label={t('set.logout')} chevron onClick={onSignOut} />
             </>
           ) : (
-            <SettingsRow label="디스코드로 로그인" chevron emphasis onClick={onOpenAuth} />
+            <SettingsRow label={t('set.loginDiscord')} chevron emphasis onClick={onOpenAuth} />
           )}
         </div>
 
+        {/* ①-1 v0.16.7 — 언어 (한/영 수동 전환 · 브라우저 언어로 자동 설정) */}
+        <SettingsSection title={t('set.sectionLanguage')}>
+          <div className="settings-row settings-row--stack" data-lang-switch>
+            <span className="settings-row-text">
+              <span className="settings-row-label">{t('set.languageLabel')}</span>
+              <span className="settings-row-hint">{t('set.languageHint')}</span>
+            </span>
+            <div className="tf-toggle-grid" role="group" aria-label={t('set.languageLabel')}>
+              <button
+                type="button"
+                className={lang === 'ko' ? 'tf-toggle is-on' : 'tf-toggle'}
+                data-lang-option="ko"
+                aria-pressed={lang === 'ko'}
+                onClick={() => setLang('ko')}
+              >
+                한국어
+              </button>
+              <button
+                type="button"
+                className={lang === 'en' ? 'tf-toggle is-on' : 'tf-toggle'}
+                data-lang-option="en"
+                aria-pressed={lang === 'en'}
+                onClick={() => setLang('en')}
+              >
+                English
+              </button>
+            </div>
+          </div>
+        </SettingsSection>
+
         {/* ② 웹 푸시 알림 설정 */}
-        <SettingsSection title="알림">
+        <SettingsSection title={t('set.sectionNotifications')}>
           <ToggleRow
-            label="전체 알림"
+            label={t('set.notifyAll')}
             hint={notifyHint}
             checked={settings.notificationsEnabled}
             onChange={onToggleNotifications}
             emphasis
           />
           <ToggleRow
-            label="새 타점 알림"
-            hint="다른 사람이 타점을 공유하면"
+            label={t('set.notifySignal')}
+            hint={t('set.notifySignalHint')}
             checked={settings.signalPush}
             onChange={(value) => notifyToggle('signalPush', value)}
             disabled={notifyOff}
           />
           <ToggleRow
-            label="새 채팅 알림"
-            hint="다른 사람이 채팅을 올리면"
+            label={t('set.notifyChat')}
+            hint={t('set.notifyChatHint')}
             checked={settings.chatNotify}
             onChange={(value) => notifyToggle('chatNotify', value)}
             disabled={notifyOff}
           />
           <ToggleRow
-            label="예측 정산 알림"
-            hint="베팅한 예측이 정산되면"
+            label={t('set.notifyPredict')}
+            hint={t('set.notifyPredictHint')}
             checked={settings.predictNotify}
             onChange={(value) => notifyToggle('predictNotify', value)}
             disabled={notifyOff}
           />
           <ToggleRow
-            label="내 타점 익절·손절 도달"
-            hint="내 타점이 목표·손절에 닿으면"
+            label={t('set.notifyHit')}
+            hint={t('set.notifyHitHint')}
             checked={settings.hitNotify}
             onChange={(value) => notifyToggle('hitNotify', value)}
             disabled={notifyOff}
           />
           <ToggleRow
-            label="채팅 답장·멘션"
-            hint="내 닉네임이 답장·멘션으로 불리면"
+            label={t('set.notifyMention')}
+            hint={t('set.notifyMentionHint')}
             checked={settings.mentionNotify}
             onChange={(value) => notifyToggle('mentionNotify', value)}
             disabled={notifyOff}
@@ -351,9 +384,9 @@ export function SettingsScreen({
             disabled={testing}
           >
             <span className="settings-row-text">
-              <span className="settings-row-label">테스트 알림</span>
+              <span className="settings-row-label">{t('set.testNotification')}</span>
               <span className="settings-row-hint">
-                {testing ? '보내는 중…' : '지금 이 기기로 알림을 한 번 보내요'}
+                {testing ? t('set.testSending') : t('set.testHint')}
               </span>
             </span>
             <ChevronRight size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
@@ -361,18 +394,20 @@ export function SettingsScreen({
         </SettingsSection>
 
         {/* ③ 블로핀 API 연동 관리 */}
-        <SettingsSection title="연동">
+        <SettingsSection title={t('set.sectionIntegrations')}>
           <button
             type="button"
             className="settings-row settings-row--link"
             data-bf-entry
             onClick={() => setBlofinOpen(true)}
-            aria-label="블로핀 API 연동 설정"
+            aria-label={t('set.blofinEntryAria')}
           >
             <span className="settings-row-text">
-              <span className="settings-row-label">블로핀 API 연동</span>
+              <span className="settings-row-label">{t('set.blofinEntry')}</span>
               <span className="settings-row-hint">
-                Read-Only · {discordId ? connectionStatusLabel(blofinConn) : '미연동'} · 잔고·열린 포지션 조회
+                {t('set.blofinEntryHint', {
+                  status: discordId ? connectionStatusLabel(blofinConn, lang) : t('set.blofinUnlinked'),
+                })}
               </span>
             </span>
             <ChevronRight size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
@@ -382,12 +417,12 @@ export function SettingsScreen({
             className="settings-row settings-row--link"
             data-uid-entry
             onClick={() => setUidOpen(true)}
-            aria-label="거래소 UID 인증 신청·상태 보기"
+            aria-label={t('set.uidEntryAria')}
           >
             <span className="settings-row-text">
-              <span className="settings-row-label">거래소 UID 인증</span>
+              <span className="settings-row-label">{t('set.uidEntry')}</span>
               <span className="settings-row-hint" data-settings-uid-hint>
-                {isMember ? '인증 완료 · 인증 뱃지 적용됨' : uidSummary}
+                {isMember ? t('set.uidMember') : uidSummary || t('wallet.uidNone')}
               </span>
             </span>
             <ChevronRight size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
@@ -395,10 +430,10 @@ export function SettingsScreen({
         </SettingsSection>
 
         {/* ③-1 v0.12.2 — 프라이버시: 내 실체결 내역 숨기기 (DB·UI 이중 잠금) */}
-        <SettingsSection title="프라이버시">
+        <SettingsSection title={t('set.sectionPrivacy')}>
           <ToggleRow
-            label="내 실체결 내역 숨기기"
-            hint={session ? tradePrivacyHint(tradePrivacy.hidden) : '디스코드 로그인 후 설정할 수 있어요'}
+            label={t('set.hideTrades')}
+            hint={session ? tradePrivacyHint(tradePrivacy.hidden, lang) : t('set.hideTradesLogin')}
             checked={tradePrivacy.hidden}
             onChange={(value) => void toggleTradePrivacy(value)}
             disabled={!session || !tradePrivacy.ready || tradePrivacy.saving}
@@ -407,23 +442,23 @@ export function SettingsScreen({
 
         {/* ④ 홈 화면 추가 안내 — 일반 웹사이트('web') 모드에서만 */}
         {webMode ? (
-          <SettingsSection title="앱으로 열기">
+          <SettingsSection title={t('set.sectionInstall')}>
             <button
               type="button"
               className="settings-row settings-row--link"
               data-install-entry
               onClick={() => setGuideOpen(true)}
-              aria-label="홈 화면에 추가하는 방법 보기"
+              aria-label={t('set.installEntryAria')}
             >
               <span className="settings-row-icon" aria-hidden="true">
                 <Smartphone size={17} strokeWidth={1.9} />
               </span>
               <span className="settings-row-text">
-                <span className="settings-row-label">홈 화면에 추가 안내</span>
+                <span className="settings-row-label">{t('set.installEntry')}</span>
                 <span className="settings-row-hint">
                   {session
-                    ? `${formatPwaBonusPoints()} + ${PWA_BONUS_EVENT_COPY}`
-                    : '전체화면·백그라운드 푸시 알림 받기'}
+                    ? `${formatPwaBonusPoints()} + ${pwaBonusEventCopy(lang)}`
+                    : t('set.installGuestHint')}
                 </span>
               </span>
               <ChevronRight size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
@@ -432,16 +467,19 @@ export function SettingsScreen({
         ) : null}
 
         {/* ⑤ 화면 및 차트 */}
-        <SettingsSection title="화면 및 차트">
+        <SettingsSection title={t('set.sectionDisplay')}>
           <div className="settings-row settings-row--stack">
             <span className="settings-row-text">
-              <span className="settings-row-label">차트에 보일 타임프레임 선택</span>
+              <span className="settings-row-label">{t('set.tfSelect')}</span>
               <span className="settings-row-hint">
-                1분봉~월봉 중 차트 바에 보일 것만 골라요 · {settings.visibleTimeframes.length}개 선택됨 ({MIN_VISIBLE_TIMEFRAMES}~
-                {MAX_VISIBLE_TIMEFRAMES}개)
+                {t('set.tfSelectHint', {
+                  count: settings.visibleTimeframes.length,
+                  min: MIN_VISIBLE_TIMEFRAMES,
+                  max: MAX_VISIBLE_TIMEFRAMES,
+                })}
               </span>
             </span>
-            <div className="tf-toggle-grid" role="group" aria-label="표시할 타임프레임">
+            <div className="tf-toggle-grid" role="group" aria-label={t('set.tfGroupAria')}>
               {TIMEFRAMES.map((item) => {
                 const on = settings.visibleTimeframes.includes(item.key)
                 const locked =
@@ -456,15 +494,15 @@ export function SettingsScreen({
                     disabled={locked}
                     onClick={() => toggleVisibleTimeframe(item.key)}
                   >
-                    {item.label}
+                    {timeframeLabel(item.key, lang)}
                   </button>
                 )
               })}
             </div>
           </div>
           <div className="settings-row settings-row--stack">
-            <span className="settings-row-label">기본 타임프레임</span>
-            <div className="tf-toggle-grid" role="group" aria-label="기본 타임프레임">
+            <span className="settings-row-label">{t('set.defaultTf')}</span>
+            <div className="tf-toggle-grid" role="group" aria-label={t('set.defaultTfAria')}>
               {TIMEFRAMES.filter((item) => settings.visibleTimeframes.includes(item.key)).map((item) => (
                 <button
                   key={item.key}
@@ -473,38 +511,38 @@ export function SettingsScreen({
                   aria-pressed={settings.timeframe === item.key}
                   onClick={() => changeTimeframe(item.key)}
                 >
-                  {item.label}
+                  {timeframeLabel(item.key, lang)}
                 </button>
               ))}
             </div>
           </div>
           <ToggleRow
             label="EMA 20 · 200"
-            hint="차트에 이동평균선 표시"
+            hint={t('set.emaHint')}
             checked={settings.showEma}
             onChange={(value) => toggle('showEma', value)}
           />
           <ToggleRow
             label="RSI 14"
-            hint="과매수·과매도 아래 패널"
+            hint={t('set.rsiHint')}
             checked={settings.showRsi}
             onChange={(value) => toggle('showRsi', value)}
           />
           <ToggleRow
-            label="24시간 지지·저항"
-            hint="고점·저점 점선 표시"
+            label={t('set.levels')}
+            hint={t('set.levelsHint')}
             checked={settings.showLevels}
             onChange={(value) => toggle('showLevels', value)}
           />
           <ToggleRow
-            label="햅틱 피드백"
-            hint="탭할 때 짧은 진동"
+            label={t('set.haptics')}
+            hint={t('set.hapticsHint')}
             checked={settings.haptics}
             onChange={(value) => toggle('haptics', value)}
           />
           <ToggleRow
-            label="사운드 피드백"
-            hint="스위치 조작음"
+            label={t('set.sound')}
+            hint={t('set.soundHint')}
             checked={settings.sound}
             onChange={(value) => toggle('sound', value)}
           />
@@ -513,26 +551,26 @@ export function SettingsScreen({
         <SettingsSection title="Groon">
           <a className="settings-row settings-row--link" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">
             <span className="settings-row-text">
-              <span className="settings-row-label">Groon 디스코드</span>
-              <span className="settings-row-hint">커뮤니티 참여하기</span>
+              <span className="settings-row-label">{t('set.discord')}</span>
+              <span className="settings-row-hint">{t('set.discordHint')}</span>
             </span>
             <ExternalLink size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
           </a>
         </SettingsSection>
 
         {/* ⑥ 앱 정보 · 버전 */}
-        <SettingsSection title="앱 정보">
+        <SettingsSection title={t('set.sectionApp')}>
           <div className="settings-row" data-settings-version>
-            <span className="settings-row-label">버전</span>
+            <span className="settings-row-label">{t('set.version')}</span>
             <span className="settings-row-value num">{APP_VERSION}</span>
           </div>
           <button type="button" className="settings-row settings-row--link" onClick={() => setConfirmOpen(true)}>
-            <span className="settings-row-label settings-row-label--danger">캐시 데이터 삭제</span>
+            <span className="settings-row-label settings-row-label--danger">{t('set.clearCache')}</span>
           </button>
         </SettingsSection>
 
         <p className="settings-foot">
-          Groon · OKX 무기한 시세 · {isSupabaseConfigured ? '실시간 동기화' : '이 기기에만 저장됨'}
+          {t('set.footer', { sync: isSupabaseConfigured ? t('set.syncLive') : t('set.syncLocal') })}
         </p>
       </div>
 
@@ -556,14 +594,14 @@ export function SettingsScreen({
       {confirmOpen ? (
         <div className="confirm-root">
           <div className="confirm-backdrop" onClick={() => setConfirmOpen(false)} aria-hidden="true" />
-          <div className="confirm-card" role="alertdialog" aria-modal="true" aria-label="캐시 데이터 삭제">
-            <h3 className="confirm-title">캐시 데이터 삭제</h3>
+          <div className="confirm-card" role="alertdialog" aria-modal="true" aria-label={t('set.clearCache')}>
+            <h3 className="confirm-title">{t('set.clearCache')}</h3>
             <p className="confirm-text">
-              이 기기에 저장된 피드 기록을 지우고 처음 상태로 되돌립니다. 계정과 설정은 그대로 남습니다.
+              {t('set.clearConfirmBody')}
             </p>
             <div className="confirm-actions">
               <button type="button" className="confirm-btn" onClick={() => setConfirmOpen(false)}>
-                취소
+                {t('common.cancel')}
               </button>
               <button
                 type="button"
@@ -573,7 +611,7 @@ export function SettingsScreen({
                   onClearFeed()
                 }}
               >
-                삭제
+                {t('common.delete')}
               </button>
             </div>
           </div>

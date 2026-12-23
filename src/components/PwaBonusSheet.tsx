@@ -8,12 +8,13 @@ import {
 } from '../lib/installGuide'
 import {
   promptDeferredInstall,
-  PWA_BONUS_EVENT_COPY,
-  PWA_BONUS_REWARD_HEADLINE,
-  PWA_BONUS_SHEET_NOTE,
-  PWA_BONUS_SHEET_TITLE,
+  pwaBonusEventCopy,
+  pwaBonusRewardHeadline,
+  pwaBonusSheetNote,
+  pwaBonusSheetTitle,
   subscribeInstallPrompt,
 } from '../lib/pwaBonus'
+import { useI18n } from '../lib/i18n'
 
 function initialPlatform(): InstallGuidePlatform {
   try {
@@ -36,6 +37,7 @@ interface PwaBonusSheetProps {
  *  · Android: beforeinstallprompt 가 있으면 [앱 설치] 버튼, 없으면 Chrome 메뉴 안내 (2줄)
  */
 export function PwaBonusSheet({ open, onClose }: PwaBonusSheetProps) {
+  const { t, lang } = useI18n()
   const [platform, setPlatform] = useState<InstallGuidePlatform>(() => initialPlatform())
   const [canPrompt, setCanPrompt] = useState(false)
   const [installing, setInstalling] = useState(false)
@@ -58,21 +60,24 @@ export function PwaBonusSheet({ open, onClose }: PwaBonusSheetProps) {
     if (outcome === 'accepted') setInstalled(true)
   }
 
+  /* v0.16.7 i18n — 한국어 원문은 사전(pwa.step*)에 그대로 보존.
+     이전 리터럴: title={PWA_BONUS_SHEET_TITLE} · Safari 아래 공유 버튼 · 홈 화면에 추가 → 추가 ·
+     Chrome 오른쪽 위 ⋮ 메뉴 · 앱 설치 또는 홈 화면에 추가 · {PWA_BONUS_EVENT_COPY} */
   const steps =
     platform === 'android'
-      ? ['Chrome 오른쪽 위 ⋮ 메뉴', '앱 설치 또는 홈 화면에 추가']
-      : ['Safari 아래 공유 버튼', '홈 화면에 추가 → 추가']
+      ? [t('pwa.stepAndroid1'), t('pwa.stepAndroid2')]
+      : [t('pwa.stepIos1'), t('pwa.stepIos2')]
 
   return (
-    <Sheet open={open} title={PWA_BONUS_SHEET_TITLE} layer={66} onClose={onClose}>
+    <Sheet open={open} title={pwaBonusSheetTitle(lang)} layer={66} onClose={onClose}>
       <div className="pwa-bonus-sheet" data-pwa-bonus-sheet data-pwa-bonus-platform={platform}>
         <div className="pwa-bonus-reward">
           <span className="pwa-bonus-reward-icon" aria-hidden="true">
             <Smartphone size={18} strokeWidth={2} />
           </span>
           <span className="pwa-bonus-reward-text">
-            <b>{PWA_BONUS_REWARD_HEADLINE}</b>
-            <span>{PWA_BONUS_EVENT_COPY}</span>
+            <b>{pwaBonusRewardHeadline(lang)}</b>
+            <span>{pwaBonusEventCopy(lang)}</span>
           </span>
         </div>
 
@@ -85,11 +90,11 @@ export function PwaBonusSheet({ open, onClose }: PwaBonusSheetProps) {
             disabled={installing}
           >
             <Download size={15} strokeWidth={2.2} aria-hidden="true" />
-            {installing ? '설치 창 여는 중…' : '앱 설치하고 받기'}
+            {installing ? t('pwa.installing') : t('pwa.installBtn')}
           </button>
         ) : null}
 
-        <ol className="pwa-bonus-steps" aria-label="홈 화면에 추가 방법">
+        <ol className="pwa-bonus-steps" aria-label={t('pwa.stepsAria')}>
           {steps.map((text, index) => (
             <li key={text} className="pwa-bonus-step">
               <span className="pwa-bonus-step-n num" aria-hidden="true">
@@ -101,7 +106,7 @@ export function PwaBonusSheet({ open, onClose }: PwaBonusSheetProps) {
         </ol>
 
         <p className="pwa-bonus-note" data-pwa-bonus-note>
-          {installed ? `설치가 끝났어요. ${PWA_BONUS_SHEET_NOTE}` : PWA_BONUS_SHEET_NOTE}
+          {installed ? t('pwa.installed', { note: pwaBonusSheetNote(lang) }) : pwaBonusSheetNote(lang)}
         </p>
       </div>
     </Sheet>

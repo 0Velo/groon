@@ -1,5 +1,6 @@
 import type { ClientMode } from './clientMode'
 import { supabase } from './supabase'
+import { getLang, t, type Lang } from './i18n'
 
 /**
  * Groon v0.16.5 — 홈 화면 웹앱(PWA) 추가 1회 포인트 보상.
@@ -24,6 +25,26 @@ export const PWA_BONUS_REWARD_HEADLINE = `홈 화면에 추가하면 ${formatPwa
 export const PWA_BONUS_SHEET_TITLE = `홈 화면에 추가하고 ${formatPwaBonusPoints()} 받기`
 export const PWA_BONUS_TOAST = `웹앱 추가 보상 ${formatPwaBonusPoints()} 지급 완료!`
 export const PWA_BONUS_SHEET_NOTE = `홈 화면의 Groon 아이콘으로 열면 ${formatPwaBonusPoints()}가 자동으로 지급돼요`
+
+/* v0.16.7 — 같은 문구를 현재 언어로. 한국어는 위 상수와 100% 동일하다. */
+export function pwaBonusEventCopy(lang: Lang = getLang()): string {
+  return t('pwa.eventCopy', undefined, lang)
+}
+export function pwaBonusBannerText(lang: Lang = getLang()): string {
+  return t('pwa.bannerText', { points: formatPwaBonusPoints() }, lang)
+}
+export function pwaBonusRewardHeadline(lang: Lang = getLang()): string {
+  return t('pwa.rewardHeadline', { points: formatPwaBonusPoints() }, lang)
+}
+export function pwaBonusSheetTitle(lang: Lang = getLang()): string {
+  return t('pwa.sheetTitle', { points: formatPwaBonusPoints() }, lang)
+}
+export function pwaBonusSheetNote(lang: Lang = getLang()): string {
+  return t('pwa.sheetNote', { points: formatPwaBonusPoints() }, lang)
+}
+export function pwaBonusToast(lang: Lang = getLang()): string {
+  return t('pwa.toast', { points: formatPwaBonusPoints() }, lang)
+}
 
 export const PWA_BONUS_DISMISS_KEY = 'tcapp.pwabonus.dismiss.v1'
 export const PWA_BONUS_CLAIMED_KEY = 'tcapp.pwabonus.claimed.v1'

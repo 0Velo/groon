@@ -13,6 +13,7 @@ import {
 } from '../lib/symbols'
 import { cn, fmtPct, fmtPrice } from '../lib/format'
 import { Sheet } from './Sheet'
+import { useI18n } from '../lib/i18n'
 
 interface CoinPickerProps {
   open: boolean
@@ -36,6 +37,7 @@ const CATEGORY_FILTERS: { key: CategoryFilter; label: string }[] = [
 
 /** v0.14.0 — Searchable picker over every OKX USDT perpetual: 코인 + 주식 + 원자재·지수. */
 export function CoinPicker({ open, selected, layer = 60, onClose, onPick }: CoinPickerProps) {
+  const { t } = useI18n()
   const { prices, instruments, ensureTicker, refreshSnapshot } = useMarket()
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<CategoryFilter>('all')
@@ -89,20 +91,20 @@ export function CoinPicker({ open, selected, layer = 60, onClose, onPick }: Coin
   const visible = rows.slice(0, MAX_ROWS)
 
   return (
-    <Sheet open={open} title={`종목 선택 · ${instruments.length}종`} onClose={onClose} layer={layer}>
+    <Sheet open={open} title={t('picker.title', { count: instruments.length })} onClose={onClose} layer={layer}>
       <div className="field">
         <input
           className="field-input"
           autoComplete="off"
           autoCapitalize="characters"
-          placeholder="종목 검색 (예: PEPE, NVDA, XAU, 금)"
-          aria-label="종목 검색"
+          placeholder={t('picker.searchPlaceholder')}
+          aria-label={t('picker.searchAria')}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
       </div>
 
-      <div className="picker-cats" role="tablist" aria-label="자산군">
+      <div className="picker-cats" role="tablist" aria-label={t('picker.catsAria')}>
         {CATEGORY_FILTERS.map((item) => (
           <button
             key={item.key}
@@ -113,7 +115,7 @@ export function CoinPicker({ open, selected, layer = 60, onClose, onPick }: Coin
             data-picker-cat={item.key}
             onClick={() => setCategory(item.key)}
           >
-            {item.label}
+            {item.key === 'all' ? t('common.all') : t(`asset.${item.key}`)}
             <span className="picker-cat-count num">{counts[item.key]}</span>
           </button>
         ))}
@@ -151,7 +153,7 @@ export function CoinPicker({ open, selected, layer = 60, onClose, onPick }: Coin
                 <span className="settings-row-hint num">
                   {instId}
                   {!isCrypto ? (
-                    <span className={cn('coin-row-class', `is-${assetClass}`)}>{ASSET_CLASS_LABEL[assetClass]}</span>
+                    <span className={cn('coin-row-class', `is-${assetClass}`)}>{t(`asset.${assetClass}`)}</span>
                   ) : null}
                 </span>
               </span>
@@ -171,13 +173,13 @@ export function CoinPicker({ open, selected, layer = 60, onClose, onPick }: Coin
         })}
         {visible.length === 0 ? (
           <div className="picker-empty">
-            <p className="feed-empty-title">검색 결과가 없습니다</p>
-            <p className="feed-empty-hint">심볼이나 자산군을 다시 확인해보세요</p>
+            <p className="feed-empty-title">{t('picker.noResults')}</p>
+            <p className="feed-empty-hint">{t('picker.noResultsHint')}</p>
           </div>
         ) : null}
         {rows.length > visible.length ? (
           <p className="sheet-hint">
-            {rows.length}종 중 거래량 상위 {visible.length}종 표시 중 · 검색하면 나머지도 찾을 수 있어요
+            {t('picker.showing', { total: rows.length, visible: visible.length })}
           </p>
         ) : null}
       </div>

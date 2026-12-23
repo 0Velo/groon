@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FeedItem, Ticker } from '../lib/types'
 import { buildActivityLines } from '../lib/activity'
 import { cn } from '../lib/format'
+import { useI18n } from '../lib/i18n'
 
 interface ActivityStripProps {
   items: FeedItem[]
@@ -13,7 +14,8 @@ interface ActivityStripProps {
  * 실제 타점·투표·채팅의 최신 활동을 3.4초마다 위로 슬라이드하며 보여 준다.
  */
 export function ActivityStrip({ items, prices }: ActivityStripProps) {
-  const lines = useMemo(() => buildActivityLines(items, prices), [items, prices])
+  const { t, lang } = useI18n()
+  const lines = useMemo(() => buildActivityLines(items, prices, 10, lang), [items, prices, lang])
   const [index, setIndex] = useState(0)
   const [out, setOut] = useState(false)
 
@@ -41,7 +43,7 @@ export function ActivityStrip({ items, prices }: ActivityStripProps) {
   if (!line) return null
 
   return (
-    <div className="act-strip" role="group" aria-label="실시간 활동">
+    <div className="act-strip" role="group" aria-label={t('act.aria')}>
       <span className="act-dot" aria-hidden="true" />
       <div className="act-view">
         <div className={cn('act-line', out && 'out')} aria-live="off">

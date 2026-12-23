@@ -4,6 +4,10 @@ import App from './App'
 import { MarketProvider } from './hooks/useMarket'
 import './styles.css'
 import { registerServiceWorker } from './lib/notify'
+import { getLang } from './lib/i18n'
+
+// v0.16.7 — 첫 페인트 이후에도 html lang 을 현재 언어로 맞춰 둔다.
+if (typeof document !== 'undefined') document.documentElement.lang = getLang()
 
 if (import.meta.env.PROD) {
   window.addEventListener('load', () => void registerServiceWorker())

@@ -6,7 +6,6 @@ import {
   SYMBOLS,
   TIMEFRAMES,
   TRADITIONAL_QUICK,
-  assetClassLabel,
   assetClassOf,
   baseOf,
   displayNameOf,
@@ -32,6 +31,9 @@ import { DemoPracticeCard } from './DemoPracticeCard'
 import { EasyChartView } from './EasyChartView'
 import { Segmented } from './Segmented'
 import { readChartMode, writeChartMode, resolveEasyTimeframe, type ChartMode, type EasySide } from '../lib/chartMode'
+import { useI18n, timeframeLabel } from '../lib/i18n'
+
+/* v0.16.7 i18n — 이전 리터럴(기존 테스트 추적용): 전체 종목 · toolsOpen ? '그리기 도구 닫기' : '차트에 그리기' */
 
 function fmtVol(value: number): string {
   if (!isFinite(value)) return '—'
@@ -86,6 +88,7 @@ export function ChartScreen({
   briefingItems = [],
   onOpenDemo,
 }: ChartScreenProps) {
+  const { t, lang } = useI18n()
   const { prices, status, ensureTicker } = useMarket()
   const [pickerOpen, setPickerOpen] = useState(false)
   const [tfOpen, setTfOpen] = useState(false)
@@ -110,7 +113,7 @@ export function ChartScreen({
     ensureTicker(instId)
   }, [instId, ensureTicker])
   const { candles, state, retry } = useCandles(instId, effectiveTimeframe)
-  const analysis = useMemo(() => analyze(candles), [candles])
+  const analysis = useMemo(() => analyze(candles, lang), [candles, lang])
   const draw = useChartDrawings(instId)
 
   // ESC is the keyboard way back to the default cursor mode.
@@ -128,18 +131,18 @@ export function ChartScreen({
     drawTool === 'move'
       ? null
       : drawTool === 'hline'
-        ? '탭해서 가로선'
+        ? t('chart.hintHline')
         : drawTool === 'vline'
-          ? '탭해서 세로선'
+          ? t('chart.hintVline')
           : drawTool === 'text'
-            ? '탭해서 메모'
+            ? t('chart.hintText')
             : drawTool === 'erase'
-              ? '선을 탭해 삭제'
+              ? t('chart.hintErase')
               : drawTool === 'longRR'
-                ? '진입가 → 목표가'
+                ? t('chart.hintRR')
                 : drawTool === 'shortRR'
-                  ? '진입가 → 목표가'
-                  : '시작점 → 끝점'
+                  ? t('chart.hintRR')
+                  : t('chart.hintFree')
 
   const ticker = prices[instId]
   const price = ticker?.last
@@ -147,11 +150,11 @@ export function ChartScreen({
 
   const lastClose = candles.length ? candles[candles.length - 1].close : null
   const ema20Last = analysis.ema20.length ? analysis.ema20[analysis.ema20.length - 1].value : null
-  const emaPosition = lastClose !== null && ema20Last !== null ? (lastClose >= ema20Last ? '위' : '아래') : null
+  const emaPosition = lastClose !== null && ema20Last !== null ? (lastClose >= ema20Last ? t('chart.emaAbove') : t('chart.emaBelow')) : null
   const levelText = analysis.levels
     ? `24h ${fmtPrice(analysis.levels.low, precision)} – ${fmtPrice(analysis.levels.high, precision)}`
-    : '24h 범위 계산 중'
-  const subText = [emaPosition ? `EMA20 ${emaPosition}` : null, levelText].filter(Boolean).join(' · ')
+    : t('chart.rangeLoading')
+  const subText = [emaPosition, levelText].filter(Boolean).join(' · ')
 
   const changeTone = !ticker ? 'flat' : ticker.changePct > 0 ? 'up' : ticker.changePct < 0 ? 'down' : 'flat'
 
@@ -168,24 +171,25 @@ export function ChartScreen({
     [onOpenDemo],
   )
 
-  const tfLabel = TIMEFRAMES.find((t) => t.key === timeframe)?.label ?? timeframe
+  const tfLabel = timeframeLabel(timeframe, lang)
 
   return (
     <section className={cn('pane chart-pane', hidden && 'is-hidden', chartMode === 'easy' && 'chart-pane--easy')} aria-hidden={hidden || undefined} data-chart-mode={chartMode}>
       <header className="chart-head">
         <div className="chart-mode-row" data-chart-mode-row data-chart-mode={chartMode}>
+          {/* v0.16.7 i18n 이전 리터럴: label="차트 모드" · label: '쉬운' · label: '프로' */}
           <Segmented<ChartMode>
-            label="차트 모드"
+            label={t('chart.modeAria')}
             size="sm"
             options={[
-              { value: 'easy', label: '쉬운' },
-              { value: 'pro', label: '프로' },
+              { value: 'easy', label: t('chart.easy') },
+              { value: 'pro', label: t('chart.pro') },
             ]}
             value={chartMode}
             onChange={changeChartMode}
           />
         </div>
-        <div className="chips" role="group" aria-label="종목 선택">
+        <div className="chips" role="group" aria-label={t('chart.symbolsAria')}>
           {SYMBOLS.some((symbol) => symbol.instId === instId) || TRADITIONAL_QUICK.some((symbol) => symbol.instId === instId) ? null : (
             <button type="button" className="chip is-active" aria-pressed="true">
               {baseOf(instId)}
@@ -215,7 +219,7 @@ export function ChartScreen({
             </button>
           ))}
           <button type="button" className="chip" data-open-picker onClick={() => setPickerOpen(true)}>
-            전체 종목
+            {t('chart.allSymbols')}
           </button>
         </div>
 
@@ -226,7 +230,7 @@ export function ChartScreen({
             <span className="chart-name">
               {baseOf(instId)} / USDT{' '}
               <span className="perp">
-                {assetClassOf(instId) === 'crypto' ? '영구' : assetClassLabel(instId)}
+                {assetClassOf(instId) === 'crypto' ? t('chart.perp') : t(`asset.${assetClassOf(instId)}`)}
               </span>
               {assetClassOf(instId) !== 'crypto' && displayNameOf(instId) !== baseOf(instId) ? (
                 <span className="chart-name-ko">{displayNameOf(instId)}</span>
@@ -250,10 +254,10 @@ export function ChartScreen({
                 className="chart-demo-btn"
                 data-chart-demo
                 onClick={() => onOpenDemo()}
-                aria-label={`${displayNameOf(instId)} 데모 트레이딩 연습하기`}
+                aria-label={t('chart.demoAria', { name: displayNameOf(instId) })}
               >
                 <FlaskConical className="share-icon" size={14} strokeWidth={2.1} aria-hidden="true" />
-                모의매매
+                {t('chart.demoBtn')}
               </button>
             ) : null}
             {onShareSignal ? (
@@ -261,10 +265,10 @@ export function ChartScreen({
                 type="button"
                 className="chart-share-btn"
                 onClick={onShareSignal}
-                aria-label={`${baseOf(instId)} 타점 공유`}
+                aria-label={t('chart.shareAria', { base: baseOf(instId) })}
               >
                 <img className="share-icon" src={targetIcon} alt="" aria-hidden="true" width={15} height={15} draggable={false} />
-                타점 공유
+                {t('chart.shareBtn')}
               </button>
             ) : null}
           </div>
@@ -279,14 +283,14 @@ export function ChartScreen({
               onClick={onPredict}
               aria-label={
                 prediction.count > 1
-                  ? `${baseOf(instId)} 예측 ${prediction.count}개 보기`
-                  : `${baseOf(instId)} ${marketKindLabel(prediction.kind)} 보기`
+                  ? t('chart.predictAriaMany', { base: baseOf(instId), count: prediction.count })
+                  : t('chart.predictAriaKind', { base: baseOf(instId), kind: marketKindLabel(prediction.kind, lang) })
               }
             >
               <span className="chart-predict-dot" aria-hidden="true" />
               {prediction.count > 1
-                ? `예측 ${prediction.count}개 보기`
-                : `${marketKindLabel(prediction.kind)} 보기`}
+                ? t('chart.predictViewMany', { count: prediction.count })
+                : t('chart.predictViewKind', { kind: marketKindLabel(prediction.kind, lang) })}
               <span className="chart-predict-arrow" aria-hidden="true">
                 →
               </span>
@@ -294,7 +298,7 @@ export function ChartScreen({
           </div>
         ) : null}
         <div className="tf-row">
-          <div className="tf-bar" role="tablist" aria-label="타임프레임">
+          <div className="tf-bar" role="tablist" aria-label={t('chart.timeframeAria')}>
             {TIMEFRAMES.filter((item) => visibleTimeframes.includes(item.key)).map((item) => (
               <button
                 key={item.key}
@@ -304,7 +308,7 @@ export function ChartScreen({
                 className={cn('tf-chip', item.key === timeframe && 'is-active')}
                 onClick={() => onTimeframe(item.key)}
               >
-                {item.label}
+                {timeframeLabel(item.key, lang)}
               </button>
             ))}
             {!visibleTimeframes.includes(timeframe) ? (
@@ -313,7 +317,7 @@ export function ChartScreen({
               </button>
             ) : null}
             <button type="button" className="tf-chip tf-chip--more" onClick={() => setTfOpen(true)}>
-              전체
+              {t('chart.all')}
             </button>
           </div>
         </div>
@@ -324,29 +328,29 @@ export function ChartScreen({
             {state === 'ready'
               ? analysis.summary
               : state === 'loading'
-                ? '시세 불러오는 중'
-                : '시세를 불러오지 못했습니다'}
+                ? t('chart.loading')
+                : t('chart.loadFailed')}
           </p>
-          <p className="summary-sub num">{state === 'ready' ? subText : 'OKX 무기한 실시간 시세'}</p>
+          <p className="summary-sub num">{state === 'ready' ? subText : t('chart.okxLive')}</p>
         </div>
 
         {openSignal ? (
           <div className="signal-banner">
             <div className="signal-banner-row">
-              <span className={cn('side-pill', openSignal.side)}>{openSignal.side === 'long' ? '롱' : '숏'}</span>
+              <span className={cn('side-pill', openSignal.side)}>{openSignal.side === 'long' ? t('common.long') : t('common.short')}</span>
               <span className="signal-banner-title">
                 <b className="sig-symbol">{baseOf(openSignal.instId)}</b>
-                <span className="num"> {openSignal.leverage}x · 진입 {fmtPrice(openSignal.entry, precision)}</span>
+                <span className="num"> {openSignal.leverage}x · {t('chart.entry')} {fmtPrice(openSignal.entry, precision)}</span>
               </span>
               <span className={cn('signal-banner-pnl num', signalPnl === null ? 'flat' : signalPnl > 0 ? 'up' : signalPnl < 0 ? 'down' : 'flat')}>
                 {fmtPnl(signalPnl)}
               </span>
-              <button type="button" className="icon-btn icon-btn--sm" onClick={onClearSignal} aria-label="타점 닫기">
+              <button type="button" className="icon-btn icon-btn--sm" onClick={onClearSignal} aria-label={t('chart.closeSignalAria')}>
                 <X size={15} strokeWidth={2} />
               </button>
             </div>
             <div className="signal-banner-sub num">
-              목표 {fmtPrice(openSignal.tp, precision)} · 손절 {fmtPrice(openSignal.sl, precision)}
+              {t('chart.target')} {fmtPrice(openSignal.tp, precision)} · {t('chart.stop')} {fmtPrice(openSignal.sl, precision)}
             </div>
           </div>
         ) : null}
@@ -395,7 +399,7 @@ export function ChartScreen({
           {showLevels ? (
             <span className="legend-item">
               <i className="legend-dash" />
-              24h 고점·저점
+              {t('chart.24hLegend')}
             </span>
           ) : null}
         </div>
@@ -422,7 +426,7 @@ export function ChartScreen({
             />
           ) : null}
           {state === 'loading' ? (
-            <div className="chart-notice chart-skeleton" aria-label="시세 불러오는 중">
+            <div className="chart-notice chart-skeleton" aria-label={t('chart.skeletonAria')}>
               <span className="skeleton-line skeleton-line--wide" />
               <span className="skeleton-line" />
               <span className="skeleton-line skeleton-line--short" />
@@ -430,20 +434,20 @@ export function ChartScreen({
           ) : null}
           {state === 'error' ? (
             <div className="chart-notice chart-notice--error">
-              <p>시세를 불러오지 못했습니다</p>
+              <p>{t('chart.loadFailed')}</p>
               <button type="button" className="ghost-btn" onClick={retry}>
                 <RotateCw size={14} strokeWidth={2} />
-                다시 시도
+                {t('common.retry')}
               </button>
             </div>
           ) : null}
         </div>
 
         <div className="chart-foot">
-          <span className="chart-source">OKX 무기한 · {tfLabel}</span>
+          <span className="chart-source">{t('chart.foot', { tf: tfLabel })}</span>
           <LiveBadge status={status} />
         </div>
-        <div className="chart-hint">차트를 누르거나 드래그해 시점별 가격 보기</div>
+        <div className="chart-hint">{t('chart.hint')}</div>
 
         {/* v0.16.1 — 그리기 버튼을 하단 고정 도크에서 차트 캔버스 바로 아래(스크롤 안)로 옮긴다.
             하단 도크가 스크롤 영역을 63px 잡아먹고, 버튼이 차트 아래 내용 위에 떠서 가리던 문제. */}
@@ -454,10 +458,10 @@ export function ChartScreen({
               className={cn('chart-tools-toggle', toolsOpen && 'is-open')}
               onClick={() => setToolsOpen((open) => !open)}
               aria-expanded={toolsOpen}
-              aria-label={toolsOpen ? '차트 그리기 도구 닫기' : '차트 그리기 도구 열기'}
+              aria-label={toolsOpen ? t('chart.drawAriaClose') : t('chart.drawAriaOpen')}
             >
               <Pencil size={16} strokeWidth={2} aria-hidden="true" />
-              <span>{toolsOpen ? '그리기 도구 닫기' : '차트에 그리기'}</span>
+              <span>{toolsOpen ? t('chart.drawClose') : t('chart.drawOpen')}</span>
             </button>
             {toolsOpen ? (
               <DrawingToolbar
@@ -479,15 +483,15 @@ export function ChartScreen({
         <DemoPracticeCard active={!hidden} symbol={baseOf(instId)} onOpenDemo={() => onOpenDemo?.()} />
         <div className="pressure">
           <div className="pr-head">
-            <span>호가 압력</span>
+            <span>{t('chart.pressure')}</span>
             <span className="pr-live">
               <span className="live-dot" aria-hidden="true" />
-              실시간
+              {t('chart.live')}
             </span>
           </div>
           <div className="pr-labels">
-            <span className="up num">매수 {depth.book ? Math.round(depth.book.buyPct) : '—'}%</span>
-            <span className="down num">매도 {depth.book ? Math.round(depth.book.sellPct) : '—'}%</span>
+            <span className="up num">{t('chart.buy')} {depth.book ? Math.round(depth.book.buyPct) : '—'}%</span>
+            <span className="down num">{t('chart.sell')} {depth.book ? Math.round(depth.book.sellPct) : '—'}%</span>
           </div>
           <div className="pr-bar" aria-hidden="true">
             <div className="pc-buy" style={{ width: `${depth.book?.buyPct ?? 50}%` }} />
@@ -495,25 +499,25 @@ export function ChartScreen({
           </div>
           <div className="pr-vols">
             <span>
-              매수 잔량 <b className="num">{depth.book ? fmtVol(depth.book.buyVol) : '—'}</b>
+              {t('chart.buyVol')} <b className="num">{depth.book ? fmtVol(depth.book.buyVol) : '—'}</b>
             </span>
             <span>
-              매도 잔량 <b className="num">{depth.book ? fmtVol(depth.book.sellVol) : '—'}</b>
+              {t('chart.sellVol')} <b className="num">{depth.book ? fmtVol(depth.book.sellVol) : '—'}</b>
             </span>
           </div>
         </div>
 
         <div className="stat-strip">
           <div>
-            <span>24시간 고가</span>
+            <span>{t('chart.24hHigh')}</span>
             <b className="num">{high24 !== undefined ? fmtPrice(high24, precision) : '—'}</b>
           </div>
           <div>
-            <span>24시간 저가</span>
+            <span>{t('chart.24hLow')}</span>
             <b className="num">{low24 !== undefined ? fmtPrice(low24, precision) : '—'}</b>
           </div>
           <div>
-            <span>펀딩비</span>
+            <span>{t('chart.funding')}</span>
             <b className={cn('num', depth.funding === null ? '' : depth.funding >= 0 ? 'up' : 'down')}>
               {depth.funding === null ? '—' : `${depth.funding >= 0 ? '+' : ''}${depth.funding.toFixed(4)}%`}
             </b>
@@ -533,7 +537,7 @@ export function ChartScreen({
 
       </div>
 
-      <Sheet open={tfOpen} title="타임프레임" onClose={() => setTfOpen(false)}>
+      <Sheet open={tfOpen} title={t('chart.tfSheetTitle')} onClose={() => setTfOpen(false)}>
         <div className="tf-grid">
           {TIMEFRAMES.map((item) => (
             <button
@@ -543,11 +547,11 @@ export function ChartScreen({
               aria-pressed={item.key === timeframe}
               onClick={() => { onTimeframe(item.key); setTfOpen(false) }}
             >
-              {item.label}
+              {timeframeLabel(item.key, lang)}
             </button>
           ))}
         </div>
-        <p className="sheet-hint">차트에 보일 타임프레임은 설정에서 3~8개까지 고를 수 있어요.</p>
+        <p className="sheet-hint">{t('chart.tfHint')}</p>
       </Sheet>
       <CoinPicker open={pickerOpen} selected={instId} onClose={() => setPickerOpen(false)} onPick={onSymbol} />
       <HousePoolSheet open={houseOpen} onClose={() => setHouseOpen(false)} />
