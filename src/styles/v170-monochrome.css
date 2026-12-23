@@ -989,10 +989,13 @@ body {
 .chart-pane--easy .chips .chip.is-active::after {
   content: '';
   position: absolute;
+  top: auto;
   left: 10px;
   right: 10px;
   bottom: 0;
   height: 2px;
+  transform: none;
+  border-radius: 0;
   background: #0d0d0d;
 }
 
@@ -1315,10 +1318,13 @@ body {
 .chart-pane .chips .chip.is-active::after {
   content: '';
   position: absolute;
+  top: auto;
   left: 10px;
   right: 10px;
   bottom: 0;
   height: 2px;
+  transform: none;
+  border-radius: 0;
   background: #0d0d0d;
 }
 
@@ -1355,10 +1361,13 @@ body {
 .chart-pane .tf-bar .tf-chip.is-active::after {
   content: '';
   position: absolute;
+  top: auto;
   left: 10px;
   right: 10px;
   bottom: 0;
   height: 2px;
+  transform: none;
+  border-radius: 0;
   background: #0d0d0d;
 }
 
@@ -1702,10 +1711,13 @@ body {
 .predict-filter.is-active::after {
   content: '';
   position: absolute;
+  top: auto;
   left: 8px;
   right: 8px;
   bottom: 0;
   height: 2px;
+  transform: none;
+  border-radius: 0;
   background: #0d0d0d;
 }
 
