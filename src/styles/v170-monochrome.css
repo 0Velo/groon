@@ -15,6 +15,9 @@
  * v0.17.1 — ① 유저 프사(.avatar--photo) 컬러 복구(grayscale 제거)
  *           ② BloFin 연동됨 카드 가로 넘침 수정(.ex-mission-card width 100%+좌우 16px 여백 제거)
  *           ③ html/body/탭 스크롤 컨테이너 가로 넘침 차단(overflow-x: clip)
+ *
+ * v0.17.2 — 등락률 배지 슬림화(Pro·Easy 공통): height 20px · padding 2px 7px · 11px/600 · line-height 1.2
+ *           · 가격·24h 절대변동과의 간격 quote-line gap 8px · 세로 중앙 정렬
  */
 
 :root {
@@ -1050,14 +1053,16 @@ body {
 .easy-change-badge.up,
 .easy-change-badge.down,
 .easy-change-badge.flat {
-  height: 24px;
-  padding: 0 9px;
+  height: 20px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: #0d0d0d;
   color: #ffffff;
-  font-size: 12.5px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
   letter-spacing: 0;
+  align-self: center;
 }
 
 .easy-change-badge.down {
@@ -1402,15 +1407,32 @@ body {
   font-weight: 800;
 }
 
+/* v0.17.2 — 등락률 알약 슬림화: 큰 가격 옆에 눌리지 않는 20px 높이·11px/600 */
+.chart-pane[data-chart-mode='pro'] .quote-line {
+  align-items: baseline;
+  gap: 8px;
+}
+
 .chart-pane[data-chart-mode='pro'] .quote-change {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  height: 20px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: #0d0d0d;
   color: #ffffff;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0;
+  vertical-align: middle;
 }
 
 .chart-pane[data-chart-mode='pro'] .quote-change.up,
-.chart-pane[data-chart-mode='pro'] .quote-change.down {
+.chart-pane[data-chart-mode='pro'] .quote-change.down,
+.chart-pane[data-chart-mode='pro'] .quote-change.flat {
   color: #ffffff;
 }
 
