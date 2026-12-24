@@ -30,7 +30,8 @@ import { useI18n } from './lib/i18n'
 
 /* v0.16.7 i18n — 이전 리터럴(기존 테스트 추적용): notify(PWA_BONUS_TOAST, 'success') */
 import { isSupabaseConfigured } from './lib/supabase'
-import { isTopLayer, popLayer, pushLayer } from './lib/layers'
+import { hasOpenLayer, isTopLayer, popLayer, pushLayer } from './lib/layers'
+import { hideEventPromoForToday, shouldShowEventPromo } from './lib/eventPromo'
 import { useMediaQuery } from './hooks/useUi'
 import { AdminPanel } from './components/AdminPanel'
 import { AuthSheet } from './components/AuthSheet'
@@ -46,6 +47,8 @@ import { SettingsScreen } from './components/SettingsScreen'
 import { WalletScreen } from './components/WalletScreen'
 import { Sheet } from './components/Sheet'
 import { Toast } from './components/Toast'
+import { EventPromoModal } from './components/EventPromoModal'
+import { EventsSheet } from './components/EventsSheet'
 import { bioOf, moveBio, saveBio, syncBio } from './lib/profile'
 import type { ToastTone } from './lib/toast'
 import { SignalSheet } from './components/SignalSheet'
@@ -82,6 +85,10 @@ export default function App() {
   const [permission, setPermission] = useState<PushPermission>(() => readPushPermission())
 
   const [tab, setTab] = useState<Tab>('chat')
+  /** v0.18.2 — 진행 중인 이벤트 시트 (설정 · 피드 헤더 · 첫 진입 모달 CTA). */
+  const [eventsOpen, setEventsOpen] = useState(false)
+  /** v0.18.2 — 첫 진입 이벤트 배너 모달. 하루 1회 · 인증 콜백 제외 · 다른 시트 열림 제외. */
+  const [promoOpen, setPromoOpen] = useState(() => shouldShowEventPromo({ anySheetOpen: hasOpenLayer() }))
   const [rankingOpen, setRankingOpen] = useState(false)
   const [instId, setInstId] = useState(DEFAULT_INST)
   const [timeframe, setTimeframe] = useState<TimeframeKey>(() => settings.timeframe)
@@ -325,6 +332,20 @@ export default function App() {
   }, [desktop])
 
   const openAuth = useCallback(() => setAuthOpen(true), [])
+
+  // v0.18.2 — 첫 진입 이벤트 모달 · 진행 중인 이벤트 시트.
+  const hidePromoToday = useCallback(() => {
+    hideEventPromoForToday()
+    setPromoOpen(false)
+  }, [])
+  const closePromo = useCallback(() => setPromoOpen(false), [])
+  const openEvents = useCallback(() => setEventsOpen(true), [])
+  const openEventsFromPromo = useCallback(() => {
+    setPromoOpen(false)
+    setEventsOpen(true)
+  }, [])
+  const goWalletFromEvents = useCallback(() => setTab('wallet'), [])
+  const goPredictFromEvents = useCallback(() => setTab('predict'), [])
 
   const changeTab = useCallback(
     (next: Tab) => {
@@ -712,6 +733,7 @@ export default function App() {
       isAdmin={auth.isAdmin}
       isMember={isMember}
       onOpenAdmin={() => setAdminOpen(true)}
+      onOpenEvents={openEvents}
       clientMode={clientMode}
       onOpenProfile={() =>
         auth.session &&
@@ -808,6 +830,7 @@ export default function App() {
           isAdmin={auth.isAdmin}
           onOpenProfile={setProfileTarget}
           presence={presence}
+          onOpenEvents={openEvents}
           onUpdateSignalLevels={async (id, tp, sl) => {
             const ok = await feed.updateSignalLevels(id, tp, sl)
             if (ok) notify(t('app.levelsUpdated'))
@@ -993,6 +1016,22 @@ export default function App() {
           </div>
         </div>
       ) : null}
+
+      <EventPromoModal
+        open={promoOpen}
+        onClose={closePromo}
+        onHideToday={hidePromoToday}
+        onOpenEvents={openEventsFromPromo}
+      />
+
+      <EventsSheet
+        open={eventsOpen}
+        onClose={() => setEventsOpen(false)}
+        clientMode={clientMode}
+        authed={!!auth.session}
+        onGoWallet={goWalletFromEvents}
+        onGoPredict={goPredictFromEvents}
+      />
 
       <Toast message={toast?.message ?? null} tone={toast?.tone} />
     </div>

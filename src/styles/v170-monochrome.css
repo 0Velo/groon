@@ -4369,3 +4369,299 @@ body,
   color: #71717a;
   stroke-width: 1.6;
 }
+
+/* ================================================================ v0.18.2
+ * 첫 진입 이벤트 배너 모달 · 진행 중인 이벤트 시트 · 설정/피드 헤더 진입점
+ *   · 바탕 순백 · 카드 1px #EAEAEA 헤어라인 · 딥 잉크블랙 CTA · 라운드 14~20px
+ *   · 배너 16:9 (1200×675 WebP) · 그림자·그라데이션 없음(모달 딤드만)
+ */
+
+/* 첫 진입 배너 모달 */
+.promo-modal-root {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.promo-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(13, 13, 13, 0.52);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
+.promo-modal-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 360px;
+  max-height: calc(100dvh - 32px);
+  border-radius: 20px;
+  background: #ffffff;
+  overflow: hidden;
+  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.38);
+  outline: none;
+  animation: promoModalIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes promoModalIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+.promo-modal-banner {
+  flex: none;
+  aspect-ratio: 16 / 9;
+  background: #f4f4f5;
+  overflow: hidden;
+}
+
+.promo-modal-banner img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.promo-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 15px 18px 16px;
+}
+
+.promo-modal-kicker {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  line-height: 1;
+  color: #8e8e93;
+}
+
+.promo-modal-title {
+  margin: 2px 0 0;
+  color: #0d0d0d;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: -0.035em;
+  word-break: keep-all;
+}
+
+.promo-modal-desc {
+  margin: 0;
+  color: #6e6e73;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+
+.promo-modal-cta {
+  margin-top: 10px;
+  width: 100%;
+  height: 46px;
+  border: 0;
+  border-radius: 12px;
+  background: #0d0d0d;
+  color: #ffffff;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: background 0.12s ease, transform 0.1s ease;
+}
+
+.promo-modal-cta:active {
+  background: #2a2a2a;
+  transform: scale(0.985);
+}
+
+.promo-modal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid #eaeaea;
+}
+
+.promo-modal-action {
+  height: 46px;
+  padding: 0 8px;
+  border: 0;
+  background: #ffffff;
+  color: #6e6e73;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+}
+
+.promo-modal-action:active {
+  background: #f5f5f7;
+}
+
+.promo-modal-action--close {
+  border-left: 1px solid #eaeaea;
+  color: #0d0d0d;
+  font-weight: 700;
+}
+
+/* 전용 이벤트 시트 */
+.events-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+
+.events-sheet-desc {
+  margin: 0;
+  color: #6e6e73;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.events-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.event-card {
+  border: 1px solid #eaeaea;
+  border-radius: 14px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.event-card-media {
+  aspect-ratio: 16 / 9;
+  background: #f4f4f5;
+  overflow: hidden;
+}
+
+.event-card-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.event-card-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 11px 14px 14px;
+}
+
+.event-card-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #0d0d0d;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+
+.event-card-title {
+  margin: 5px 0 0;
+  color: #0d0d0d;
+  font-size: 15.5px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+  word-break: keep-all;
+}
+
+.event-card-desc {
+  margin: 0;
+  color: #6e6e73;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+
+.event-card-cta {
+  margin-top: 9px;
+  width: 100%;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: #0d0d0d;
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: background 0.12s ease, transform 0.1s ease;
+}
+
+.event-card-cta:active {
+  background: #2a2a2a;
+  transform: scale(0.99);
+}
+
+.events-sheet-foot {
+  margin: 2px 0 0;
+  color: #8e8e93;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: center;
+  word-break: keep-all;
+}
+
+/* 피드 헤더 Gift 아이콘 — 30px 모노 라인 버튼 */
+.top-events-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #0d0d0d;
+}
+
+.top-events-btn svg {
+  display: block;
+  stroke-width: 1.6;
+}
+
+.top-events-btn:active {
+  background: #f5f5f7;
+  transform: scale(0.94);
+}
+
+/* 설정 › 진행 중인 이벤트 아이콘 — 설치 안내 행과 같은 원형 모노 아이콘 */
+.settings-row[data-events-entry] .settings-row-icon svg {
+  display: block;
+  stroke-width: 1.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .promo-modal-card { animation: none; }
+  .promo-modal-cta,
+  .event-card-cta,
+  .top-events-btn { transition: none; }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { ChevronRight, ExternalLink, Smartphone } from 'lucide-react'
+import { ChevronRight, ExternalLink, Gift, Smartphone } from 'lucide-react'
 import pkg from '../../package.json'
 import type { Session } from '../lib/auth'
 import { haptic, tone } from '../lib/feedback'
@@ -57,6 +57,8 @@ interface SettingsScreenProps {
   isMember?: boolean | null
   onOpenAdmin?: () => void
   onOpenProfile?: () => void
+  /** v0.18.2 — 설정 › 진행 중인 이벤트 시트 열기. */
+  onOpenEvents?: () => void
   /** 이 창이 웹앱(PWA)인지 일반 웹사이트인지 — 웹 모드에서만 `홈 화면에 추가 안내` 행을 보여 준다 (v0.10.4). */
   clientMode?: ClientMode
 }
@@ -90,6 +92,7 @@ export function SettingsScreen({
   isMember = null,
   onOpenAdmin,
   onOpenProfile,
+  onOpenEvents,
   clientMode = 'web',
 }: SettingsScreenProps) {
   const { t, lang, setLang } = useI18n()
@@ -516,6 +519,24 @@ export function SettingsScreen({
         </SettingsSection>
 
         <SettingsSection title="Groon">
+          {onOpenEvents ? (
+            <button
+              type="button"
+              className="settings-row settings-row--link"
+              data-events-entry
+              onClick={onOpenEvents}
+              aria-label={t('events.openAria')}
+            >
+              <span className="settings-row-icon" aria-hidden="true">
+                <Gift size={17} strokeWidth={1.6} />
+              </span>
+              <span className="settings-row-text">
+                <span className="settings-row-label">{t('events.entry')}</span>
+                <span className="settings-row-hint">{t('events.entryHint')}</span>
+              </span>
+              <ChevronRight size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
+            </button>
+          ) : null}
           <a className="settings-row settings-row--link" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">
             <span className="settings-row-text">
               <span className="settings-row-label">{t('set.discord')}</span>

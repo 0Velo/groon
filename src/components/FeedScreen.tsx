@@ -154,6 +154,8 @@ interface FeedScreenProps {
   onQuickSignal?: (draft: SignalDraft) => void
   /** `/타점` 인자 누락 — 작성 시트를 열어 종목·방향·레버리지를 프리필한다. */
   onPrefillSignal?: (prefill: { instId?: string; side?: Side; leverage?: number }) => void
+  /** v0.18.2 — 헤더 Gift 아이콘으로 진행 중인 이벤트 시트 열기. */
+  onOpenEvents?: () => void
 }
 
 export function FeedScreen({
@@ -196,6 +198,7 @@ export function FeedScreen({
   discordId = null,
   onQuickSignal,
   onPrefillSignal,
+  onOpenEvents,
 }: FeedScreenProps) {
   const { t, lang } = useI18n()
   const { prices, ensureTicker } = useMarket()
@@ -762,6 +765,7 @@ export function FeedScreen({
           onLogin={onLogin}
           onSettings={desktop ? onSettings : undefined}
           onPredict={desktop ? onPredict : undefined}
+          onOpenEvents={onOpenEvents}
         />
         <div className="filter-row filter-row--six" role="tablist" aria-label={t('feed.filterAria')}>
           {FILTER_TABS.map((tab) => (

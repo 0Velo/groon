@@ -1,4 +1,4 @@
-/* Groon v0.18.1 — 🎨 미로그인 아바타 · 빈 화면 모노 정리
+/* Groon v0.18.2 — 🎨 미로그인 아바타 · 빈 화면 모노 정리
  *
  *  ① 미로그인 설정 기본 프로필 아바타 — 3D 회색 user.png 대신 플랫 모노 라인 SVG
  *     (.account-avatar--guest · #F4F4F5 원 + 1px #EAEAEA 헤어라인 + #71717A 1.6px 선)
@@ -9,7 +9,7 @@
  *  ④ 유저 실제 프로필 사진(.avatar--photo)은 반드시 원본 컬러 유지 — filter: none / grayscale 없음
  *  ⑤ 회귀 없음 — v0.18.0 AlphaX UID 카드 · v0.17.3 알림 복귀·관리자 투표 명단 · v0.17.2 등락률 배지 ·
  *     v0.17.1 프사 컬러 · v0.16.7 i18n · v0.16.6 쉬운/프로 차트 · v0.16.5 웹앱 5,000P
- *  ⑥ 버전: package.json 0.18.1 · index.html · sw.js groon-v0.18.1 · manifest 0.18.1 · docs/ 빌드
+ *  ⑥ 버전: package.json 0.18.2 · index.html · sw.js groon-v0.18.2 · manifest 0.18.2 · docs/ 빌드
  *  ⑦ 모든 빈 상태 문구는 기존 i18n 키 그대로 — 새로 넣은 문구 없음(ko/en 대칭 유지 확인)
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -102,15 +102,15 @@ const stylesEntry = read('src/styles.css')
   check('.avatar--icon — #71717a 선', iconBlock.includes('color: #71717a;'), iconBlock)
   check('.avatar--icon — 1px 헤어라인 링', iconBlock.includes('box-shadow: inset 0 0 0 1px #eaeaea;'), iconBlock)
   check('.avatar--icon svg — 1.6px 선', block(css, '.avatar--icon svg').includes('stroke-width: 1.6;'), block(css, '.avatar--icon svg'))
-  const v181Start = css.indexOf('/* ================================================================ v0.18.1')
+  const v181Start = css.indexOf('/* ================================================================ v0.18.2')
   const v181Block = v181Start >= 0 ? css.slice(v181Start) : ''
-  check('.avatar--photo 는 v0.18.1 블록에서 건드리지 않음', v181Block.length > 0 && !/\.avatar--photo\s*\{/.test(v181Block))
+  check('.avatar--photo 는 v0.18.2 블록에서 건드리지 않음', v181Block.length > 0 && !/\.avatar--photo\s*\{/.test(v181Block))
 }
 
 /* ------------------------------------------------------------ 3. 빈 화면 통일 CSS */
 
 {
-  check('v0.18.1 블록 존재', css.includes('v0.18.1') && css.includes('미로그인 기본 아바타 · 빈 화면 모노'))
+  check('v0.18.2 블록 존재', css.includes('v0.18.2') && css.includes('미로그인 기본 아바타 · 빈 화면 모노'))
   check('v170 이 styles.css 마지막 import 유지', [...stylesEntry.matchAll(/@import '\.\/styles\/([^']+)';/g)].map((m) => m[1]).pop() === 'v170-monochrome.css')
 
   const es = block(css, '.empty-state')
@@ -261,18 +261,18 @@ const stylesEntry = read('src/styles.css')
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.18.1', pkg.version, '0.18.1')
+  eq('package.json 0.18.2', pkg.version, '0.18.2')
   check('test 스크립트에 test:v181 포함', pkg.scripts.test.includes('test:v181'))
   check('test:v181 스크립트 등록', pkg.scripts['test:v181']?.includes('tests/v181-mono-empty.test.ts') ?? false)
 
   const html = read('index.html')
-  check('index.html — groon-version 0.18.1', html.includes('<meta name="groon-version" content="0.18.1" />'))
-  check('public/sw.js — 캐시 groon-v0.18.1', read('public/sw.js').includes("const CACHE = 'groon-v0.18.1'"))
-  check('public/manifest.json — version 0.18.1', read('public/manifest.json').includes('"version": "0.18.1"'))
+  check('index.html — groon-version 0.18.2', html.includes('<meta name="groon-version" content="0.18.2" />'))
+  check('public/sw.js — 캐시 groon-v0.18.2', read('public/sw.js').includes("const CACHE = 'groon-v0.18.2'"))
+  check('public/manifest.json — version 0.18.2', read('public/manifest.json').includes('"version": "0.18.2"'))
 
-  check('docs/sw.js — 캐시 groon-v0.18.1', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.18.1'"))
-  check('docs/index.html — groon-version 0.18.1', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.18.1"'))
-  check('docs/manifest.json — version 0.18.1', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.18.1"'))
+  check('docs/sw.js — 캐시 groon-v0.18.2', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.18.2'"))
+  check('docs/index.html — groon-version 0.18.2', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.18.2"'))
+  check('docs/manifest.json — version 0.18.2', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.18.2"'))
 
   if (existsSync('docs/assets')) {
     const assets = readdirSync('docs/assets')
@@ -287,7 +287,7 @@ const stylesEntry = read('src/styles.css')
 }
 
 if (failures > 0) {
-  console.error(`\nv0.18.1 mono-empty: ${failures} of ${checks} checks FAILED`)
+  console.error(`\nv0.18.2 mono-empty: ${failures} of ${checks} checks FAILED`)
   process.exit(1)
 }
-console.log(`v0.18.1 mono-empty: ${checks} checks passed`)
+console.log(`v0.18.2 mono-empty: ${checks} checks passed`)

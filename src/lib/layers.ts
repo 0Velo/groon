@@ -16,3 +16,8 @@ export function popLayer(id: string): void {
 export function isTopLayer(id: string): boolean {
   return stack[stack.length - 1] === id
 }
+
+/** v0.18.2 — 지금 열려 있는 시트/모달이 하나라도 있는지 (첫 진입 배너 모달 노출 가드). */
+export function hasOpenLayer(): boolean {
+  return stack.length > 0
+}
