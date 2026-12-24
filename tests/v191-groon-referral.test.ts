@@ -1,18 +1,15 @@
-/* Groon v0.19.2 — 🌱 추천코드 GROON 통일 배포
+/* Groon v0.19.2 — 🪪 알파엑스(AX) 추천코드 A97KvA 단일 출처 (v0.19.1 GROON 통일 → AlphaX 전면 리뉴얼로 대체)
  *
- *  ① 추천코드 단일 출처 — `GROON` · https://partner.blofin.com/d/GROON
- *  ② 앱 전체(소스·i18n·배너)에 `Anbdht` / `blofin.cloud` 잔재 0
- *  ③ 블로핀 연동 배너 — public/events/blofin-connect.webp 1200×675 · docs/ 빌드 포함
- *  ④ 페이백·캐시백·수수료 % 문구 노출 0
- *  ⑤ 버전 0.19.2 · docs/ 빌드 · 테스트 체인 등록
+ *  ① 상수 — `A97KvA` · https://www.alphax.com/partner/A97KvA
+ *  ② 앱 전체(지갑 카드·이벤트 탭·코드 복사·공지 시드)가 A97KvA / alphax 링크 한 곳만 사용
+ *  ③ 이전 BloFin 추천코드(Anbdht · GROON · partner.blofin.com · blofin.cloud) 활성 UI 잔재 0
+ *  ④ 페이백·캐시백·수수료 % 문구 0
+ *  ⑤ 버전 0.19.2 · 테스트 체인
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
-import { BLOFIN_REFERRAL_CODE, BLOFIN_REFERRAL_URL } from '../src/lib/exchanges/blofinReferral'
-import { DICTIONARY, setLang, t } from '../src/lib/i18n'
-import { EventsScreen } from '../src/components/EventsScreen'
+import { ALPHAX_CODE, ALPHAX_EXCHANGE, ALPHAX_SIGNUP_URL } from '../src/lib/alphax'
+import { DICTIONARY, t } from '../src/lib/i18n'
 
 let failures = 0
 let checks = 0
@@ -42,130 +39,96 @@ function walk(dir: string): string[] {
   return out
 }
 
-function stripTags(html: string): string {
-  return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
-}
-
-/* ------------------------------------------------------------ 1. 추천코드 단일 출처 */
+/* ------------------------------------------------------------ 1. 상수 */
 
 {
-  eq('추천코드 GROON', BLOFIN_REFERRAL_CODE, 'GROON')
-  eq('가입 링크 partner.blofin.com/d/GROON', BLOFIN_REFERRAL_URL, 'https://partner.blofin.com/d/GROON')
-  const src = read('src/lib/exchanges/blofinReferral.ts')
-  check('페이백·캐시백·수수료 % 문구 없음', !/25\s*%|70\s*%|페이백|캐시백|commission/i.test(src))
+  eq('추천코드 A97KvA', ALPHAX_CODE, 'A97KvA')
+  eq('거래소 id alphax', ALPHAX_EXCHANGE, 'alphax')
+  eq('가입 링크', ALPHAX_SIGNUP_URL, 'https://www.alphax.com/partner/A97KvA')
+  const src = read('src/lib/alphax.ts')
+  check('alphax.ts — 페이백·% 문구 없음', !/25\s*%|70\s*%|페이백|캐시백|commission/i.test(src))
+}
 
-  const srcFiles = walk('src').filter((f) => /\.(ts|tsx|css)$/.test(f))
-  const anbdhtHits = srcFiles.filter((f) => /anbdht/i.test(read(f)))
-  check('src/ — Anbdht 잔재 0', anbdhtHits.length === 0, anbdhtHits)
-  const cloudHits = srcFiles.filter((f) => /blofin\.cloud/i.test(read(f)))
-  check('src/ — blofin.cloud 링크 잔재 0', cloudHits.length === 0, cloudHits)
+/* ------------------------------------------------------------ 2. 단일 출처 */
 
-  const all = srcFiles.filter((f) => /\.(ts|tsx)$/.test(f)).map(read).join('\n')
-  const linkHits = all.match(/partner\.blofin\.com\/d\/[A-Za-z0-9_-]+/g) ?? []
-  check('앱 내 BloFin 가입 링크 전부 /d/GROON', linkHits.length > 0 && linkHits.every((link) => link.endsWith('/d/GROON')), linkHits)
-  check('referral_code 쿼리 링크 잔재 0', !/referral_code=Anbdht/.test(all))
+{
+  const wallet = read('src/components/WalletScreen.tsx')
+  const events = read('src/components/EventsScreen.tsx')
+  const card = read('src/components/AlphaXUidCard.tsx')
+  check('지갑 — AlphaXUidCard 사용', wallet.includes('<AlphaXUidCard'))
+  check('AlphaX 카드 — ALPHAX_CODE / ALPHAX_SIGNUP_URL', card.includes("from '../lib/alphax'") && card.includes('ALPHAX_CODE') && card.includes('ALPHAX_SIGNUP_URL'))
+  check('이벤트 — ALPHAX_CODE 사용', events.includes("from '../lib/alphax'") && events.includes('ALPHAX_CODE'))
 
-  for (const file of [
-    'src/components/WalletScreen.tsx',
-    'src/components/EventsScreen.tsx',
-    'src/components/BloFinConnectSheet.tsx',
-  ]) {
-    check(`${file} — BLOFIN_REFERRAL 상수 사용`, read(file).includes('blofinReferral') && read(file).includes('BLOFIN_REFERRAL_CODE'))
+  // A97KvA 하드코딩은 alphax.ts 한 곳에만 (주석 제외)
+  const stripComments = (text: string): string =>
+    text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
+  const srcFiles = walk('src').filter((f) => /\.(ts|tsx)$/.test(f) && !f.endsWith('src/lib/alphax.ts'))
+  const hardcoded = srcFiles.filter((f) => /A97KvA/.test(stripComments(read(f))))
+  check('src — A97KvA 하드코딩은 alphax.ts 외 0 (코드)', hardcoded.length === 0, hardcoded)
+
+  const signupHits = srcFiles.map((f) => stripComments(read(f))).join('\n').match(/alphax\.com\/partner\/[A-Za-z0-9_-]+/g) ?? []
+  check('alphax 파트너 링크 하드코딩 0 (상수만 사용)', signupHits.length === 0, signupHits)
+
+  const sql = read('supabase/v192_announcements.sql')
+  check('공지 시드 — A97KvA 가입 링크·코드', sql.includes("'https://www.alphax.com/partner/A97KvA'") && sql.includes('A97KvA'))
+
+  // i18n 문구
+  eq('alphax.signup ko', t('alphax.signup', undefined, 'ko'), '① AlphaX 가입하기')
+  check('alphax.code ko — A97KvA 자리표시자', t('alphax.code', { code: ALPHAX_CODE }, 'ko') === '추천코드 A97KvA')
+  eq('alphax.copy ko', t('alphax.copy', undefined, 'ko'), '코드 복사')
+  eq('alphax.copied en', t('alphax.copied', { code: ALPHAX_CODE }, 'en'), 'Referral code A97KvA copied')
+  check('alphax.copyAria 자리표시자', t('alphax.copyAria', { code: ALPHAX_CODE }, 'ko').includes('A97KvA'))
+  check('alphax.* ko/en 키 일치', JSON.stringify(Object.keys(DICTIONARY.ko).filter((k) => k.startsWith('alphax.')).sort()) === JSON.stringify(Object.keys(DICTIONARY.en).filter((k) => k.startsWith('alphax.')).sort()))
+}
+
+/* ------------------------------------------------------------ 3. BloFin 잔재 0 · % 문구 0 */
+
+{
+  const active = walk('src')
+    .filter((f) => /\.(ts|tsx)$/.test(f))
+    .filter((f) => !/src\/lib\/exchanges\/(blofin|liveFills|livePnl|liveSync|verified)/i.test(f))
+    .filter((f) => !/useBloFinLiveFills|useBloFin|blofinOAuth|blofinConnection|blofinReferral|blofinDemoApi|blofinGuide|blofinAffiliate/i.test(f))
+    .filter((f) => !/blofin/i.test(f.split('/').pop() ?? ''))
+
+  for (const needle of ['Anbdht', 'partner.blofin.com', 'blofin.cloud', '추천코드 GROON', 'BLOFIN_REFERRAL_CODE']) {
+    const hits = active.filter((f) => read(f).includes(needle))
+    check(`활성 소스 — ${needle} 0건`, hits.length === 0, hits)
   }
+  const i18n = read('src/lib/i18n.ts')
+  check('i18n — GROON 추천 코드 문구 없음', !/추천코드 GROON|GROON으로|Referral code GROON/.test(i18n))
+  check('i18n — 이전 events.blofin 키 제거', !Object.keys(DICTIONARY.ko).some((k) => k.startsWith('events.blofin')))
+  const exchangeUiKeys = Object.entries(DICTIONARY.ko).filter(([k]) => /^(alphax|events|wallet\.ax|announce)\./.test(k))
+  check('교환소·공지 i18n — 페이백·캐시백·% 문구 0', !exchangeUiKeys.some(([, v]) => /페이백|캐시백|\d+\s*%/.test(v)), exchangeUiKeys.filter(([, v]) => /페이백|캐시백|\d+\s*%/.test(v)))
+  const events = read('src/components/EventsScreen.tsx')
+  check('EventsScreen — 페이백 % 없음', !/페이백|캐시백|\d+\s*%/i.test(events))
 }
 
-/* ------------------------------------------------------------ 2. i18n · 화면 렌더 */
-
-{
-  setLang('ko')
-  eq('events.blofin.desc ko', t('events.blofin.desc', { code: BLOFIN_REFERRAL_CODE }), '추천코드 GROON · 가입하고 API를 연동하면 실잔고·실체결을 한눈에')
-  const enDesc = t('events.blofin.desc', { code: BLOFIN_REFERRAL_CODE }, 'en')
-  check('events.blofin.desc en — GROON', enDesc.includes('GROON') && !enDesc.includes('Anbdht'), enDesc)
-  check('wallet.blofinRefCopied — GROON', t('wallet.blofinRefCopied', { code: BLOFIN_REFERRAL_CODE }).includes('GROON'))
-  const dictText = JSON.stringify([DICTIONARY.ko, DICTIONARY.en])
-  check('i18n 사전 — Anbdht 0', !/anbdht/i.test(dictText))
-
-  setLang('ko')
-  const koHtml = renderToStaticMarkup(
-    createElement(EventsScreen, {
-      hidden: false,
-      clientMode: 'web',
-      authed: true,
-      onGoWallet: () => {},
-      onGoPredict: () => {},
-      onBack: () => {},
-    }),
-  )
-  const koText = stripTags(koHtml)
-  check('렌더 — BloFin 카드 추천코드 GROON', koHtml.includes('src="./events/blofin-connect.webp"') && koText.includes('추천코드 GROON') && !/anbdht/i.test(koHtml))
-  check('렌더 — 페이백·% 문구 없음', !/페이백|캐시백|수수료|25\s*%|\d+\s*%/.test(koText))
-
-  setLang('en')
-  const enHtml = renderToStaticMarkup(
-    createElement(EventsScreen, {
-      hidden: false,
-      clientMode: 'web',
-      authed: false,
-      onGoWallet: () => {},
-      onGoPredict: () => {},
-      onBack: () => {},
-    }),
-  )
-  const enText = stripTags(enHtml)
-  check('렌더 en — GROON', enText.includes('GROON') && !/anbdht/i.test(enHtml) && !/cashback|payback|\d+\s*%/i.test(enText))
-  setLang('ko')
-}
-
-/* ------------------------------------------------------------ 3. 블로핀 연동 배너 */
-
-{
-  const banner = 'public/events/blofin-connect.webp'
-  check('public/events/blofin-connect.webp 존재', existsSync(banner))
-  if (existsSync(banner)) {
-    const buf = readFileSync(banner)
-    check('blofin-connect.webp — RIFF/WEBP 헤더', buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP')
-    let width = 0
-    let height = 0
-    if (buf.toString('ascii', 12, 16) === 'VP8 ' && buf[23] === 0x9d && buf[24] === 0x01 && buf[25] === 0x2a) {
-      width = buf.readUInt16LE(26) & 0x3fff
-      height = buf.readUInt16LE(28) & 0x3fff
-    }
-    eq('blofin-connect.webp — 1200×675', [width, height], [1200, 675])
-    const kb = buf.length / 1024
-    check(`blofin-connect.webp — 경량 WebP (실제 ${kb.toFixed(1)}KB)`, kb >= 10 && kb <= 120, kb)
-  }
-  check('public/events — webp 정확히 4장', readdirSync('public/events').filter((f) => f.endsWith('.webp')).length === 4)
-  const docsBanner = 'docs/events/blofin-connect.webp'
-  check('docs/events/blofin-connect.webp — 빌드 포함 · public 사본과 동일', existsSync(docsBanner) && readFileSync(docsBanner).equals(readFileSync(banner)))
-}
-
-/* ------------------------------------------------------------ 4. 버전 · 빌드 · 테스트 체인 */
+/* ------------------------------------------------------------ 4. 버전 */
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
   eq('package.json 0.19.2', pkg.version, '0.19.2')
   check('test 체인에 test:v191 포함', pkg.scripts.test.includes('test:v191'))
   check('test:v191 스크립트', pkg.scripts['test:v191']?.includes('tests/v191-groon-referral.test.ts') ?? false)
-  check('index.html — groon-version 0.19.2', read('index.html').includes('<meta name="groon-version" content="0.19.2" />'))
-  check('public/sw.js — 캐시 groon-v0.19.2', read('public/sw.js').includes("const CACHE = 'groon-v0.19.2'"))
-  check('public/manifest.json — version 0.19.2', read('public/manifest.json').includes('"version": "0.19.2"'))
+  check('index.html — 0.19.2', read('index.html').includes('content="0.19.2"'))
+  check('public/sw.js — groon-v0.19.2', read('public/sw.js').includes("const CACHE = 'groon-v0.19.2'"))
+  check('public/manifest.json — 0.19.2', read('public/manifest.json').includes('"version": "0.19.2"'))
   check('docs/index.html — 0.19.2', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.2"'))
   check('docs/sw.js — groon-v0.19.2', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.2'"))
-  check('docs/manifest.json — version 0.19.2', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.2"'))
-
+  check('docs/manifest.json — 0.19.2', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.2"'))
   if (existsSync('docs/assets')) {
     const assets = readdirSync('docs/assets')
     const builtJs = assets.find((name) => name.startsWith('index-') && name.endsWith('.js'))
     const js = builtJs ? read(`docs/assets/${builtJs}`) : ''
-    check('빌드 JS — GROON · partner.blofin.com/d/GROON', js.includes('GROON') && js.includes('https://partner.blofin.com/d/GROON'))
-    check('빌드 JS — Anbdht · blofin.cloud 링크 0', !/Anbdht/i.test(js) && !js.includes('blofin.cloud/register'))
+    check('빌드 JS — A97KvA · alphax 파트너 링크', js.includes('A97KvA') && js.includes('https://www.alphax.com/partner/A97KvA'))
+    check('빌드 JS — Anbdht · blofin.cloud · partner.blofin.com 없음', !/Anbdht/i.test(js) && !js.includes('blofin.cloud') && !js.includes('partner.blofin.com'))
   } else {
     check('docs/assets 존재', false)
   }
 }
 
 if (failures > 0) {
-  console.error(`\nv0.19.2 groon-referral: ${failures} of ${checks} checks FAILED`)
+  console.error(`\nv0.19.2 alphax referral: ${failures} of ${checks} checks FAILED`)
   process.exit(1)
 }
-console.log(`v0.19.2 groon-referral: ${checks} checks passed`)
+console.log(`v0.19.2 alphax referral: ${checks} checks passed`)

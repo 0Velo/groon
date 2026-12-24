@@ -122,7 +122,7 @@ function signal(partial: Partial<SignalItem> & Pick<SignalItem, 'id' | 'author'>
   check('SettingsScreen — 타인 비공개 안내 힌트', settings.includes('tradePrivacyHint'))
 
   const wallet = read('src/components/WalletScreen.tsx')
-  check('WalletScreen — v0.19.0 BloFin 공유 UI 복귀 · 숨김 상수 유지', wallet.includes('shareVerifiedTrade') && read('src/lib/privacy.ts').includes('TRADE_HIDDEN_SHARE_MESSAGE'))
+  check('WalletScreen — v0.18.0 BloFin 공유 UI 제거 · 숨김 상수 유지', !wallet.includes('shareVerifiedTrade') && read('src/lib/privacy.ts').includes('TRADE_HIDDEN_SHARE_MESSAGE'))
   const share = read('src/components/VerifiedShareSheet.tsx')
   check('VerifiedShareSheet — 숨김 중 공유 잠금 + 배너', share.includes('tradePrivacy.hidden') && share.includes('vshare-private'))
   check('RankingSheet — 숨김 유저 실체결 제외(이중 잠금)', read('src/components/RankingSheet.tsx').includes('filterSignalsForViewer'))
@@ -263,7 +263,7 @@ function signal(partial: Partial<SignalItem> & Pick<SignalItem, 'id' | 'author'>
   check('일시정지 — hidden', shouldPauseBloFinSync({ active: true, hidden: true }))
 
   const wallet = read('src/components/WalletScreen.tsx')
-  check('지갑 — v0.19.0 BloFin 실시간 동기화 UI 복귀', wallet.includes('applyLivePrices') && wallet.includes('bloFinPollIntervalMs') && wallet.includes('data-bfba-liq'))
+  check('지갑 — v0.18.0 BloFin 실시간 동기화 UI 제거', !wallet.includes('applyLivePrices') && !wallet.includes('bloFinPollIntervalMs') && !wallet.includes('data-bfba-liq'))
   check('실시간 PnL 모듈 유지 — applyLivePrices · useValueFlash · v122.css', read('src/lib/exchanges/livePnl.ts').includes('applyLivePrices') && read('src/hooks/useValueFlash.ts').includes('useValueFlash') && read('src/styles/v122.css').includes('.is-flash-up'))
   check('피드 실체결 카드 — 실시간 PnL 플래시', read('src/components/SignalCard.tsx').includes('useValueFlash(pnl)'))
 }
@@ -349,7 +349,7 @@ function signal(partial: Partial<SignalItem> & Pick<SignalItem, 'id' | 'author'>
   check('sw.js — 캐시 groon-v0.19.2', read('public/sw.js').includes("const CACHE = 'groon-v0.19.2'"))
   check('styles.css — v122.css import', read('src/styles.css').includes("@import './styles/v122.css'"))
   check('v122.css 실존', existsSync('src/styles/v122.css'))
-  check('App — liveActive 전달(v0.19.0 BloFin 폴링 복귀)', read('src/App.tsx').includes('liveActive='))
+  check('App — liveActive 제거(v0.18.0 BloFin 폴링 없음)', !read('src/App.tsx').includes('liveActive='))
 }
 
 if (failures > 0) {

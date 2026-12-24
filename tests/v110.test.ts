@@ -143,7 +143,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
 /* ------------------------------------------------------------ 3. UID 인증 규칙 */
 
 {
-  eq('거래소 목록 — v0.19.0 BloFin 단독', UID_EXCHANGES.map((e) => [e.id, e.label]), [['blofin', '블로핀(BloFin)']])
+  eq('거래소 목록 — v0.18.0 AlphaX 단독', UID_EXCHANGES.map((e) => [e.id, e.label]), [['alphax', 'AlphaX']])
   eq('UID 정규화 — 공백 제거', normalizeUid('  6114 3752015 '), '61143752015')
   eq('UID 유효 — 숫자', isValidUid('61143752015'), true)
   eq('UID 유효 — 영문/숫자/-/_', isValidUid('abc_123-XYZ'), true)
@@ -249,18 +249,18 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   const tabBlock = feed.slice(feed.indexOf('const FILTER_TABS'), feed.indexOf('const FILTER_TABS') + 500)
   check('피드 — 필터 순서 전체·타점·실체결·투표·채팅·팔로잉', ["전체", "타점", "실체결", "투표", "채팅", "팔로잉"].every((label) => tabBlock.includes(`label: '${label}'`)) && tabBlock.indexOf('실체결') < tabBlock.indexOf('투표'))
   check('피드 — 실체결 필터 isVerifiedTrade === true', feed.includes("filter === 'verified'") && feed.includes('item.isVerifiedTrade === true'))
-  check('피드 — BloFin 시트·미션 배너 진입점(v0.19.0 복귀)', feed.includes('<VerifiedShareSheet') && feed.includes('<BloFinConnectSheet') && feed.includes('<ExchangeMissionSheet') && feed.includes('liveExchanges()'))
+  check('피드 — BloFin 시트·미션 배너 진입점 제거(v0.18.0)', !feed.includes('<VerifiedShareSheet') && !feed.includes('<BloFinConnectSheet') && !feed.includes('<ExchangeMissionSheet') && !feed.includes('liveExchanges()'))
 
   const compose = readFileSync('src/components/ComposeSheet.tsx', 'utf8')
-  check('올리기 시트 — BloFin 실체결 항목(v0.19.0 복귀)', compose.includes('onVerifiedShare') && compose.includes('onBloFin') && compose.includes('onSignal') && compose.includes('onPoll'))
+  check('올리기 시트 — BloFin 실체결 항목 제거(v0.18.0)', !compose.includes('onVerifiedShare') && !compose.includes('onBloFin') && compose.includes('onSignal') && compose.includes('onPoll'))
 
   const wallet = readFileSync('src/components/WalletScreen.tsx', 'utf8')
-  check('지갑 — 실체결 공유·최근 체결 BloFin 카드(v0.19.0 복귀)', wallet.includes('data-bfba-share') && wallet.includes('blofinSnapshot'))
-  check('지갑 — BloFin 실잔고 카드 · 데모 진입(AlphaX 없음)', wallet.includes('data-bfba-card') && !wallet.includes('AlphaX') && wallet.includes('data-wallet-demo-entry'))
+  check('지갑 — 실체결 공유·최근 체결 BloFin 카드 제거(v0.18.0)', !wallet.includes('data-bfba-share') && !wallet.includes('blofinSnapshot'))
+  check('지갑 — AlphaX UID 인증 카드', wallet.includes('<AlphaXUidCard') && wallet.includes('data-wallet-demo-entry'))
 
   const rank = readFileSync('src/components/RankingSheet.tsx', 'utf8')
   check('랭킹 — 실체결 탭', rank.includes('data-rank-tab="verified"') && rank.includes('실체결') && rank.includes('buildVerifiedRanking') && rank.includes('isVerifiedSignal'))
-  check('랭킹 — 빈 상태 BloFin CTA(v0.19.0 복귀)', rank.includes('data-rank-verified-empty') && rank.includes('data-rank-verified-cta') && rank.includes('블로핀') && rank.includes('data-weekly-cta'))
+  check('랭킹 — 빈 상태(블로핀 CTA 제거 · v0.18.0)', rank.includes('data-rank-verified-empty') && !rank.includes('블로핀') && !rank.includes('data-rank-verified-cta'))
 
   const uidSheet = readFileSync('src/components/UidVerificationSheet.tsx', 'utf8')
   check('UID 시트 — 거래소 선택·UID 입력·인증 신청', uidSheet.includes('UID_EXCHANGES') && uidSheet.includes('data-uid-input') && uidSheet.includes('인증 신청') && uidSheet.includes('data-uid-submit'))
@@ -274,28 +274,28 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   check('어드민 — UID 인증 대기 목록·승인/거절', admin.includes('UID 인증 대기') && admin.includes('data-admin-uid-approve') && admin.includes('data-admin-uid-reject') && admin.includes('reviewUidVerification'))
 
   const settings = readFileSync('src/components/SettingsScreen.tsx', 'utf8')
-  check('설정 — BloFin 연동·UID 행(v0.19.0 복귀)', settings.includes('data-uid-entry') && settings.includes('<UidVerificationSheet') && settings.includes('data-bf-entry'))
+  check('설정 — BloFin 연동·UID 행 제거(v0.18.0)', !settings.includes('data-uid-entry') && !settings.includes('<UidVerificationSheet'))
 
   const mission = readFileSync('src/components/ExchangeMissionSheet.tsx', 'utf8')
   check('거래소 미션 — 앱 내 UID 인증 신청', mission.includes('data-exm-uid') && mission.includes('UID 인증 신청') && mission.includes('<UidVerificationSheet'))
 }
 
 {
-  // v0.19.0 — BloFin 전면 복귀 (AlphaX UI 제거)
+  // v0.18.0 — 유저 화면에서 BloFin 진입점 제거 · AlphaX UID 카드로 전환
   const wallet2 = readFileSync('src/components/WalletScreen.tsx', 'utf8')
-  check('지갑 — BloFin 카드 · 데모 진입(AlphaX 없음)', wallet2.includes('data-bfba-card') && !wallet2.includes('AlphaX') && wallet2.includes('data-wallet-demo-entry'))
+  check('지갑 — BloFin 카드 제거 · AlphaX UID 카드', !wallet2.includes('data-bfba-card') && wallet2.includes('AlphaXUidCard') && wallet2.includes('data-wallet-demo-entry'))
   const settings2 = readFileSync('src/components/SettingsScreen.tsx', 'utf8')
-  check('설정 — BloFin API 연동·UID 행(v0.19.0 복귀)', settings2.includes('data-bf-entry') && settings2.includes('data-uid-entry') && settings2.includes('BloFinConnectSheet'))
+  check('설정 — BloFin API 연동·UID 행 제거', !settings2.includes('data-bf-entry') && !settings2.includes('data-uid-entry') && !settings2.includes('BloFinConnectSheet'))
   const feed2 = readFileSync('src/components/FeedScreen.tsx', 'utf8')
-  check('피드 — BloFin 미션 배너·연동 시트(v0.19.0 복귀)', feed2.includes('liveExchanges()') && feed2.includes('BloFinConnectSheet') && feed2.includes('VerifiedShareSheet'))
+  check('피드 — BloFin 미션 배너·연동 시트 제거', !feed2.includes('liveExchanges()') && !feed2.includes('BloFinConnectSheet') && !feed2.includes('VerifiedShareSheet'))
   const compose2 = readFileSync('src/components/ComposeSheet.tsx', 'utf8')
-  check('올리기 시트 — BloFin 실체결 항목(v0.19.0 복귀)', compose2.includes('onBloFin') && compose2.includes('onVerifiedShare'))
+  check('올리기 시트 — BloFin 실체결 항목 제거', !compose2.includes('onBloFin') && !compose2.includes('onVerifiedShare'))
   const mission = readFileSync('src/lib/exchangeMission.ts', 'utf8')
   check('미션 — BloFin 단독 설정 유지(라이브러리 보존)', mission.includes("EXCHANGES: ExchangeConfig[] = [BLOFIN]") && mission.includes("id: 'blofin'"))
   const uid = readFileSync('src/components/UidVerificationSheet.tsx', 'utf8')
-  check('UID 시트 — BloFin 단독 안내', uid.includes('UID_EXCHANGES') && !/알파엑스|alphax/i.test(uid))
-  const referral = readFileSync('src/lib/exchanges/blofinReferral.ts', 'utf8')
-  check('BloFin 추천코드 — GROON · partner.blofin.com 링크', referral.includes("BLOFIN_REFERRAL_CODE = 'GROON'") && referral.includes('https://partner.blofin.com/d/GROON'))
+  check('UID 시트 — 레거시 파일 보존(BloFin 단독 안내)', uid.includes('UID_EXCHANGES') && !/알파엑스|alphax/i.test(uid))
+  const alpha = readFileSync('src/lib/alphax.ts', 'utf8')
+  check('AlphaX 상수 — A97KvA 링크 · 페이백 % 문구 없음', alpha.includes('https://www.alphax.com/partner/A97KvA') && alpha.includes("A97KvA") && !alpha.includes('25%'))
 }
 
 /* ------------------------------------------------------------ 8. CSS · 버전 */

@@ -417,3 +417,79 @@
 .announce-admin-row .announce-chip-row {
   margin-top: 8px;
 }
+
+/* ---------------------------------------------------------------- AlphaX UID 카드 — 추천코드 복사 (v0.19.2) */
+
+.ax-signup-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 12px;
+  min-width: 0;
+}
+
+.ax-signup-row .ax-signup {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  margin-top: 0;
+}
+
+.ax-copy {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 10px;
+  border: 1px solid #0d0d0d;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #0d0d0d;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ax-copy:active {
+  background: #f5f5f7;
+}
+
+.ax-copy svg {
+  flex: none;
+}
+
+/* ---------------------------------------------------------------- 피드·채팅 행 구분선 제거 (v0.19.2)
+ *
+ * 유저 게시글(채팅·타점·투표) 사이의 가로 헤어라인을 걷어내고
+ * 자연스러운 여백만으로 구분한다. 시트·헤더·탭바의 구조 선은 유지한다.
+ */
+
+.feed-list > .chat-row,
+.feed-list > .chat-row.is-grouped,
+.feed-list > .signal-card,
+.feed-list > .poll-card,
+.feed-list > .poll-card.post,
+.feed-list > .close-card-wrap,
+.feed-list .close-card {
+  border-top: none;
+  border-bottom: none;
+}
+
+.feed-list > .chat-row {
+  padding-top: 13px;
+  padding-bottom: 11px;
+}
+
+.feed-list > .chat-row.is-grouped {
+  padding-top: 4px;
+  padding-bottom: 11px;
+}
+
+.feed-list > .signal-card,
+.feed-list > .poll-card {
+  padding-top: 14px;
+  padding-bottom: 12px;
+}

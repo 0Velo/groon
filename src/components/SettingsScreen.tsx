@@ -9,21 +9,17 @@ import { isSupabaseConfigured } from '../lib/supabase'
 import { MAX_VISIBLE_TIMEFRAMES, MIN_VISIBLE_TIMEFRAMES, TIMEFRAMES } from '../lib/symbols'
 import type { TimeframeKey } from '../lib/types'
 import type { ClientMode } from '../lib/clientMode'
-import { connectionStatusLabel, loadExchangeConnections, type ExchangeConnection } from '../lib/exchanges/blofinConnection'
-import { loadMyUidVerifications, uidVerificationSummary } from '../lib/uidVerification'
 import { tradePrivacyHint } from '../lib/privacy'
 import { pushToast } from '../lib/toast'
 import { useTradePrivacy } from '../hooks/useTradePrivacy'
 import { ProfileBadge } from './ProfileBadge'
 import { Avatar } from './Avatar'
 import { Toggle } from './Toggle'
-import { BloFinConnectSheet } from './BloFinConnectSheet'
 import { InstallGuideSheet } from './InstallGuideSheet'
 import { PwaBonusSheet } from './PwaBonusSheet'
 import { formatPwaBonusPoints, pwaBonusEventCopy } from '../lib/pwaBonus'
 import { timeframeLabel, useI18n } from '../lib/i18n'
 import { readChartMode, writeChartMode, type ChartMode } from '../lib/chartMode'
-import { UidVerificationSheet } from './UidVerificationSheet'
 
 /* v0.16.7 i18n — 한국어 원문은 src/lib/i18n.ts 사전에 그대로 보존한다.
  * 이전 리터럴(기존 테스트 추적용): 내 프로필 보기 · 프로필 수정 · 어드민 패널 (회원·피드 전체) ·
@@ -69,11 +65,11 @@ interface SettingsScreenProps {
  * Groon v0.10.4 — 설정 탭 (계정·앱 관리 전용, 지갑 탭과 분리).
  *   ① 내 프로필 · 디스코드 로그인/로그아웃 · 운영자 패널
  *   ② 웹 푸시 알림 설정
- *   ③ BloFin API 연동 관리 · 거래소 UID 인증 (v0.19.0 복귀)
- *   ④ 프라이버시 — 내 실체결 내역 숨기기
- *   ⑤ 홈 화면 추가 안내 (일반 웹 `'web'` 모드에서만)
- *   ⑥ 화면·차트 표시 설정
- *   ⑦ 앱 버전(v0.19.0) · 캐시 삭제
+ *   ③ 프라이버시 — 내 실체결 내역 숨기기
+ *   ④ 홈 화면 추가 안내 (일반 웹 `'web'` 모드에서만)
+ *   (v0.18.0 — BloFin API 연동·UID 인증 행은 지갑 탭 AlphaX UID 카드로 이동)
+ *   ⑤ 화면·차트 표시 설정
+ *   ⑥ 앱 버전(v0.10.4) · 캐시 삭제
  */
 export function SettingsScreen({
   variant,
@@ -99,11 +95,7 @@ export function SettingsScreen({
   const { t, lang, setLang } = useI18n()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [testing, setTesting] = useState(false)
-  const [blofinOpen, setBlofinOpen] = useState(false)
-  const [blofinConn, setBlofinConn] = useState<ExchangeConnection | null>(null)
   const [guideOpen, setGuideOpen] = useState(false)
-  const [uidOpen, setUidOpen] = useState(false)
-  const [uidSummary, setUidSummary] = useState('')
   const [chartMode, setChartMode] = useState<ChartMode>(() => readChartMode())
   const changeChartMode = (next: ChartMode) => {
     setChartMode(next)
@@ -111,42 +103,6 @@ export function SettingsScreen({
     if (settings.haptics) haptic()
     if (settings.sound) tone('tap')
   }
-  const discordId = session?.discordId ?? null
-
-  useEffect(() => {
-    if (variant === 'pane' && hidden) return
-    if (!discordId) {
-      setBlofinConn(null)
-      return
-    }
-    let alive = true
-    void loadExchangeConnections().then((list) => {
-      if (!alive) return
-      setBlofinConn(list.find((item) => item.exchange === 'blofin') ?? null)
-    })
-    return () => {
-      alive = false
-    }
-  }, [variant, hidden, discordId])
-
-  useEffect(() => {
-    if (variant === 'pane' && hidden) return
-    if (!discordId) {
-      setUidSummary('')
-      return
-    }
-    let alive = true
-    void loadMyUidVerifications(discordId).then((list) => {
-      if (!alive) return
-      const verified = list.find((item) => item.status === 'verified')
-      const pending = list.find((item) => item.status === 'pending')
-      const picked = verified ?? pending ?? list[0] ?? null
-      setUidSummary(picked ? uidVerificationSummary(picked, lang) : '')
-    })
-    return () => {
-      alive = false
-    }
-  }, [variant, hidden, discordId, uidOpen, lang])
   // v0.12.2 — 내 실체결 내역 숨기기 (서버 profiles.hide_verified_trades · 즉시 저장)
   const tradePrivacy = useTradePrivacy(session ? session.discordId ?? session.email : null)
 
@@ -416,42 +372,6 @@ export function SettingsScreen({
           </button>
         </SettingsSection>
 
-        {/* ③ 블로핀 API 연동 관리 · 거래소 UID 인증 (v0.19.0 복귀) */}
-        <SettingsSection title={t('set.sectionIntegrations')}>
-          <button
-            type="button"
-            className="settings-row settings-row--link"
-            data-bf-entry
-            onClick={() => setBlofinOpen(true)}
-            aria-label={t('set.blofinEntryAria')}
-          >
-            <span className="settings-row-text">
-              <span className="settings-row-label">{t('set.blofinEntry')}</span>
-              <span className="settings-row-hint">
-                {t('set.blofinEntryHint', {
-                  status: discordId ? connectionStatusLabel(blofinConn, lang) : t('set.blofinUnlinked'),
-                })}
-              </span>
-            </span>
-            <ChevronRight size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="settings-row settings-row--link"
-            data-uid-entry
-            onClick={() => setUidOpen(true)}
-            aria-label={t('set.uidEntryAria')}
-          >
-            <span className="settings-row-text">
-              <span className="settings-row-label">{t('set.uidEntry')}</span>
-              <span className="settings-row-hint" data-settings-uid-hint>
-                {isMember ? t('set.uidMember') : uidSummary || t('wallet.uidNone')}
-              </span>
-            </span>
-            <ChevronRight size={16} strokeWidth={1.8} className="settings-row-chev" aria-hidden="true" />
-          </button>
-        </SettingsSection>
-
         {/* ③-1 v0.12.2 — 프라이버시: 내 실체결 내역 숨기기 (DB·UI 이중 잠금) */}
         <SettingsSection title={t('set.sectionPrivacy')}>
           <ToggleRow
@@ -623,21 +543,6 @@ export function SettingsScreen({
 
       {webMode && session ? <PwaBonusSheet open={guideOpen} onClose={() => setGuideOpen(false)} /> : null}
       {webMode && !session ? <InstallGuideSheet open={guideOpen} onClose={() => setGuideOpen(false)} /> : null}
-
-      <BloFinConnectSheet
-        open={blofinOpen}
-        onClose={() => setBlofinOpen(false)}
-        authed={!!session}
-        onRequireLogin={onOpenAuth}
-        onConnectionChange={setBlofinConn}
-      />
-      <UidVerificationSheet
-        open={uidOpen}
-        onClose={() => setUidOpen(false)}
-        session={session}
-        isMember={isMember}
-        onRequireLogin={onOpenAuth}
-      />
 
       {confirmOpen ? (
         <div className="confirm-root">

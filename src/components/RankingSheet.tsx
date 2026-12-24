@@ -55,11 +55,9 @@ interface RankingSheetProps {
   onToggleFollow: (author: string) => void
   onClose: () => void
   onOpenProfile?: (target: ProfileTarget) => void
-  /** 실체결 랭킹 빈 상태 CTA — 블로핀 연동 시트 열기 (v0.11.0 → v0.19.0 복귀). */
-  onOpenBloFin?: () => void
 }
 
-export function RankingSheet({ open, items, name, follows, onToggleFollow, onClose, onOpenProfile, onOpenBloFin }: RankingSheetProps) {
+export function RankingSheet({ open, items, name, follows, onToggleFollow, onClose, onOpenProfile }: RankingSheetProps) {
   const { prices, ensureTicker } = useMarket()
   const [rankKind, setRankKind] = useState<RankKind>('signals')
   const [period, setPeriod] = useState<Period>('all')
@@ -333,18 +331,13 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
           {loading && weeklyRows.length === 0 ? (
             <p className="comments-empty">불러오는 중…</p>
           ) : weeklyRows.length === 0 ? (
-            <>
-              <EmptyState
-                className="rank-empty"
-                icon={<Crown size={22} strokeWidth={EMPTY_ICON_STROKE} />}
-                title="이번 주 실체결 수익왕이 아직 없어요"
-                hint="최근 7일(KST) 동안 블로핀 실체결 타점을 공유하면 여기서 주간 1~3위가 가려져요."
-                data-weekly-empty
-              />
-              <button type="button" className="rank-cta" data-weekly-cta onClick={() => onOpenBloFin?.()}>
-                실체결 연동하고 도전하기
-              </button>
-            </>
+            <EmptyState
+              className="rank-empty"
+              icon={<Crown size={22} strokeWidth={EMPTY_ICON_STROKE} />}
+              title="이번 주 실체결 수익왕이 아직 없어요"
+              hint="최근 7일(KST) 동안 실체결 타점을 공유하면 여기서 주간 1~3위가 가려져요."
+              data-weekly-empty
+            />
           ) : (
             <>
               <div className="wk-kings" data-weekly-list>
@@ -370,7 +363,7 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
                 ))}
               </div>
               <p className="rank-note">
-                주간 실체결 수익왕은 최근 7일(KST) 동안 블로핀에서 서버로 검증된 실체결 타점(exchange_fill_id 있음)만 집계해요. 점수는 누적 실거래 수익률(ROI) 합산이고 진행 중 타점은 현재가 기준, 실체결 숨김 설정 유저는 제외됩니다.
+                주간 실체결 수익왕은 최근 7일(KST) 동안 서버로 검증된 실체결 타점(exchange_fill_id 있음)만 집계해요. 점수는 누적 실거래 수익률(ROI) 합산이고 진행 중 타점은 현재가 기준, 실체결 숨김 설정 유저는 제외됩니다.
               </p>
             </>
           )}
@@ -387,18 +380,13 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
           {loading && verifiedRows.length === 0 ? (
             <p className="comments-empty">불러오는 중…</p>
           ) : verifiedRows.length === 0 ? (
-            <>
-              <EmptyState
-                className="rank-empty"
-                icon={<ShieldCheck size={22} strokeWidth={EMPTY_ICON_STROKE} />}
-                title="아직 실체결 기록이 없어요"
-                hint="블로핀 실제 포지션·체결을 1탭으로 공유하면 여기에 진짜 수익률 랭킹이 쌓여요."
-                data-rank-verified-empty
-              />
-              <button type="button" className="rank-cta" data-rank-verified-cta onClick={() => onOpenBloFin?.()}>
-                블로핀 연동하고 실체결 랭킹 도전
-              </button>
-            </>
+            <EmptyState
+              className="rank-empty"
+              icon={<ShieldCheck size={22} strokeWidth={EMPTY_ICON_STROKE} />}
+              title="아직 실체결 기록이 없어요"
+              hint="실체결 타점이 공유되면 여기에 실제 수익률 랭킹이 쌓여요."
+              data-rank-verified-empty
+            />
           ) : (
             <>
               <div className="rank-list" data-rank-verified-list>
@@ -458,7 +446,7 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
                   )
                 })}
               </div>
-              <p className="rank-note">실체결 랭킹은 블로핀에서 서버로 검증된 실제 체결 타점만 집계해요. 점수는 타점별 실거래 수익률(ROI) 합산이고 진행 중 타점은 현재가 기준입니다.</p>
+              <p className="rank-note">실체결 랭킹은 서버로 검증된 실제 체결 타점만 집계해요. 점수는 타점별 실거래 수익률(ROI) 합산이고 진행 중 타점은 현재가 기준입니다.</p>
             </>
           )}
         </>

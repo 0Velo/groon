@@ -16,7 +16,6 @@ import {
   type UidVerification,
 } from '../lib/uidVerification'
 import { Sheet } from './Sheet'
-import { BloFinAffiliateDashboard } from './BloFinAffiliateDashboard'
 import { AnnouncementEditorSheet } from './AnnouncementEditorSheet'
 import type { AnnouncementsState } from '../hooks/useAnnouncements'
 import type { Announcement } from '../lib/announcements'
@@ -27,7 +26,7 @@ interface AdminPanelProps {
   items: FeedItem[]
   onClose: () => void
   onDeleteItem: (id: string) => void
-  /** 운영자 세션에서만 true — 내 실적 대시보드(BloFin) 노출 게이트 (v0.19.0 복귀). */
+  /** 운영자 세션에서만 true */
   isAdmin?: boolean
   /** v0.19.2 — 관리자 전용 공지 상태·조작 (App 의 useAnnouncements). */
   announcements?: AnnouncementsState
@@ -58,7 +57,7 @@ function itemLabel(item: FeedItem): string {
  * email; member emails are additionally protected by RLS (admin-only
  * SELECT on profiles), so non-admins cannot read them via the API.
  */
-export function AdminPanel({ open, items, onClose, onDeleteItem, isAdmin = false, announcements, onToast }: AdminPanelProps) {
+export function AdminPanel({ open, items, onClose, onDeleteItem, announcements, onToast }: AdminPanelProps) {
   const { t, lang } = useI18n()
   const [members, setMembers] = useState<MemberProfile[]>([])
   // v0.19.2 — 공지 관리(작성/수정/토글/삭제)
@@ -161,11 +160,6 @@ export function AdminPanel({ open, items, onClose, onDeleteItem, isAdmin = false
   return (
     <>
     <Sheet open={open} title="어드민" tone="black" layer={60} onClose={onClose}>
-      {/* v0.19.0 — 운영자 전용 `내 실적 대시보드` (BloFin 어필리에이트 GROON) 복귀 */}
-      <div className="settings-section" data-admin-affiliate-section>
-        <BloFinAffiliateDashboard isAdmin={isAdmin} />
-      </div>
-
       {/* v0.19.2 — 관리자 전용 공지 관리 */}
       <div className="settings-section" data-admin-announce-section>
         <div className="settings-section-head">
@@ -274,6 +268,8 @@ export function AdminPanel({ open, items, onClose, onDeleteItem, isAdmin = false
         </div>
         <p className="sheet-hint">{t('announce.adminHint')}</p>
       </div>
+
+      {/* v0.18.0 — BloFin 실적 대시보드 제거 (BloFin UI 일괄 제거). UID 인증 대기 목록은 유지. */}
       <div className="settings-section">
         <h2 className="settings-section-title">현황</h2>
         <div className="settings-group">

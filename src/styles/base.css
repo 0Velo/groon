@@ -95,7 +95,7 @@ input {
   font: inherit;
 }
 
-/* v0.8.7 — 앵커도 상속 색만 쓴다(설정의 BITBACK 행이 브라우저 기본 파랑으로 뜨던 것). */
+/* v0.8.7 — 앵커도 상속 색만 쓴다(설정의 BITBACK·AlphaX 행이 브라우저 기본 파랑으로 뜨던 것). */
 a {
   color: inherit;
   text-decoration: none;

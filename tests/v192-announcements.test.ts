@@ -331,7 +331,7 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
   check('AdminPanel — 공지 관리 섹션', admin.includes('data-admin-announce-section') && admin.includes('data-admin-announce-row'))
   check('AdminPanel — 작성·수정·삭제·토글', admin.includes('data-admin-announce-create') && admin.includes('data-admin-announce-edit') && admin.includes('data-admin-announce-delete') && admin.includes('data-admin-announce-toggle="pinned"') && admin.includes('data-admin-announce-toggle="banner"') && admin.includes('data-admin-announce-toggle="active"'))
   check('AdminPanel — 에디터 시트', admin.includes('<AnnouncementEditorSheet'))
-  check('AdminPanel — 기존 BloFin 대시보드·UID 섹션 유지', admin.includes('data-admin-affiliate-section') && admin.includes('data-admin-uid-section') && admin.includes('BloFinAffiliateDashboard'))
+  check('AdminPanel — UID 심사 섹션 유지 · BloFin 대시보드 없음', admin.includes('data-admin-uid-section') && !admin.includes('data-admin-affiliate-section') && !admin.includes('BloFinAffiliateDashboard'))
 
   const hook = read('src/hooks/useAnnouncements.ts')
   check('Hook — Realtime 구독', hook.includes("postgres_changes") && hook.includes("table: 'announcements'"))
@@ -361,8 +361,17 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
     ['chat', 'predict', 'chart', 'events', 'wallet', 'settings'],
   )
   check('기존 i18n 탭 라벨 유지', t('tab.feed', undefined, 'ko') === '피드' && t('tab.events', undefined, 'ko') === '이벤트' && t('tab.events', undefined, 'en') === 'Events')
-  check('v0.19.1 GROON 추천코드 유지', read('src/lib/exchanges/blofinReferral.ts').includes("'GROON'") && read('src/lib/exchanges/blofinReferral.ts').includes("'https://partner.blofin.com/d/GROON'"))
+  check('v0.19.2 AlphaX 추천코드 유지', read('src/lib/alphax.ts').includes("'A97KvA'") && read('src/lib/alphax.ts').includes("'https://www.alphax.com/partner/A97KvA'"))
   check('공지 시드 · 앱에 페이백 % 문구 없음', !/페이백|캐시백|\d+\s*%/.test(read('supabase/v192_announcements.sql') + read('src/lib/announcements.ts') + read('src/components/AnnouncementSheet.tsx')))
+}
+
+/* ------------------------------------------------------------ 6b. 피드 구분선 제거 */
+
+{
+  const css = read('src/styles/v192.css')
+  const rowBlock = css.slice(css.indexOf('.feed-list > .chat-row'), css.indexOf('.feed-list > .signal-card,') + 200)
+  check('v0.19.2 CSS — 피드 행 구분선 제거 규칙', css.includes('.feed-list > .chat-row') && css.includes('.feed-list > .signal-card') && css.includes('.feed-list > .poll-card') && /border-bottom:\s*none;/.test(rowBlock))
+  check('v0.19.2 CSS — 채팅 행 여백 유지(가독성)', /\.feed-list > \.chat-row \{[^}]*padding-top:\s*13px[^}]*padding-bottom:\s*11px/s.test(css))
 }
 
 /* ------------------------------------------------------------ 7. 버전 · 빌드 */
@@ -383,7 +392,7 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
     const assets = readdirSync('docs/assets')
     const builtJs = assets.find((name) => name.startsWith('index-') && name.endsWith('.js'))
     const js = builtJs ? read(`docs/assets/${builtJs}`) : ''
-    check('빌드 JS — 공지 기능 포함', js.includes('announcement-banner') && js.includes('data-announce-detail') && js.includes('data-announce-create') && js.includes('https://partner.blofin.com/d/GROON'))
+    check('빌드 JS — 공지 기능 포함', js.includes('announcement-banner') && js.includes('data-announce-detail') && js.includes('data-announce-create') && js.includes('https://www.alphax.com/partner/A97KvA'))
   } else {
     check('docs/assets 존재', false)
   }

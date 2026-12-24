@@ -321,8 +321,8 @@ function versionTests(): void {
   check('test:v165 — tests/v165-pwa-install.test.ts', pkg.scripts['test:v165']?.includes('tests/v165-pwa-install.test.ts') ?? false)
   check('public/sw.js — 캐시 groon-v0.19.2', read('public/sw.js').includes("const CACHE = 'groon-v0.19.2'"))
   check('docs/sw.js — 캐시 groon-v0.19.2', read('docs/sw.js').includes("const CACHE = 'groon-v0.19.2'"))
-  check('index.html — groon-version 0.19.0', read('index.html').includes('<meta name="groon-version" content="0.19.2" />'))
-  check('manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.2"'))
+  check('index.html — groon-version 0.19.2', read('index.html').includes('<meta name="groon-version" content="0.19.2" />'))
+  check('manifest.json — version 0.19.2', read('public/manifest.json').includes('"version": "0.19.2"'))
 }
 
 async function main(): Promise<void> {
@@ -339,7 +339,7 @@ async function main(): Promise<void> {
     console.error(`\n${failures} of ${checks} checks failed`)
     process.exit(1)
   }
-  console.log(`v0.19.0 pwa install bonus: ${checks} checks passed`)
+  console.log(`v0.19.2 pwa install bonus: ${checks} checks passed`)
 }
 
 void main()

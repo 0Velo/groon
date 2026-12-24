@@ -45,7 +45,6 @@ import {
   isBloFinOAuthConfigured,
   startBloFinOAuth,
 } from '../lib/exchanges/blofinOAuth'
-import { BLOFIN_REFERRAL_CODE, BLOFIN_REFERRAL_URL } from '../lib/exchanges/blofinReferral'
 
 interface BloFinConnectSheetProps {
   open: boolean
@@ -511,20 +510,6 @@ export function BloFinConnectSheet({
               <span className={cn('bf-chip', `is-${state}`)} data-bf-status>
                 {statusLabel}
               </span>
-            </div>
-
-            {/* v0.19.1 — BloFin 추천코드 GROON · 가입 링크 단일 상수 */}
-            <div className="bf-ref" data-bf-referral>
-              <div className="bf-ref-info">
-                <span>추천코드</span>
-                <b className="num" data-bf-referral-code>
-                  {BLOFIN_REFERRAL_CODE}
-                </b>
-              </div>
-              <a className="bf-ref-link" data-bf-referral-link href={BLOFIN_REFERRAL_URL} target="_blank" rel="noopener noreferrer">
-                BloFin 가입하기
-                <ChevronRight size={13} strokeWidth={2.4} aria-hidden="true" />
-              </a>
             </div>
 
             <label className="bf-field" htmlFor="bf-api-key">

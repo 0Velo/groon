@@ -206,11 +206,12 @@ function eq(name: string, actual: unknown, expected: unknown): void {
 
 {
   const wallet = readFileSync('src/components/WalletScreen.tsx', 'utf8')
-  check('지갑 — v0.19.0 BloFin 실잔고 카드 · AlphaX 카드 없음', wallet.includes('data-bfba-card') && wallet.includes('<BloFinConnectSheet') && wallet.includes('bloFinPollIntervalMs') && !wallet.includes('AlphaX'))
+  check('지갑 — v0.18.0 AlphaX UID 인증 카드 배치', wallet.includes('<AlphaXUidCard'))
+  check('지갑 — BloFin 실잔고 카드·1클릭 연결 제거', !wallet.includes('data-bfba-card') && !wallet.includes('BloFinConnectSheet') && !wallet.includes('bloFinPollIntervalMs'))
   check('지갑 — Groon 포인트', wallet.includes('내 Groon 포인트') && wallet.includes('wallet.points'))
   check('지갑 — 최근 내역', wallet.includes('최근 내역') && wallet.includes('historyRows'))
   check('지갑 — 오늘의 미션', wallet.includes('오늘의 미션') && wallet.includes('DAILY_MISSIONS'))
-  check('지갑 — BloFin 거래소 미션 카드(v0.19.0 복귀)', wallet.includes('ExchangeMissionSheet') && wallet.includes('data-wallet-exchange-mission'))
+  check('지갑 — BloFin 거래소 미션 카드 제거', !wallet.includes('ExchangeMissionSheet'))
   check('v0.17 지갑 — 환전하기 알약이 PayoutSheet(requestPayout) 를 연다(시안 v2)', wallet.includes("t('v170.exchange')") && wallet.includes('<PayoutSheet') && wallet.includes('requestPayout('))
   check('지갑 — SOL 환율 표시 제거', !wallet.includes('solFromPoints') && !wallet.includes('useSolQuote') && !wallet.includes('exchange-btn'))
   check('지갑 — 판 이름 data 속성', wallet.includes('data-wallet-pane') && wallet.includes('data-wallet-demo-entry'))
@@ -220,7 +221,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   const settings = readFileSync('src/components/SettingsScreen.tsx', 'utf8')
   check('설정 — 프로필·로그인/로그아웃', settings.includes('내 프로필 보기') && settings.includes('로그아웃') && settings.includes('디스코드로 로그인'))
   check('설정 — 알림 설정', settings.includes('전체 알림') && settings.includes('테스트 알림'))
-  check('설정 — BloFin API 연동·UID 인증 행(v0.19.0 복귀)', settings.includes('data-bf-entry') && settings.includes('data-uid-entry') && settings.includes('<BloFinConnectSheet') && settings.includes('<UidVerificationSheet'))
+  check('설정 — BloFin API 연동·UID 인증 행 제거(v0.18.0)', !settings.includes('data-bf-entry') && !settings.includes('data-uid-entry') && !settings.includes('<BloFinConnectSheet'))
   check('설정 — 홈 화면 추가 안내(웹 모드 시)', settings.includes("clientMode === 'web'") && settings.includes('홈 화면에 추가 안내') && settings.includes('<InstallGuideSheet'))
   check('설정 — 운영자 패널', settings.includes('어드민 패널') && settings.includes('onOpenAdmin'))
   check('설정 — 앱 버전', settings.includes('APP_VERSION') && settings.includes('data-settings-version'))
@@ -231,12 +232,12 @@ function eq(name: string, actual: unknown, expected: unknown): void {
 {
   const tabbar = readFileSync('src/components/TabBar.tsx', 'utf8')
   eq(
-    '탭바 — 6개 라벨 순서 (v0.19.0 이벤트 탭 추가)',
+    '탭바 — 6개 라벨 순서 (v0.19.2 이벤트 탭 추가)',
     [...tabbar.matchAll(/label:\s*'([^']+)'/g)].map((m) => m[1]),
     ['피드', '예측', '차트', '이벤트', '지갑', '설정'],
   )
   eq(
-    '탭바 — 6개 key 순서 (v0.19.0 이벤트 탭 추가)',
+    '탭바 — 6개 key 순서 (v0.19.2 이벤트 탭 추가)',
     [...tabbar.matchAll(/key:\s*'([^']+)'/g)].map((m) => m[1]),
     ['chat', 'predict', 'chart', 'events', 'wallet', 'settings'],
   )

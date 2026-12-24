@@ -1,4 +1,4 @@
-/* Groon v0.19.0 — 📈 차트 탭 [쉬운 | 프로] 모드 토글 + Lighter 완전 제거
+/* Groon v0.19.2 — 📈 차트 탭 [쉬운 | 프로] 모드 토글 + Lighter 완전 제거
  *
  *  ① chartMode.ts: localStorage 키(tcapp.chartMode.v1) · 신규 기본 'easy' · 쉬운 기간 3종(1h/1d/1w) ·
  *     0원 규칙 기반 1줄 요약 · 톤
@@ -359,10 +359,10 @@ function orderFlowTests(): void {
 
   const wallet = read('src/components/WalletScreen.tsx')
   check('WalletScreen — Lighter 카드/시트 제거', !/lighter|walletconnect/i.test(wallet))
-  check('WalletScreen — BloFin 잔고 카드·데모 진입(v0.19.0 복귀 · AlphaX 없음)', wallet.includes('data-bfba-card') && wallet.includes('BloFinConnectSheet') && wallet.includes('data-wallet-demo-entry') && !wallet.includes('AlphaX'))
+  check('WalletScreen — BloFin 잔고 카드 제거 · 데모·AlphaX 카드 유지(v0.18.0)', !wallet.includes('data-bfba-card') && !wallet.includes('BloFinConnectSheet') && wallet.includes('data-wallet-demo-entry') && wallet.includes('AlphaXUidCard'))
   const settings = read('src/components/SettingsScreen.tsx')
   check('SettingsScreen — Lighter 빌더 연동 행 제거', !/lighter|walletconnect/i.test(settings))
-  check('SettingsScreen — BloFin 연동·UID 인증 행(v0.19.0 복귀)', settings.includes('data-bf-entry') && settings.includes('data-uid-entry') && settings.includes('BloFinConnectSheet'))
+  check('SettingsScreen — BloFin 연동·UID 인증 행 제거(v0.18.0)', !settings.includes('data-bf-entry') && !settings.includes('data-uid-entry') && !settings.includes('BloFinConnectSheet'))
 
   const stylesEntry = read('src/styles.css')
   check('styles.css — v150/v160/v162.css import 제거', !stylesEntry.includes('v150.css') && !stylesEntry.includes('v160.css') && !stylesEntry.includes('v162.css'))
@@ -453,9 +453,9 @@ function versionTests(): void {
   check('test:v166 — tests/v166-chart-mode.test.ts', pkg.scripts['test:v166']?.includes('tests/v166-chart-mode.test.ts') ?? false)
   check('public/sw.js — 캐시 groon-v0.19.2', read('public/sw.js').includes("const CACHE = 'groon-v0.19.2'"))
   check('docs/sw.js — 캐시 groon-v0.19.2', read('docs/sw.js').includes("const CACHE = 'groon-v0.19.2'"))
-  check('index.html — groon-version 0.19.0', read('index.html').includes('<meta name="groon-version" content="0.19.2" />'))
-  check('manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.2"'))
-  check('docs/index.html — groon-version 0.19.0 (빌드 산출물)', read('docs/index.html').includes('content="0.19.2"'))
+  check('index.html — groon-version 0.19.2', read('index.html').includes('<meta name="groon-version" content="0.19.2" />'))
+  check('manifest.json — version 0.19.2', read('public/manifest.json').includes('"version": "0.19.2"'))
+  check('docs/index.html — groon-version 0.19.2 (빌드 산출물)', read('docs/index.html').includes('content="0.19.2"'))
 }
 
 function main(): void {
@@ -472,7 +472,7 @@ function main(): void {
     console.error(`\n${failures} of ${checks} checks failed`)
     process.exit(1)
   }
-  console.log(`v0.19.0 chart mode: ${checks} checks passed`)
+  console.log(`v0.19.2 chart mode: ${checks} checks passed`)
 }
 
 main()

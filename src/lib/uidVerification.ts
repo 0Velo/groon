@@ -1,19 +1,20 @@
 /**
- * Groon v0.11.0 — 거래소 UID 인증 신청·심사 모델 (BloFin 단독).
+ * Groon v0.11.0 — 거래소 UID 인증 신청·심사 모델 (v0.18.0: AlphaX 추가 · BloFin 데이터 보존).
  *
  * `인증` 뱃지는 public_profiles.is_member → point_wallets.is_member 에서 온다.
- * 유저가 BloFin UID 를 입력해 신청하면 uid_verifications 에 pending 행이 생기고,
- * 운영자가 어드민 패널에서 1탭 승인하면 RPC 가 point_wallets.is_member = true 로
- * 바꿔 인증 뱃지를 즉시 부여한다.
+ * 유저가 거래소 UID 를 입력해 신청하면 uid_verifications 에 pending 행이 생기고,
+ * 검증(운영자 승인 또는 v0.18.0 알파엑스 자동 검증)이 끝나면 verified 로 바뀌며
+ * 인증 뱃지(is_member)가 붙는다.
  */
 import { supabase } from './supabase'
 import { t, type Lang } from './i18n'
 
-export type UidExchange = 'blofin'
+export type UidExchange = 'blofin' | 'alphax'
 export type UidVerificationStatus = 'pending' | 'verified' | 'rejected'
 
+/** v0.18.0 — 유저 화면 UID 인증은 AlphaX 단독. (blofin 행·데이터는 그대로 보존) */
 export const UID_EXCHANGES: { id: UidExchange; label: string; placeholder: string }[] = [
-  { id: 'blofin', label: '블로핀(BloFin)', placeholder: 'BloFin UID (예: 61143752015)' },
+  { id: 'alphax', label: 'AlphaX', placeholder: 'AlphaX UID (예: 1234567)' },
 ]
 
 export interface UidVerification {
@@ -33,12 +34,27 @@ export interface UidVerification {
 
 export function exchangeLabelOf(exchange: string | null | undefined): string {
   const id = String(exchange ?? '').trim().toLowerCase()
+  if (id === 'alphax') return 'AlphaX'
   if (id === 'blofin') return '블로핀'
   return '거래소'
 }
 
-export function asUidExchange(_value: unknown): UidExchange {
-  return 'blofin'
+export function asUidExchange(value: unknown): UidExchange {
+  return String(value ?? '').trim().toLowerCase() === 'blofin' ? 'blofin' : 'alphax'
+}
+
+/** v0.18.0 — AlphaX UID 카드가 쓰는 상태 라벨 i18n 키. */
+export function alphaxStatusKey(status: UidVerificationStatus | null | undefined): string {
+  switch (status) {
+    case 'pending':
+      return 'alphax.statusPending'
+    case 'verified':
+      return 'alphax.statusVerified'
+    case 'rejected':
+      return 'alphax.statusRejected'
+    default:
+      return 'alphax.statusNone'
+  }
 }
 
 export function normalizeUid(value: unknown): string {
@@ -89,20 +105,20 @@ function statusOf(value: unknown): UidVerificationStatus {
   return value === 'verified' || value === 'rejected' ? value : 'pending'
 }
 
-/** uid_verifications row (camel/snake) → 화면 모델. BloFin 외 행은 무시한다. */
+/** uid_verifications row (camel/snake) → 화면 모델. 알려진 거래소(alphax·blofin) 외 행은 무시한다. */
 export function parseUidVerification(raw: unknown): UidVerification | null {
   if (!raw || typeof raw !== 'object') return null
   const row = raw as Record<string, unknown>
   const discordId = String(row.discordId ?? row.discord_id ?? '').trim()
   const uid = normalizeUid(row.uid)
   const exchange = String(row.exchange ?? '').trim().toLowerCase()
-  if (!discordId || !uid || (exchange && exchange !== 'blofin')) return null
+  if (!discordId || !uid || (exchange && exchange !== 'blofin' && exchange !== 'alphax')) return null
   const nicknameRaw = row.requested_nickname ?? row.requestedNickname ?? row.nickname
   const matchedDeposit = row.matched_deposit ?? row.matchedDeposit
   const matchedVolume = row.matched_volume ?? row.matchedVolume
   return {
     discordId,
-    exchange: 'blofin',
+    exchange: exchange === 'blofin' ? 'blofin' : 'alphax',
     uid,
     status: statusOf(row.status),
     nickname: nicknameRaw ? String(nicknameRaw) : null,
@@ -125,7 +141,7 @@ export function parseUidVerificationList(data: unknown): UidVerification[] {
   return out
 }
 
-export function pickVerification(list: UidVerification[], exchange: UidExchange = 'blofin'): UidVerification | null {
+export function pickVerification(list: UidVerification[], exchange: UidExchange = 'alphax'): UidVerification | null {
   return list.find((item) => item.exchange === exchange) ?? null
 }
 
