@@ -1,8 +1,8 @@
-/* Groon v0.19.0 — 🔄 BloFin 전면 복귀 배포 (AlphaX UI 제거 · 추천코드 Anbdht)
+/* Groon v0.19.0 — 🔄 BloFin 전면 복귀 배포 (AlphaX UI 제거 · 추천코드 GROON)
  *
- *  ① 추천코드 단일 출처 — `Anbdht` · https://www.blofin.cloud/register?referral_code=Anbdht
+ *  ① 추천코드 단일 출처 — `GROON` · https://partner.blofin.com/d/GROON
  *  ② 지갑 탭 — BloFin 실잔고 연동 카드 · 연동 버튼 · 추천코드 복사 · 가입 링크 · 실체결 공유 · 거래소 미션
- *  ③ 이벤트 탭 — 3번 카드 BloFin 가입·연동 안내(`./events/blofin-connect.webp` · Anbdht · 탭→지갑)
+ *  ③ 이벤트 탭 — 3번 카드 BloFin 가입·연동 안내(`./events/blofin-connect.webp` · GROON · 탭→지갑)
  *  ④ 설정·피드·올리기·타점·랭킹·어드민·데모·App — v0.18.0 에서 숨긴 BloFin 연동·실체결 배지·실적 대시보드 복원
  *  ⑤ 회귀 없음 — 6탭 · v0.18.1 모노 빈 화면/프사 컬러 · v0.17.3 알림 복귀 · v0.17.2 슬림 배지 · v0.16.7 i18n · v0.16.5 PWA
  *  ⑥ 버전 0.19.0 · docs/ 빌드 · 테스트 체인 등록
@@ -53,13 +53,13 @@ const css = read('src/styles/v170-monochrome.css')
 /* ------------------------------------------------------------ 1. 추천코드 단일 출처 */
 
 {
-  eq('추천코드 Anbdht', BLOFIN_REFERRAL_CODE, 'Anbdht')
-  eq('가입 링크 blofin.cloud', BLOFIN_REFERRAL_URL, 'https://www.blofin.cloud/register?referral_code=Anbdht')
+  eq('추천코드 GROON', BLOFIN_REFERRAL_CODE, 'GROON')
+  eq('가입 링크 partner.blofin.com', BLOFIN_REFERRAL_URL, 'https://partner.blofin.com/d/GROON')
   const src = read('src/lib/exchanges/blofinReferral.ts')
   check('페이백 % 문구 없음', !/25\s*%|페이백\s*\d|70\s*%/.test(src))
   const all = walk('src').filter((f) => /\.(ts|tsx)$/.test(f)).map(read).join('\n')
-  const linkHits = all.match(/blofin\.cloud\/register\?referral_code=[A-Za-z0-9_-]+/g) ?? []
-  check('앱 내 BloFin 가입 링크 전부 Anbdht', linkHits.length > 0 && linkHits.every((link) => link.endsWith('referral_code=Anbdht')), linkHits)
+  const linkHits = all.match(/partner\.blofin\.com\/d\/[A-Za-z0-9_-]+/g) ?? []
+  check('앱 내 BloFin 가입 링크 전부 GROON', linkHits.length > 0 && linkHits.every((link) => link.endsWith('/d/GROON')), linkHits)
   for (const file of [
     'src/components/WalletScreen.tsx',
     'src/components/EventsScreen.tsx',
@@ -76,8 +76,8 @@ const css = read('src/styles/v170-monochrome.css')
   check('지갑 — BloFin 실잔고 카드', wallet.includes('data-bfba-card') && wallet.includes("t('wallet.blofinKicker')"))
   check('지갑 — 연동 상태 조회·동기화', wallet.includes('loadExchangeConnections') && wallet.includes('syncBloFinAccount') && wallet.includes('bloFinPollIntervalMs'))
   check('지갑 — 연동 버튼 · 연동 시트', wallet.includes('data-bfba-connect') && wallet.includes('<BloFinConnectSheet'))
-  check('지갑 — 추천코드 Anbdht · 복사 버튼', wallet.includes('data-bfba-ref') && wallet.includes('data-bfba-ref-code') && wallet.includes('BLOFIN_REFERRAL_CODE') && wallet.includes('data-bfba-ref-copy'))
-  check('지갑 — 가입 버튼(새 탭 · blofin.cloud)', wallet.includes('data-bfba-signup') && wallet.includes('href={BLOFIN_REFERRAL_URL}') && wallet.includes('target="_blank"') && wallet.includes('rel="noopener noreferrer"'))
+  check('지갑 — 추천코드 GROON · 복사 버튼', wallet.includes('data-bfba-ref') && wallet.includes('data-bfba-ref-code') && wallet.includes('BLOFIN_REFERRAL_CODE') && wallet.includes('data-bfba-ref-copy'))
+  check('지갑 — 가입 버튼(새 탭 · partner.blofin.com)', wallet.includes('data-bfba-signup') && wallet.includes('href={BLOFIN_REFERRAL_URL}') && wallet.includes('target="_blank"') && wallet.includes('rel="noopener noreferrer"'))
   check('지갑 — 실체결 공유 · 방금 체결 카드', wallet.includes('shareVerifiedTrade') && wallet.includes('data-live-fill-card') && wallet.includes('useBloFinLiveFills('))
   check('지갑 — 거래소 UID 인증 카드 · 거래소 미션 카드', wallet.includes('data-wallet-uid-entry') && wallet.includes('<UidVerificationSheet') && wallet.includes('data-wallet-exchange-mission') && wallet.includes('<ExchangeMissionSheet'))
   check('지갑 — 무료 데모 연습장 · 포인트 히어로 · 미션 유지', wallet.includes('data-wallet-demo-entry') && wallet.includes('v170-wallet-hero') && wallet.includes('v170-today-mission') && wallet.includes("t('wallet.todayMission')"))
@@ -125,7 +125,7 @@ const css = read('src/styles/v170-monochrome.css')
   )
   const koText = stripTags(koHtml)
   check('렌더 — 카드 4장', (koHtml.match(/data-event-card="/g) ?? []).length === 4)
-  check('렌더 — Blofin 카드 이미지 · Anbdht 문구', koHtml.includes('src="./events/blofin-connect.webp"') && koText.includes('추천코드 Anbdht'))
+  check('렌더 — Blofin 카드 이미지 · GROON 문구', koHtml.includes('src="./events/blofin-connect.webp"') && koText.includes('추천코드 GROON'))
   check('렌더 — 잘못된 AlphaX 배너 없음', !/alphax|A97KvA/i.test(koHtml))
   check('렌더 — BloFin CTA [지갑에서 연동]', koHtml.includes('data-event-card-cta="blofin-connect"') && koText.includes('지갑에서 연동'))
   check('렌더 — 페이백·% 문구 없음', !/페이백|25\s*%|\d+\s*%/.test(koText))
@@ -142,7 +142,7 @@ const css = read('src/styles/v170-monochrome.css')
     }),
   )
   const enText = stripTags(enHtml)
-  check('렌더 en — BloFin 카드', enText.includes('BloFin Sign-up') && enText.includes('Anbdht') && enText.includes('Connect in wallet'))
+  check('렌더 en — BloFin 카드', enText.includes('BloFin Sign-up') && enText.includes('GROON') && enText.includes('Connect in wallet'))
   setLang('ko')
 }
 
@@ -186,7 +186,7 @@ const css = read('src/styles/v170-monochrome.css')
   check('App — 6탭 이벤트 화면 유지', app.includes('<EventsScreen') && app.includes('tab === \'events\''))
 
   const connect = read('src/components/BloFinConnectSheet.tsx')
-  check('연동 시트 — 추천코드 Anbdht · 가입 링크', connect.includes('data-bf-referral') && connect.includes('BLOFIN_REFERRAL_CODE') && connect.includes('href={BLOFIN_REFERRAL_URL}'))
+  check('연동 시트 — 추천코드 GROON · 가입 링크', connect.includes('data-bf-referral') && connect.includes('BLOFIN_REFERRAL_CODE') && connect.includes('href={BLOFIN_REFERRAL_URL}'))
   check('연동 시트 — OAuth 1클릭 슬롯 유지', connect.includes('data-bf-oauth') && connect.includes('startBloFinOAuth'))
   check('연동 시트 — Read-Only 안내 유지', connect.includes('BLOFIN_READ_ONLY_NOTICE') && connect.includes('data-bf-guide'))
 
@@ -209,9 +209,9 @@ const css = read('src/styles/v170-monochrome.css')
   }
   setLang('ko')
   eq('verified 빈 힌트 — BloFin 안내 복원', t('feed.emptyHint.verified'), '지갑 탭에서 블로핀을 연동하고 실제 포지션·체결을 1탭으로 공유해보세요')
-  eq('이벤트 3번 카드 문구 ko', t('events.blofin.desc', { code: BLOFIN_REFERRAL_CODE }), '추천코드 Anbdht · 가입하고 API를 연동하면 실잔고·실체결을 한눈에')
-  check('이벤트 3번 카드 문구 en', t('events.blofin.desc', { code: BLOFIN_REFERRAL_CODE }, 'en').includes('Anbdht'))
-  check('추천코드 토스트 문구', t('wallet.blofinRefCopied', { code: BLOFIN_REFERRAL_CODE }).includes('Anbdht'))
+  eq('이벤트 3번 카드 문구 ko', t('events.blofin.desc', { code: BLOFIN_REFERRAL_CODE }), '추천코드 GROON · 가입하고 API를 연동하면 실잔고·실체결을 한눈에')
+  check('이벤트 3번 카드 문구 en', t('events.blofin.desc', { code: BLOFIN_REFERRAL_CODE }, 'en').includes('GROON'))
+  check('추천코드 토스트 문구', t('wallet.blofinRefCopied', { code: BLOFIN_REFERRAL_CODE }).includes('GROON'))
   setLang('ko')
 }
 
@@ -232,14 +232,14 @@ const css = read('src/styles/v170-monochrome.css')
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.0', pkg.version, '0.19.0')
+  eq('package.json 0.19.1', pkg.version, '0.19.1')
   check('test 체인에 test:v190 포함', pkg.scripts.test.includes('test:v190'))
   check('test:v190 스크립트', pkg.scripts['test:v190']?.includes('tests/v190-blofin-return.test.ts') ?? false)
-  check('index.html — groon-version 0.19.0', read('index.html').includes('<meta name="groon-version" content="0.19.0" />'))
-  check('public/sw.js — 캐시 groon-v0.19.0', read('public/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
-  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.0"'))
-  check('docs/index.html — 0.19.0', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.0"'))
-  check('docs/sw.js — groon-v0.19.0', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
+  check('index.html — groon-version 0.19.0', read('index.html').includes('<meta name="groon-version" content="0.19.1" />'))
+  check('public/sw.js — 캐시 groon-v0.19.1', read('public/sw.js').includes("const CACHE = 'groon-v0.19.1'"))
+  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.1"'))
+  check('docs/index.html — 0.19.0', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.1"'))
+  check('docs/sw.js — groon-v0.19.1', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.1'"))
   check('docs/events/blofin-connect.webp — 빌드 포함', existsSync('docs/events/blofin-connect.webp') && readFileSync('docs/events/blofin-connect.webp').length > 10_000)
   check('docs/events/alphax-uid.webp — 빌드에서 제거', !existsSync('docs/events/alphax-uid.webp'))
   if (existsSync('docs/assets')) {
@@ -248,7 +248,7 @@ const css = read('src/styles/v170-monochrome.css')
     check('빌드 CSS — .bfb-ref · .bfb-signup-btn 포함', Boolean(builtCss) && read(`docs/assets/${builtCss}`).includes('.bfb-ref') && read(`docs/assets/${builtCss}`).includes('.bfb-signup-btn'))
     const builtJs = assets.find((name) => name.startsWith('index-') && name.endsWith('.js'))
     const js = builtJs ? read(`docs/assets/${builtJs}`) : ''
-    check('빌드 JS — Anbdht · blofin.cloud', js.includes('Anbdht') && js.includes('https://www.blofin.cloud/register?referral_code=Anbdht'))
+    check('빌드 JS — GROON · partner.blofin.com', js.includes('GROON') && js.includes('https://partner.blofin.com/d/GROON'))
     check('빌드 JS — AlphaX 문자열 0', !/A97KvA|blofin-connect.*alphax/i.test(js) && !js.includes('AlphaX UID'))
     check('빌드 JS — BloFin 실잔고 카드 속성', js.includes('data-bfba-card') && js.includes('data-bfba-signup'))
   } else {

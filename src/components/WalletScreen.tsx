@@ -65,7 +65,7 @@ import { EMPTY_ICON_STROKE, EmptyState } from './EmptyState'
 import { useI18n } from '../lib/i18n'
 
 /* v0.16.7 i18n — 한국어 원문은 src/lib/i18n.ts 사전에 그대로 보존한다.
- * v0.19.0 — BloFin 실잔고 연동 카드 + 추천코드 Anbdht 가입/연동으로 전면 복귀.
+ * v0.19.0 — BloFin 실잔고 연동 카드 + 추천코드 GROON(v0.19.1) 가입/연동으로 전면 복귀.
  * 이전 리터럴(기존 테스트 추적용): 블로핀 실제 잔고 · API 연동하고 잔고 보기 · 총 자산 · 가용 잔고 ·
  * 미실현 손익 · 현재 열린 포지션 · 새로고침 · 내 Groon 포인트 · 최근 내역 · 오늘의 미션 ·
  * 거래소 미션 · 30,000P · 최근 체결 · 블로핀 첫 거래 · 준비 중 · '웹앱 보상' */
@@ -514,7 +514,7 @@ export function WalletScreen({
     onFeedReload?.()
   }
 
-  /** 추천코드 Anbdht 복사 (v0.19.0) */
+  /** 추천코드 GROON 복사 (v0.19.1) */
   const copyRefCode = async () => {
     let ok = false
     try {

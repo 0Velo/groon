@@ -189,7 +189,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
 
 {
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.19.0', pkg.version, '0.19.0')
+  eq('package.json 버전 0.19.1', pkg.version, '0.19.1')
   check('test 스크립트에 test:v102 포함', pkg.scripts.test.includes('test:v102'))
   check('test:v102 스크립트 존재', Boolean(pkg.scripts['test:v102']))
 }

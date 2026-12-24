@@ -513,7 +513,7 @@ export function BloFinConnectSheet({
               </span>
             </div>
 
-            {/* v0.19.0 — BloFin 추천코드 Anbdht · 가입 링크 단일 상수 */}
+            {/* v0.19.1 — BloFin 추천코드 GROON · 가입 링크 단일 상수 */}
             <div className="bf-ref" data-bf-referral>
               <div className="bf-ref-info">
                 <span>추천코드</span>

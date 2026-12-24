@@ -125,7 +125,7 @@ export function AdminPanel({ open, items, onClose, onDeleteItem, isAdmin = false
 
   return (
     <Sheet open={open} title="어드민" tone="black" layer={60} onClose={onClose}>
-      {/* v0.19.0 — 운영자 전용 `내 실적 대시보드` (BloFin 어필리에이트 Anbdht) 복귀 */}
+      {/* v0.19.0 — 운영자 전용 `내 실적 대시보드` (BloFin 어필리에이트 GROON) 복귀 */}
       <div className="settings-section" data-admin-affiliate-section>
         <BloFinAffiliateDashboard isAdmin={isAdmin} />
       </div>

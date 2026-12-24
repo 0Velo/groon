@@ -5,7 +5,7 @@
  *     .settings-scroll(좌우 16px 패딩)을 32px 넘겨 아이폰 화면이 가로로 밀리던 원인 제거
  *  ③ html/body/#root 및 탭 스크롤 컨테이너 overflow-x: clip 가드
  *  ④ 카드 안 흰 글자(흰 카드 위에서 사라지던 .bfb-pos-* · .bfb-empty) 잉크/그레이 복구
- *  ⑤ 버전: package.json 0.19.0 · index.html · sw.js groon-v0.19.0 · manifest 0.19.0 · docs/ 빌드
+ *  ⑤ 버전: package.json 0.19.1 · index.html · sw.js groon-v0.19.1 · manifest 0.19.0 · docs/ 빌드
  */
 import { existsSync, readFileSync } from 'node:fs'
 
@@ -100,15 +100,15 @@ const avatarTsx = read('src/components/Avatar.tsx')
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.0', pkg.version, '0.19.0')
+  eq('package.json 0.19.1', pkg.version, '0.19.1')
   check('test 스크립트에 test:v171 포함', pkg.scripts.test.includes('test:v171'))
   check('test:v171 스크립트 등록', pkg.scripts['test:v171']?.includes('tests/v171-hotfix.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.19.0', read('public/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
-  check('index.html — groon-version 0.19.0', html.includes('<meta name="groon-version" content="0.19.0" />'))
-  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.0"'))
-  check('docs/sw.js — 캐시 groon-v0.19.0', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
-  check('docs/index.html — groon-version 0.19.0', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.0"'))
-  check('docs/manifest.json — version 0.19.0', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.0"'))
+  check('public/sw.js — 캐시 groon-v0.19.1', read('public/sw.js').includes("const CACHE = 'groon-v0.19.1'"))
+  check('index.html — groon-version 0.19.0', html.includes('<meta name="groon-version" content="0.19.1" />'))
+  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.1"'))
+  check('docs/sw.js — 캐시 groon-v0.19.1', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.1'"))
+  check('docs/index.html — groon-version 0.19.0', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.1"'))
+  check('docs/manifest.json — version 0.19.0', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.1"'))
   check('v0.16.4 닉네임 32자 유지', read('src/lib/auth.ts').includes('NICKNAME_MAX'))
   check('v0.16.5 PWA 5,000P 유지', read('src/lib/pwaBonus.ts').includes('PWA_BONUS_POINTS = 5000'))
   check('v0.16.6 Easy/Pro 유지', read('src/lib/chartMode.ts').includes('readChartMode'))

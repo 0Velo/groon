@@ -5,7 +5,7 @@
  *     지갑 히어로(환전/미션 알약) · 설정(차트 기본 모드·Discord 알약·+5,000P 알약) ·
  *     데모 시트(10,000 USDT 무료 알약·Long|Short·5x~50x·25/50/MAX·요약·주문 버튼)
  *  ③ 유지 — v0.16.4 32자 닉네임 · v0.16.5 PWA 5,000P · v0.16.6 Easy/Pro · v0.16.7 i18n · 보안 패치
- *  ④ 버전: package.json 0.19.0 · index.html · sw.js groon-v0.19.0 · manifest 0.19.0 · docs/ 빌드
+ *  ④ 버전: package.json 0.19.1 · index.html · sw.js groon-v0.19.1 · manifest 0.19.0 · docs/ 빌드
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { DICTIONARY, t } from '../src/lib/i18n'
@@ -172,15 +172,15 @@ const i18n = read('src/lib/i18n.ts')
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.0', pkg.version, '0.19.0')
+  eq('package.json 0.19.1', pkg.version, '0.19.1')
   check('test 스크립트에 test:v170 포함', pkg.scripts.test.includes('test:v170'))
   check('test:v170 스크립트', pkg.scripts['test:v170']?.includes('tests/v170-monochrome.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.19.0', read('public/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
-  check('index.html — groon-version 0.19.0', read('index.html').includes('<meta name="groon-version" content="0.19.0" />'))
-  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.0"'))
+  check('public/sw.js — 캐시 groon-v0.19.1', read('public/sw.js').includes("const CACHE = 'groon-v0.19.1'"))
+  check('index.html — groon-version 0.19.0', read('index.html').includes('<meta name="groon-version" content="0.19.1" />'))
+  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.1"'))
   check('docs/index.html 존재', existsSync('docs/index.html'))
-  check('docs/sw.js — 캐시 groon-v0.19.0', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
-  check('docs/manifest.json — version 0.19.0', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.0"'))
+  check('docs/sw.js — 캐시 groon-v0.19.1', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.1'"))
+  check('docs/manifest.json — version 0.19.0', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.1"'))
   const total = (() => {
     const walk = (dir: string): number => {
       let sum = 0

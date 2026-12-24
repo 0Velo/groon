@@ -9,7 +9,7 @@
  *  ④ 유저 실제 프로필 사진(.avatar--photo)은 반드시 원본 컬러 유지 — filter: none / grayscale 없음
  *  ⑤ 회귀 없음 — v0.18.0 AlphaX UID 카드 · v0.17.3 알림 복귀·관리자 투표 명단 · v0.17.2 등락률 배지 ·
  *     v0.17.1 프사 컬러 · v0.16.7 i18n · v0.16.6 쉬운/프로 차트 · v0.16.5 웹앱 5,000P
- *  ⑥ 버전: package.json 0.19.0 · index.html · sw.js groon-v0.19.0 · manifest 0.19.0 · docs/ 빌드
+ *  ⑥ 버전: package.json 0.19.1 · index.html · sw.js groon-v0.19.1 · manifest 0.19.0 · docs/ 빌드
  *  ⑦ 모든 빈 상태 문구는 기존 i18n 키 그대로 — 새로 넣은 문구 없음(ko/en 대칭 유지 확인)
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -232,7 +232,7 @@ const stylesEntry = read('src/styles.css')
   const wallet = read('src/components/WalletScreen.tsx')
   const referral = read('src/lib/exchanges/blofinReferral.ts')
   check('v0.19.0 — 지갑 BloFin 실잔고 카드 · AlphaX 없음', wallet.includes('data-bfba-card') && wallet.includes('BLOFIN_REFERRAL_CODE') && !wallet.includes('AlphaXUidCard'))
-  check('v0.19.0 — 추천코드 Anbdht · blofin.cloud 링크', referral.includes("BLOFIN_REFERRAL_CODE = 'Anbdht'") && referral.includes('https://www.blofin.cloud/register?referral_code=Anbdht'))
+  check('v0.19.0 — 추천코드 GROON · partner.blofin.com 링크', referral.includes("BLOFIN_REFERRAL_CODE = 'GROON'") && referral.includes('https://partner.blofin.com/d/GROON'))
   check('v0.19.0 — 페이백 % 문구 없음', !/25\s*%|페이백\s*\d/.test(referral))
   check('v0.19.0 — i18n alphax 키 제거 · events.blofin 키 존재', !Object.keys(DICTIONARY.ko).some((key) => key.startsWith('alphax.')) && Boolean(DICTIONARY.ko['events.blofin.title']) && Boolean(DICTIONARY.en['events.blofin.title']))
 
@@ -261,18 +261,18 @@ const stylesEntry = read('src/styles.css')
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.0', pkg.version, '0.19.0')
+  eq('package.json 0.19.1', pkg.version, '0.19.1')
   check('test 스크립트에 test:v181 포함', pkg.scripts.test.includes('test:v181'))
   check('test:v181 스크립트 등록', pkg.scripts['test:v181']?.includes('tests/v181-mono-empty.test.ts') ?? false)
 
   const html = read('index.html')
-  check('index.html — groon-version 0.19.0', html.includes('<meta name="groon-version" content="0.19.0" />'))
-  check('public/sw.js — 캐시 groon-v0.19.0', read('public/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
-  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.0"'))
+  check('index.html — groon-version 0.19.0', html.includes('<meta name="groon-version" content="0.19.1" />'))
+  check('public/sw.js — 캐시 groon-v0.19.1', read('public/sw.js').includes("const CACHE = 'groon-v0.19.1'"))
+  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.1"'))
 
-  check('docs/sw.js — 캐시 groon-v0.19.0', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
-  check('docs/index.html — groon-version 0.19.0', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.0"'))
-  check('docs/manifest.json — version 0.19.0', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.0"'))
+  check('docs/sw.js — 캐시 groon-v0.19.1', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.1'"))
+  check('docs/index.html — groon-version 0.19.0', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.1"'))
+  check('docs/manifest.json — version 0.19.0', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.1"'))
 
   if (existsSync('docs/assets')) {
     const assets = readdirSync('docs/assets')

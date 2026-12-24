@@ -2,7 +2,7 @@
  *
  *  ① TabBar — `events` 탭 + lucide `Gift`(strokeWidth 1.6) · TABS 6개 순서
  *  ② EventsScreen — 풀스크린 이벤트 화면(data-events-screen) · v0.18.2 4장 카드 재사용
- *     · 총 0.5 SOL 드랍 / 웹앱 추가 5,000P / BloFin 연동(Anbdht · 페이백 0) / 5분 예측 데모
+ *     · 총 0.5 SOL 드랍 / 웹앱 추가 5,000P / BloFin 연동(GROON · 페이백 0) / 5분 예측 데모
  *  ③ 첫 진입 모달 EventPromoModal CTA → 모달 닫고 `이벤트` 탭 이동
  *  ④ 중복 진입점 제거 — 피드 Gift 아이콘(data-feed-events-icon) · 설정 `진행 중인 이벤트` 행
  *     (data-events-entry) · EventsSheet 삭제
@@ -10,7 +10,7 @@
  *  ⑥ CSS — 6탭 390px 한/영 라벨 nowrap(10.5px) · 22px 아이콘 · events-pane/scroll
  *  ⑦ 회귀 없음 — v0.18.2 모달·4장 WebP, v0.18.1 프사 컬러·빈 화면 모노, v0.19.0 BloFin,
  *     v0.17.3 알림 복귀, v0.17.2 등락률 배지, v0.17.1 넘침 가드, v0.16.7 i18n, v0.16.6 쉬운/프로, v0.16.5 PWA 5,000P
- *  ⑧ 버전: package.json 0.19.0 · index.html · sw.js groon-v0.19.0 · manifest 0.19.0 · docs/ 빌드
+ *  ⑧ 버전: package.json 0.19.1 · index.html · sw.js groon-v0.19.1 · manifest 0.19.0 · docs/ 빌드
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createElement } from 'react'
@@ -132,7 +132,7 @@ function stripTags(html: string): string {
   check('렌더 — 4장 이미지 로드 경로', ['drop-05sol', 'pwa-5000p', 'blofin-connect', 'predict-demo'].every((n) => html.includes(`src="./events/${n}.webp"`)))
   check('렌더 — 4개 CTA 버튼', [['웹앱 추가하기'], ['설치 방법 보기'], ['지갑에서 연동'], ['바로 해보기']].every(([label]) => html.includes(label)))
   check('렌더 — 카드 제목 4종', ['총 0.5 SOL 랜덤 드랍', '웹앱 추가 5,000P 즉시 지급', 'BloFin 가입·연동 안내', '5분 예측 & 무료 1만불 데모'].every((s) => text.includes(s)), text)
-  check('렌더 — Anbdht 추천코드', text.includes('Anbdht'))
+  check('렌더 — GROON 추천코드', text.includes('GROON'))
   check('렌더 — 페이백 문구 없음', !/페이백|25\s*%/.test(text))
   check('렌더 — 뒤로가기 버튼(데스크탑 헤더)', html.includes('events-head') && html.includes('events-back'))
 
@@ -259,7 +259,7 @@ function stripTags(html: string): string {
   check('v0.18.2 — EventSheet(크리스마스 이벤트) 유지', existsSync('src/components/EventSheet.tsx') && read('src/components/FeedScreen.tsx').includes('<EventSheet'))
   check('v0.18.1 — .avatar--photo filter none', block(css, '.avatar--photo').includes('filter: none;'))
   check('v0.18.1 — EmptyState 모노 아이콘 1.6px', read('src/components/EmptyState.tsx').includes('export const EMPTY_ICON_STROKE = 1.6'))
-  check('v0.19.0 — BloFin Anbdht · 페이백 % 문구 0', read('src/lib/exchanges/blofinReferral.ts').includes('Anbdht') && !/25\s*%|페이백/.test(read('src/lib/exchanges/blofinReferral.ts')) && !existsSync('src/lib/alphax.ts'))
+  check('v0.19.0 — BloFin GROON · 페이백 % 문구 0', read('src/lib/exchanges/blofinReferral.ts').includes('GROON') && !/25\s*%|페이백/.test(read('src/lib/exchanges/blofinReferral.ts')) && !existsSync('src/lib/alphax.ts'))
   check('v0.17.3 — 알림 클릭 복귀 신호', read('public/sw.js').includes('GROON_PUSH_OPEN') && read('src/hooks/feed/resume.ts').includes('GROON_PUSH_OPEN'))
   check('v0.17.2 — 등락률 배지 슬림 유지', css.includes('height: 20px'))
   check('v0.17.1 — overflow-x clip 유지', css.includes('overflow-x: clip'))
@@ -273,18 +273,18 @@ function stripTags(html: string): string {
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.0', pkg.version, '0.19.0')
+  eq('package.json 0.19.1', pkg.version, '0.19.1')
   check('test 스크립트에 test:v183 포함', pkg.scripts.test.includes('test:v183'))
   check('test:v183 스크립트 등록', pkg.scripts['test:v183']?.includes('tests/v183-events-tab.test.ts') ?? false)
   check('test:v182 스크립트 유지', pkg.scripts['test:v182']?.includes('tests/v182-events.test.ts') ?? false)
 
-  check('index.html — groon-version 0.19.0', read('index.html').includes('<meta name="groon-version" content="0.19.0" />'))
-  check('public/sw.js — CACHE groon-v0.19.0', read('public/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
-  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.0"'))
+  check('index.html — groon-version 0.19.0', read('index.html').includes('<meta name="groon-version" content="0.19.1" />'))
+  check('public/sw.js — CACHE groon-v0.19.1', read('public/sw.js').includes("const CACHE = 'groon-v0.19.1'"))
+  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.1"'))
 
-  check('docs/sw.js — CACHE groon-v0.19.0', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
-  check('docs/index.html — groon-version 0.19.0', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.0"'))
-  check('docs/manifest.json — version 0.19.0', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.0"'))
+  check('docs/sw.js — CACHE groon-v0.19.1', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.1'"))
+  check('docs/index.html — groon-version 0.19.0', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.1"'))
+  check('docs/manifest.json — version 0.19.0', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.1"'))
   for (const name of ['drop-05sol.webp', 'pwa-5000p.webp', 'blofin-connect.webp', 'predict-demo.webp']) {
     check(`docs/events/${name} — 빌드 번들 포함`, existsSync(`docs/events/${name}`) && readFileSync(`docs/events/${name}`).length > 10_000)
   }

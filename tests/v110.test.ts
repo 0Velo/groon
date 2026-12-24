@@ -295,7 +295,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   const uid = readFileSync('src/components/UidVerificationSheet.tsx', 'utf8')
   check('UID 시트 — BloFin 단독 안내', uid.includes('UID_EXCHANGES') && !/알파엑스|alphax/i.test(uid))
   const referral = readFileSync('src/lib/exchanges/blofinReferral.ts', 'utf8')
-  check('BloFin 추천코드 — Anbdht · blofin.cloud 링크', referral.includes("BLOFIN_REFERRAL_CODE = 'Anbdht'") && referral.includes('https://www.blofin.cloud/register?referral_code=Anbdht'))
+  check('BloFin 추천코드 — GROON · partner.blofin.com 링크', referral.includes("BLOFIN_REFERRAL_CODE = 'GROON'") && referral.includes('https://partner.blofin.com/d/GROON'))
 }
 
 /* ------------------------------------------------------------ 8. CSS · 버전 */
@@ -329,7 +329,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   eq('styles.css 마지막 import 가 v170-monochrome.css', imports[imports.length - 1], 'v170-monochrome.css')
 
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.19.0', pkg.version, '0.19.0')
+  eq('package.json 버전 0.19.1', pkg.version, '0.19.1')
   check('test 스크립트에 test:v110 포함', pkg.scripts.test.includes('test:v110'))
   check('test:v110 스크립트 존재', Boolean(pkg.scripts['test:v110']))
 }
