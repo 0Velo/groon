@@ -1,4 +1,4 @@
-/* Groon v0.18.2 — 🪪 BloFin UI 제거 · 알파엑스(AlphaX) A97KvA UID 인증 전환
+/* Groon v0.18.3 — 🪪 BloFin UI 제거 · 알파엑스(AlphaX) A97KvA UID 인증 전환
  *
  *  ① 지갑 탭 — BloFin 실잔고 카드·1클릭 연결·실체결 공유·거래소 미션 카드 걷어내고
  *     AlphaX UID 인증 카드(AlphaXUidCard) 배치: ① AlphaX 가입하기(A97KvA 새 탭) · ② UID 입력 + 인증 신청
@@ -8,7 +8,7 @@
  *  ③ i18n ko/en — alphax.* 번역 · 25% 등 페이백 % 문구 없음
  *  ④ Supabase v180_alphax_uid_verify.sql — exchange check('blofin','alphax') · submit RPC ·
  *     alphax_pending_uid_watch() anon 최소 신호(지문만) · resolve_uid_verification() service_role 전용
- *  ⑤ 버전: package.json 0.18.2 · index.html · sw.js groon-v0.18.2 · manifest 0.18.2 · docs/ 빌드
+ *  ⑤ 버전: package.json 0.18.3 · index.html · sw.js groon-v0.18.3 · manifest 0.18.3 · docs/ 빌드
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { ALPHAX_CODE, ALPHAX_CUSTOMERS_URL, ALPHAX_EXCHANGE, ALPHAX_SIGNUP_URL } from '../src/lib/alphax'
@@ -255,15 +255,15 @@ function read(path: string): string {
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.18.2', pkg.version, '0.18.2')
+  eq('package.json 0.18.3', pkg.version, '0.18.3')
   check('test 스크립트에 test:v180 포함', pkg.scripts.test.includes('test:v180'))
   check('test:v180 스크립트 등록', pkg.scripts['test:v180']?.includes('tests/v180-alphax.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.18.2', read('public/sw.js').includes("const CACHE = 'groon-v0.18.2'"))
-  check('index.html — groon-version 0.18.2', read('index.html').includes('<meta name="groon-version" content="0.18.2" />'))
-  check('public/manifest.json — version 0.18.2', read('public/manifest.json').includes('"version": "0.18.2"'))
-  check('docs/sw.js — 캐시 groon-v0.18.2', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.18.2'"))
-  check('docs/index.html — groon-version 0.18.2', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.18.2"'))
-  check('docs/manifest.json — version 0.18.2', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.18.2"'))
+  check('public/sw.js — 캐시 groon-v0.18.3', read('public/sw.js').includes("const CACHE = 'groon-v0.18.3'"))
+  check('index.html — groon-version 0.18.3', read('index.html').includes('<meta name="groon-version" content="0.18.3" />'))
+  check('public/manifest.json — version 0.18.3', read('public/manifest.json').includes('"version": "0.18.3"'))
+  check('docs/sw.js — 캐시 groon-v0.18.3', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.18.3'"))
+  check('docs/index.html — groon-version 0.18.3', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.18.3"'))
+  check('docs/manifest.json — version 0.18.3', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.18.3"'))
 }
 
 /* ------------------------------------------------------------ 11. submitUidVerification 로컬 검증 */
@@ -276,10 +276,10 @@ async function submitTests(): Promise<void> {
 submitTests()
   .then(() => {
     if (failures > 0) {
-      console.error(`\nv0.18.2 alphax: ${failures} of ${checks} checks FAILED`)
+      console.error(`\nv0.18.3 alphax: ${failures} of ${checks} checks FAILED`)
       process.exit(1)
     }
-    console.log(`v0.18.2 alphax: ${checks} checks passed`)
+    console.log(`v0.18.3 alphax: ${checks} checks passed`)
   })
   .catch((error) => {
     console.error(error)

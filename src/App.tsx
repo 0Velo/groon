@@ -48,7 +48,7 @@ import { WalletScreen } from './components/WalletScreen'
 import { Sheet } from './components/Sheet'
 import { Toast } from './components/Toast'
 import { EventPromoModal } from './components/EventPromoModal'
-import { EventsSheet } from './components/EventsSheet'
+import { EventsScreen } from './components/EventsScreen'
 import { bioOf, moveBio, saveBio, syncBio } from './lib/profile'
 import type { ToastTone } from './lib/toast'
 import { SignalSheet } from './components/SignalSheet'
@@ -85,8 +85,6 @@ export default function App() {
   const [permission, setPermission] = useState<PushPermission>(() => readPushPermission())
 
   const [tab, setTab] = useState<Tab>('chat')
-  /** v0.18.2 — 진행 중인 이벤트 시트 (설정 · 피드 헤더 · 첫 진입 모달 CTA). */
-  const [eventsOpen, setEventsOpen] = useState(false)
   /** v0.18.2 — 첫 진입 이벤트 배너 모달. 하루 1회 · 인증 콜백 제외 · 다른 시트 열림 제외. */
   const [promoOpen, setPromoOpen] = useState(() => shouldShowEventPromo({ anySheetOpen: hasOpenLayer() }))
   const [rankingOpen, setRankingOpen] = useState(false)
@@ -333,17 +331,13 @@ export default function App() {
 
   const openAuth = useCallback(() => setAuthOpen(true), [])
 
-  // v0.18.2 — 첫 진입 이벤트 모달 · 진행 중인 이벤트 시트.
+  // v0.18.2 — 첫 진입 이벤트 모달.
+  // v0.18.3 — `이벤트 모아보기` CTA 는 모달을 닫고 하단 `이벤트` 탭으로 바로 이동한다.
   const hidePromoToday = useCallback(() => {
     hideEventPromoForToday()
     setPromoOpen(false)
   }, [])
   const closePromo = useCallback(() => setPromoOpen(false), [])
-  const openEvents = useCallback(() => setEventsOpen(true), [])
-  const openEventsFromPromo = useCallback(() => {
-    setPromoOpen(false)
-    setEventsOpen(true)
-  }, [])
   const goWalletFromEvents = useCallback(() => setTab('wallet'), [])
   const goPredictFromEvents = useCallback(() => setTab('predict'), [])
 
@@ -354,6 +348,11 @@ export default function App() {
     },
     [settings.haptics],
   )
+
+  const openEventsFromPromo = useCallback(() => {
+    setPromoOpen(false)
+    changeTab('events')
+  }, [changeTab])
 
   const changeSettings = useCallback(
     (patch: Partial<Settings>) => {
@@ -733,7 +732,6 @@ export default function App() {
       isAdmin={auth.isAdmin}
       isMember={isMember}
       onOpenAdmin={() => setAdminOpen(true)}
-      onOpenEvents={openEvents}
       clientMode={clientMode}
       onOpenProfile={() =>
         auth.session &&
@@ -770,7 +768,7 @@ export default function App() {
             status={status}
             authed={!!auth.session}
             desktop={false}
-            title={tab === 'wallet' ? t('tab.wallet') : tab === 'settings' ? t('tab.settings') : undefined}
+            title={tab === 'wallet' ? t('tab.wallet') : tab === 'settings' ? t('tab.settings') : tab === 'events' ? t('tab.events') : undefined}
             onOpenRanking={() => {
               // v0.14.0 — 랭킹 시트는 피드 패널 안에 있다. 다른 탭에서 열면 피드로 돌아가서 띄운다.
               if (!desktop) setTab('chat')
@@ -830,7 +828,6 @@ export default function App() {
           isAdmin={auth.isAdmin}
           onOpenProfile={setProfileTarget}
           presence={presence}
-          onOpenEvents={openEvents}
           onUpdateSignalLevels={async (id, tp, sl) => {
             const ok = await feed.updateSignalLevels(id, tp, sl)
             if (ok) notify(t('app.levelsUpdated'))
@@ -890,6 +887,14 @@ export default function App() {
           onRequireLogin={openAuth}
           onlineCount={presence.count}
           briefingItems={feed.items}
+        />
+        <EventsScreen
+          hidden={tab !== 'events'}
+          clientMode={clientMode}
+          authed={!!auth.session}
+          onGoWallet={goWalletFromEvents}
+          onGoPredict={goPredictFromEvents}
+          onBack={() => setTab('chat')}
         />
       </div>
 
@@ -1022,15 +1027,6 @@ export default function App() {
         onClose={closePromo}
         onHideToday={hidePromoToday}
         onOpenEvents={openEventsFromPromo}
-      />
-
-      <EventsSheet
-        open={eventsOpen}
-        onClose={() => setEventsOpen(false)}
-        clientMode={clientMode}
-        authed={!!auth.session}
-        onGoWallet={goWalletFromEvents}
-        onGoPredict={goPredictFromEvents}
       />
 
       <Toast message={toast?.message ?? null} tone={toast?.tone} />

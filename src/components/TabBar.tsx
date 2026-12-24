@@ -1,8 +1,9 @@
+import { Gift } from 'lucide-react'
 import { cn } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 
-/** Groon v0.10.4 — 5탭: 피드 · 예측 · 차트 · 지갑 · 설정 (지갑/설정 분리). */
-export type Tab = 'chat' | 'predict' | 'chart' | 'wallet' | 'settings'
+/** Groon v0.18.3 — 6탭: 피드 · 예측 · 차트 · 이벤트 · 지갑 · 설정 (이벤트 전용 탭 추가). */
+export type Tab = 'chat' | 'predict' | 'chart' | 'events' | 'wallet' | 'settings'
 
 /* 하단 탭 — 얇은 라인 아이콘. */
 const ICON = {
@@ -22,6 +23,7 @@ const ICON = {
       <path d="M4.5 20h15" />
     </svg>
   ),
+  events: <Gift size={22} strokeWidth={1.6} aria-hidden="true" />,
   wallet: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M4 8V7a2 2 0 0 1 2-2h11v3" />
@@ -45,6 +47,7 @@ const TABS: { key: Tab; label: string; labelKey: string; icon: keyof typeof ICON
   { key: 'chat', label: '피드', labelKey: 'tab.feed', icon: 'chat' },
   { key: 'predict', label: '예측', labelKey: 'tab.predict', icon: 'predict' },
   { key: 'chart', label: '차트', labelKey: 'tab.chart', icon: 'chart' },
+  { key: 'events', label: '이벤트', labelKey: 'tab.events', icon: 'events' },
   { key: 'wallet', label: '지갑', labelKey: 'tab.wallet', icon: 'wallet' },
   { key: 'settings', label: '설정', labelKey: 'tab.settings', icon: 'settings' },
 ]

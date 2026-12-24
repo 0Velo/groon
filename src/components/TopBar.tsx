@@ -1,5 +1,4 @@
 import settingsIcon from '../assets/icons/settings.png'
-import { Gift } from 'lucide-react'
 import type { SocketStatus } from '../lib/types'
 import type { PresenceState } from '../hooks/usePresence'
 import { LiveBadge } from './LiveBadge'
@@ -15,8 +14,6 @@ interface TopBarProps {
   onLogin: () => void
   onSettings?: () => void
   onPredict?: () => void
-  /** v0.18.2 — 피드 헤더의 작은 Gift 아이콘 (진행 중인 이벤트 시트). */
-  onOpenEvents?: () => void
   /** v0.17.0 — 지갑·설정처럼 헤더 가운데에 화면 이름을 두는 탭. */
   title?: string
 }
@@ -36,7 +33,6 @@ export function TopBar({
   onLogin,
   onSettings,
   onPredict,
-  onOpenEvents,
   title,
 }: TopBarProps) {
   const { t } = useI18n()
@@ -52,17 +48,6 @@ export function TopBar({
       </h1>
       {title ? <span className="topbar-title">{title}</span> : null}
       <div className="top-right">
-        {onOpenEvents ? (
-          <button
-            type="button"
-            className="icon-btn top-events-btn"
-            data-feed-events-icon
-            onClick={onOpenEvents}
-            aria-label={t('events.openAria')}
-          >
-            <Gift size={18} strokeWidth={1.6} aria-hidden="true" />
-          </button>
-        ) : null}
         {desktop && onPredict ? (
           <button type="button" className="top-pill" onClick={onPredict} aria-label={t('topbar.predict')}>
             {t('topbar.predict')}

@@ -1,4 +1,4 @@
-/* Groon v0.18.2 — 🎁 첫 진입 이벤트 배너 모달 · 진행 중인 이벤트 시트
+/* Groon v0.18.3 — 🎁 첫 진입 이벤트 배너 모달 · 진행 중인 이벤트 시트
  *
  *  ① 배너 4종 — downloads 원본은 그대로 두고 public/events/*.webp (1200×675 · ~40KB) 로 압축 복사
  *  ② 첫 진입 모달 EventPromoModal — 16:9 배너 + 제목/설명 + 딥블랙 CTA + 하단 2등분 액션 바
@@ -11,7 +11,7 @@
  *  ⑥ i18n ko/en 대칭 — events.* 키 전부 번역
  *  ⑦ 회귀 없음 — v0.18.1 프사 컬러·빈 화면 모노, v0.18.0 AlphaX A97KvA, v0.17.3 알림 복귀,
  *     v0.17.2 등락률 배지, v0.16.7 i18n, v0.16.6 쉬운/프로 차트, v0.16.5 PWA 5,000P
- *  ⑧ 버전: package.json 0.18.2 · index.html · sw.js groon-v0.18.2 · manifest 0.18.2 · docs/ 빌드
+ *  ⑧ 버전: package.json 0.18.3 · index.html · sw.js groon-v0.18.3 · manifest 0.18.3 · docs/ 빌드
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createElement } from 'react'
@@ -27,7 +27,7 @@ import {
 } from '../src/lib/eventPromo'
 import { hasOpenLayer, popLayer, pushLayer } from '../src/lib/layers'
 import { EventPromoModal } from '../src/components/EventPromoModal'
-import { EventsSheet } from '../src/components/EventsSheet'
+import { EventsScreen } from '../src/components/EventsScreen'
 import { DICTIONARY, setLang, t } from '../src/lib/i18n'
 
 let failures = 0
@@ -189,78 +189,91 @@ const stylesEntry = read('src/styles.css')
   check('.promo-modal-backdrop — 딤드', /background:\s*rgba\(13,\s*13,\s*13/.test(backdrop), backdrop)
 }
 
-/* ------------------------------------------------------------ 4. 진행 중인 이벤트 시트 */
+/* ------------------------------------------------------------ 4. 진행 중인 이벤트 화면 (v0.18.3 풀스크린) */
 
 {
-  const src = read('src/components/EventsSheet.tsx')
-  check('시트 — data-events-sheet', src.includes('data-events-sheet'))
-  check('시트 — data-event-card 속성', src.includes('data-event-card={id}'))
+  const src = read('src/components/EventsScreen.tsx')
+  check('화면 — data-events-screen', src.includes('data-events-screen'))
+  check('화면 — data-event-card 속성', src.includes('data-event-card={id}'))
   for (const [id, image] of [
     ['drop-05sol', './events/drop-05sol.webp'],
     ['pwa-5000p', './events/pwa-5000p.webp'],
     ['alphax-uid', './events/alphax-uid.webp'],
     ['predict-demo', './events/predict-demo.webp'],
   ]) {
-    check(`시트 — 카드 ${id} · 이미지 ${image}`, src.includes(`id="${id}"`) && src.includes(image))
+    check(`화면 — 카드 ${id} · 이미지 ${image}`, src.includes(`id="${id}"`) && src.includes(image))
   }
-  check('시트 — Sheet 패턴 재사용', src.includes("from './Sheet'") && src.includes('<Sheet open={open}'))
-  check('시트 — PwaBonusSheet 연결', src.includes("from './PwaBonusSheet'") && src.includes('<PwaBonusSheet'))
-  check('시트 — InstallGuideSheet 연결', src.includes("from './InstallGuideSheet'") && src.includes('<InstallGuideSheet'))
-  check('시트 — AlphaX 추천코드 상수 사용', src.includes('ALPHAX_CODE'))
-  check('시트 — 지갑·예측 이동 콜백', src.includes('onGoWallet') && src.includes('onGoPredict') && src.includes('onClose()'))
-  check('시트 — 페이백·% 문구 없음', !/페이백|25\s*%|%\s*[가-힣]|payback/i.test(src), src.match(/페이백|25\s*%|payback/))
-  check('시트 — 이모지 없음', !/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(src))
+  check('화면 — pane 패턴 재사용', src.includes("'pane events-pane'") && src.includes('hidden && \'is-hidden\''))
+  check('화면 — PwaBonusSheet 연결', src.includes("from './PwaBonusSheet'") && src.includes('<PwaBonusSheet'))
+  check('화면 — InstallGuideSheet 연결', src.includes("from './InstallGuideSheet'") && src.includes('<InstallGuideSheet'))
+  check('화면 — AlphaX 추천코드 상수 사용', src.includes('ALPHAX_CODE'))
+  check('화면 — 지갑·예측 이동 콜백', src.includes('onGoWallet') && src.includes('onGoPredict'))
+  check('화면 — 페이백·% 문구 없음', !/페이백|25\s*%|%\s*[가-힣]|payback/i.test(src), src.match(/페이백|25\s*%|payback/))
+  check('화면 — 이모지 없음', !/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(src))
 
   setLang('ko')
   const html = renderToStaticMarkup(
-    createElement(EventsSheet, {
-      open: true,
-      onClose: () => {},
+    createElement(EventsScreen, {
+      hidden: false,
       clientMode: 'web',
       authed: true,
       onGoWallet: () => {},
       onGoPredict: () => {},
+      onBack: () => {},
     }),
   )
-  check('시트 렌더 — data-events-sheet', html.includes('data-events-sheet'))
+  check('화면 렌더 — data-events-screen', html.includes('data-events-screen'))
   for (const id of ['drop-05sol', 'pwa-5000p', 'alphax-uid', 'predict-demo']) {
-    check(`시트 렌더 — data-event-card="${id}"`, html.includes(`data-event-card="${id}"`))
+    check(`화면 렌더 — data-event-card="${id}"`, html.includes(`data-event-card="${id}"`))
   }
-  check('시트 렌더 — 4장 이미지', ['drop-05sol', 'pwa-5000p', 'alphax-uid', 'predict-demo'].every((n) => html.includes(`src="./events/${n}.webp"`)))
-  check('시트 렌더 — 4개 CTA', ['웹앱 추가하기', '설치 방법 보기', '지갑에서 인증', '바로 해보기'].every((label) => html.includes(label)), html)
-  check('시트 렌더 — AlphaX 안내 문구 A97KvA', html.includes('AlphaX UID 인증 안내') && html.includes('추천코드 A97KvA') && html.includes('가입 후 UID 입력하면 자동 확인'))
-  check('시트 렌더 — 웹 모드 카드1 [웹앱 추가하기]', html.includes('웹앱 추가하기') && !html.includes('지갑 확인'))
-  check('시트 렌더 — 웹 모드 카드2 상태 = 진행 중', html.includes('진행 중'))
-  check('시트 렌더 — 시트 제목', html.includes('진행 중인 이벤트'))
+  check('화면 렌더 — 4장 이미지', ['drop-05sol', 'pwa-5000p', 'alphax-uid', 'predict-demo'].every((n) => html.includes(`src="./events/${n}.webp"`)))
+  check('화면 렌더 — 4개 CTA', ['웹앱 추가하기', '설치 방법 보기', '지갑에서 인증', '바로 해보기'].every((label) => html.includes(label)), html)
+  check('화면 렌더 — AlphaX 안내 문구 A97KvA', html.includes('AlphaX UID 인증 안내') && html.includes('추천코드 A97KvA') && html.includes('가입 후 UID 입력하면 자동 확인'))
+  check('화면 렌더 — 웹 모드 카드1 [웹앱 추가하기]', html.includes('웹앱 추가하기') && !html.includes('지갑 확인'))
+  check('화면 렌더 — 웹 모드 카드2 상태 = 진행 중', html.includes('진행 중'))
+  check('화면 렌더 — 화면 제목', html.includes('진행 중인 이벤트'))
+  check('화면 렌더 — data-events-screen-body', html.includes('data-events-screen-body'))
 
   const pwaHtml = renderToStaticMarkup(
-    createElement(EventsSheet, {
-      open: true,
-      onClose: () => {},
+    createElement(EventsScreen, {
+      hidden: false,
       clientMode: 'pwa',
       authed: true,
       onGoWallet: () => {},
       onGoPredict: () => {},
+      onBack: () => {},
     }),
   )
-  check('시트 렌더 — PWA 모드 카드1 [지갑 확인]', pwaHtml.includes('지갑 확인') && pwaHtml.includes('웹앱 추가하기') === false)
-  check('시트 렌더 — PWA 모드 카드2 [적용 대상]', pwaHtml.includes('적용 대상'))
+  check('화면 렌더 — PWA 모드 카드1 [지갑 확인]', pwaHtml.includes('지갑 확인') && pwaHtml.includes('웹앱 추가하기') === false)
+  check('화면 렌더 — PWA 모드 카드2 [적용 대상]', pwaHtml.includes('적용 대상'))
 
   setLang('en')
   const enHtml = renderToStaticMarkup(
-    createElement(EventsSheet, {
-      open: true,
-      onClose: () => {},
+    createElement(EventsScreen, {
+      hidden: false,
       clientMode: 'web',
       authed: false,
       onGoWallet: () => {},
       onGoPredict: () => {},
+      onBack: () => {},
     }),
   )
-  check('시트 렌더 — 영어', enHtml.includes('Ongoing Events') && enHtml.includes('AlphaX UID Verification') && enHtml.includes('Add web app') && enHtml.includes('Try it now'))
+  check('화면 렌더 — 영어', enHtml.includes('Ongoing Events') && enHtml.includes('AlphaX UID Verification') && enHtml.includes('Add web app') && enHtml.includes('Try it now'))
   setLang('ko')
 
-  // 시트 CSS
+  const hiddenHtml = renderToStaticMarkup(
+    createElement(EventsScreen, {
+      hidden: true,
+      clientMode: 'web',
+      authed: true,
+      onGoWallet: () => {},
+      onGoPredict: () => {},
+      onBack: () => {},
+    }),
+  )
+  check('화면 숨김 — is-hidden · aria-hidden', hiddenHtml.includes('is-hidden') && hiddenHtml.includes('aria-hidden="true"'))
+
+  // 카드 CSS (v0.18.2 그대로)
   const list = block(css, '.events-list')
   check('.events-list — 세로 1열', list.includes('flex-direction: column;'), list)
   const media = block(css, '.event-card-media')
@@ -271,29 +284,26 @@ const stylesEntry = read('src/styles.css')
   check('.event-card-badge — 잉크 알약', badge.includes('background: #0d0d0d;') && badge.includes('border-radius: 999px;'), badge)
 }
 
-/* ------------------------------------------------------------ 5. 다시 보기 진입점 */
+/* ------------------------------------------------------------ 5. v0.18.3 — 이벤트 탭 · 중복 진입점 정리 */
 
 {
   const settings = read('src/components/SettingsScreen.tsx')
-  check('설정 — onOpenEvents prop', settings.includes('onOpenEvents?: () => void') && settings.includes('onOpenEvents,'))
-  check('설정 — 진행 중인 이벤트 행', settings.includes('data-events-entry') && settings.includes("t('events.entry')") && settings.includes("t('events.entryHint')"))
-  check('설정 — Gift 아이콘 1.6px', settings.includes('<Gift size={17} strokeWidth={1.6}'))
+  check('설정 — v0.18.3 에서 진행 중인 이벤트 행 제거', !settings.includes('data-events-entry') && !settings.includes('onOpenEvents'))
+  check('설정 — Gift 아이콘 import 제거', !settings.includes('Gift'))
   check('설정 — 기존 행 유지(디스코드·설치 안내)', settings.includes('data-install-entry') && settings.includes('DISCORD_URL'))
 
   const topbar = read('src/components/TopBar.tsx')
-  check('피드 헤더 — Gift 아이콘 1.6px · data-feed-events-icon', topbar.includes('<Gift size={18} strokeWidth={1.6}') && topbar.includes('data-feed-events-icon'))
-  check('피드 헤더 — aria-label events.openAria', topbar.includes("t('events.openAria')"))
+  check('피드 헤더 — v0.18.3 에서 Gift 아이콘 제거', !topbar.includes('data-feed-events-icon') && !topbar.includes('onOpenEvents') && !topbar.includes('Gift'))
   const feed = read('src/components/FeedScreen.tsx')
-  check('FeedScreen — onOpenEvents 전달', feed.includes('onOpenEvents?: () => void') && feed.includes('onOpenEvents={onOpenEvents}'))
+  check('FeedScreen — onOpenEvents 제거', !feed.includes('onOpenEvents'))
 
   const app = read('src/App.tsx')
-  check('App — EventPromoModal · EventsSheet 연결', app.includes('<EventPromoModal') && app.includes('<EventsSheet') && app.includes("from './components/EventPromoModal'") && app.includes("from './components/EventsSheet'"))
+  check('App — EventPromoModal · EventsScreen 연결', app.includes('<EventPromoModal') && app.includes('<EventsScreen') && app.includes("from './components/EventPromoModal'") && app.includes("from './components/EventsScreen'"))
+  check('App — EventsSheet 제거', !app.includes('EventsSheet') && !existsSync('src/components/EventsSheet.tsx'))
   check('App — 노출 규칙 사용', app.includes('shouldShowEventPromo({ anySheetOpen: hasOpenLayer() })') && app.includes('hideEventPromoForToday()'))
-  check('App — 설정·피드에 onOpenEvents 전달', (app.match(/onOpenEvents=\{openEvents\}/g) ?? []).length >= 2)
+  check('App — 모달 CTA → 이벤트 탭 이동', app.includes('openEventsFromPromo') && app.includes("changeTab('events')") && app.includes('setPromoOpen(false)'))
+  check('App — 이벤트 화면 렌더 hidden={tab !== \'events\'}', app.includes("<EventsScreen") && app.includes("hidden={tab !== 'events'}"))
   check('App — 지갑·예측 탭 이동', app.includes("setTab('wallet')") && app.includes("setTab('predict')"))
-
-  const topBtn = block(css, '.top-events-btn')
-  check('.top-events-btn — 30px 모노 버튼', topBtn.includes('width: 30px;') && topBtn.includes('height: 30px;') && topBtn.includes('background: transparent;'), topBtn)
 }
 
 /* ------------------------------------------------------------ 6. i18n ko/en 대칭 */
@@ -365,18 +375,18 @@ const stylesEntry = read('src/styles.css')
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.18.2', pkg.version, '0.18.2')
+  eq('package.json 0.18.3', pkg.version, '0.18.3')
   check('test 스크립트에 test:v182 포함', pkg.scripts.test.includes('test:v182'))
   check('test:v182 스크립트 등록', pkg.scripts['test:v182']?.includes('tests/v182-events.test.ts') ?? false)
 
   const html = read('index.html')
-  check('index.html — groon-version 0.18.2', html.includes('<meta name="groon-version" content="0.18.2" />'))
-  check('public/sw.js — 캐시 groon-v0.18.2', read('public/sw.js').includes("const CACHE = 'groon-v0.18.2'"))
-  check('public/manifest.json — version 0.18.2', read('public/manifest.json').includes('"version": "0.18.2"'))
+  check('index.html — groon-version 0.18.3', html.includes('<meta name="groon-version" content="0.18.3" />'))
+  check('public/sw.js — 캐시 groon-v0.18.3', read('public/sw.js').includes("const CACHE = 'groon-v0.18.3'"))
+  check('public/manifest.json — version 0.18.3', read('public/manifest.json').includes('"version": "0.18.3"'))
 
-  check('docs/sw.js — 캐시 groon-v0.18.2', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.18.2'"))
-  check('docs/index.html — groon-version 0.18.2', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.18.2"'))
-  check('docs/manifest.json — version 0.18.2', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.18.2"'))
+  check('docs/sw.js — 캐시 groon-v0.18.3', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.18.3'"))
+  check('docs/index.html — groon-version 0.18.3', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.18.3"'))
+  check('docs/manifest.json — version 0.18.3', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.18.3"'))
   for (const name of ['drop-05sol.webp', 'pwa-5000p.webp', 'alphax-uid.webp', 'predict-demo.webp']) {
     check(`docs/events/${name} — 빌드 번들 포함`, existsSync(`docs/events/${name}`) && readFileSync(`docs/events/${name}`).length > 10_000)
   }
@@ -387,7 +397,7 @@ const stylesEntry = read('src/styles.css')
     check('docs/assets — 빌드 CSS 에 .promo-modal-card · .event-card', Boolean(builtCss) && read(`docs/assets/${builtCss}`).includes('.promo-modal-card') && read(`docs/assets/${builtCss}`).includes('.event-card-media'))
     const builtJs = assets.find((name) => name.startsWith('index-') && name.endsWith('.js'))
     const js = builtJs ? read(`docs/assets/${builtJs}`) : ''
-    check('docs/assets — 빌드 JS 에 모달·시트 데이터 속성', js.includes('data-event-promo-modal') && js.includes('data-events-sheet') && js.includes('data-event-card'))
+    check('docs/assets — 빌드 JS 에 모달·이벤트 화면 데이터 속성', js.includes('data-event-promo-modal') && js.includes('data-events-screen') && js.includes('data-event-card'))
     check('docs/assets — 빌드 JS 에 events 경로', js.includes('./events/drop-05sol.webp') && js.includes('./events/predict-demo.webp'))
     check('docs/assets — 빌드 JS 에 localStorage 키', js.includes('tcapp.eventModalHideDate.v1'))
   } else {
@@ -396,7 +406,7 @@ const stylesEntry = read('src/styles.css')
 }
 
 if (failures > 0) {
-  console.error(`\nv0.18.2 events: ${failures} of ${checks} checks FAILED`)
+  console.error(`\nv0.18.3 events: ${failures} of ${checks} checks FAILED`)
   process.exit(1)
 }
-console.log(`v0.18.2 events: ${checks} checks passed`)
+console.log(`v0.18.3 events: ${checks} checks passed`)

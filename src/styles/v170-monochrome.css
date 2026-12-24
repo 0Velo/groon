@@ -4633,35 +4633,154 @@ body,
   word-break: keep-all;
 }
 
-/* 피드 헤더 Gift 아이콘 — 30px 모노 라인 버튼 */
-.top-events-btn {
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: #0d0d0d;
-}
-
-.top-events-btn svg {
-  display: block;
-  stroke-width: 1.6;
-}
-
-.top-events-btn:active {
-  background: #f5f5f7;
-  transform: scale(0.94);
-}
-
-/* 설정 › 진행 중인 이벤트 아이콘 — 설치 안내 행과 같은 원형 모노 아이콘 */
-.settings-row[data-events-entry] .settings-row-icon svg {
-  display: block;
-  stroke-width: 1.6;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .promo-modal-card { animation: none; }
   .promo-modal-cta,
-  .event-card-cta,
-  .top-events-btn { transition: none; }
+  .event-card-cta { transition: none; }
+}
+
+/* ================================================================ v0.18.3
+ * 이벤트 전용 탭 (하단 6탭: 피드 · 예측 · 차트 · 이벤트 · 지갑 · 설정)
+ *   · 6등분 탭바 — 390px에서 한/영 라벨 줄바꿈·넘침 없음(nowrap · 10.5px)
+ *   · 이벤트 화면 — 공용 모바일 TopBar(이벤트) + 4장 카드 1열 스크롤 (v0.18.2 카드 재사용)
+ *   · 데스크탑은 자체 헤더(뒤로가기) + 차트 옆 55% 분할
+ */
+
+.tabbar[data-tabbar-tabs='6'] .tab {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 56px;
+  min-height: 56px;
+  gap: 3px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #8e8e93;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.tabbar[data-tabbar-tabs='6'] .tab .tab-icon,
+.tabbar[data-tabbar-tabs='6'] .tab .tab-icon svg {
+  width: 22px;
+  height: 22px;
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+.tabbar[data-tabbar-tabs='6'] .tab .tab-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tabbar[data-tabbar-tabs='6'] .tab.is-active {
+  color: #0d0d0d;
+  font-weight: 700;
+}
+
+.tabbar[data-tabbar-tabs='6'] .tab-label {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: clip;
+}
+
+/* 이벤트 탭 모바일 헤더 — 설정처럼 가운데 제목만 남긴다 */
+.mobile-topbar[data-tab='events'] .brand {
+  visibility: hidden;
+}
+
+.mobile-topbar[data-tab='events'] .top-right {
+  display: none;
+}
+
+.mobile-topbar[data-tab='events'] .topbar-title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+/* 이벤트 화면 */
+.events-pane {
+  background: #ffffff;
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+.events-head {
+  display: none;
+}
+
+.events-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overflow-x: clip;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 16px calc(24px + env(safe-area-inset-bottom));
+}
+
+.events-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.events-screen .events-list {
+  gap: 14px;
+}
+
+@media (min-width: 1024px) {
+  .split:has(.events-pane:not(.is-hidden)) .feed-pane {
+    display: none;
+  }
+
+  .events-pane {
+    flex: 1 1 55%;
+  }
+
+  .events-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    padding: 18px 24px 12px;
+    border-bottom: 1px solid #eaeaea;
+    background: #ffffff;
+  }
+
+  .events-back {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    margin-left: -6px;
+    color: #0d0d0d;
+  }
+
+  .events-back svg {
+    stroke-width: 2.1;
+  }
+
+  .events-title {
+    margin: 0;
+    color: #0d0d0d;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+  }
+
+  .events-scroll {
+    padding: 16px 24px 28px;
+  }
 }

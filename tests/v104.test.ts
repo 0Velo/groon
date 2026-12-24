@@ -232,14 +232,14 @@ function eq(name: string, actual: unknown, expected: unknown): void {
 {
   const tabbar = readFileSync('src/components/TabBar.tsx', 'utf8')
   eq(
-    '탭바 — 5개 라벨 순서',
+    '탭바 — 6개 라벨 순서 (v0.18.3 이벤트 탭 추가)',
     [...tabbar.matchAll(/label:\s*'([^']+)'/g)].map((m) => m[1]),
-    ['피드', '예측', '차트', '지갑', '설정'],
+    ['피드', '예측', '차트', '이벤트', '지갑', '설정'],
   )
   eq(
-    '탭바 — 5개 key 순서',
+    '탭바 — 6개 key 순서 (v0.18.3 이벤트 탭 추가)',
     [...tabbar.matchAll(/key:\s*'([^']+)'/g)].map((m) => m[1]),
-    ['chat', 'predict', 'chart', 'wallet', 'settings'],
+    ['chat', 'predict', 'chart', 'events', 'wallet', 'settings'],
   )
   check('탭바 — data-tabbar-tabs', tabbar.includes('data-tabbar-tabs={TABS.length}') && tabbar.includes('data-tab={item.key}'))
 
@@ -343,7 +343,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   eq('styles.css 마지막 import 가 v170-monochrome.css', imports[imports.length - 1], 'v170-monochrome.css')
 
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.18.2', pkg.version, '0.18.2')
+  eq('package.json 버전 0.18.3', pkg.version, '0.18.3')
   check('test 스크립트에 test:v104 포함', pkg.scripts.test.includes('test:v104'))
   check('test:v104 스크립트 존재', Boolean(pkg.scripts['test:v104']))
 }
