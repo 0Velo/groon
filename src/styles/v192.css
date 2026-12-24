@@ -1,0 +1,419 @@
+/* ================================================================ Groon v0.19.2
+ *
+ * 관리자 전용 공지(Announcement) UI — 무채색 화이트 + 딥블랙 iOS 네이티브 톤
+ *
+ *   · 피드 상단 고정 공지 띠(.announcement-banner) — 잉크블랙 띠 · 흰 타이포
+ *   · 공지 상세·목록 시트(.announce-detail · .announce-row · .announce-cta)
+ *   · 운영자 전용 컨트롤(.announce-chip · .announce-action-btn · .announce-admin)
+ *   · 작성/수정 시트(.announce-textarea · .announce-toggle-row)
+ */
+
+/* ---------------------------------------------------------------- 피드 상단 공지 띠 */
+
+.announcement-banner {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 16px;
+  border: none;
+  border-bottom: 1px solid #0d0d0d;
+  border-radius: 0;
+  background: #0d0d0d;
+  color: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.announcement-banner:active {
+  background: #1f1f1f;
+}
+
+.announcement-banner-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.announcement-banner-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.announcement-banner-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.announcement-banner-tag {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0d0d0d;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+}
+
+.announcement-banner-title {
+  min-width: 0;
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.announcement-banner-body {
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.announcement-banner-chevron {
+  flex: none;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+@media (min-width: 1024px) {
+  .announcement-banner {
+    padding: 8px 20px;
+  }
+}
+
+/* ---------------------------------------------------------------- 공지 시트 */
+
+.announce-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f2f2f4;
+  color: #6e6e73;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  vertical-align: middle;
+}
+
+.announce-tag.is-ink {
+  background: #0d0d0d;
+  color: #ffffff;
+}
+
+.announce-detail {
+  padding: 2px 0 18px;
+  border-bottom: 1px solid #eaeaea;
+}
+
+.announce-detail-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.announce-detail-date {
+  margin-left: auto;
+  color: #8e8e93;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.announce-detail-title {
+  margin: 0 0 8px;
+  color: #0d0d0d;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.announce-detail-body {
+  margin: 0 0 14px;
+  color: #1c1c1e;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.announce-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 13px 16px;
+  border-radius: 14px;
+  background: #0d0d0d;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.announce-cta:active {
+  background: #2a2a2a;
+}
+
+.announce-list {
+  margin-top: 18px;
+}
+
+.announce-list-title {
+  margin: 0 0 8px;
+  color: #6e6e73;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.announce-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 4px;
+  border: none;
+  border-bottom: 1px solid #eaeaea;
+  background: transparent;
+  color: #0d0d0d;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.announce-row:last-child {
+  border-bottom: none;
+}
+
+.announce-row.is-active {
+  background: #fafafa;
+}
+
+.announce-row-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.announce-row-title {
+  display: block;
+  overflow: hidden;
+  color: #0d0d0d;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.announce-row-title .announce-tag {
+  margin-right: 5px;
+}
+
+.announce-row-date {
+  color: #8e8e93;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.announce-row > svg {
+  flex: none;
+  color: #a1a1a6;
+}
+
+.announce-empty {
+  padding: 26px 0 18px;
+}
+
+/* ---------------------------------------------------------------- 운영자 컨트롤 */
+
+.announce-admin {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.announce-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.announce-chip {
+  padding: 6px 10px;
+  border: 1px solid #e5e5ea;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #6e6e73;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.announce-chip.is-on {
+  border-color: #0d0d0d;
+  background: #0d0d0d;
+  color: #ffffff;
+}
+
+.announce-chip:disabled {
+  opacity: 0.5;
+}
+
+.announce-admin-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.announce-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 12px;
+  border: 1px solid #e5e5ea;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0d0d0d;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.announce-action-btn:active {
+  background: #f5f5f7;
+}
+
+.announce-action-btn.is-danger {
+  border-color: #0d0d0d;
+}
+
+.announce-action-btn.is-primary {
+  border-color: #0d0d0d;
+  background: #0d0d0d;
+  color: #ffffff;
+}
+
+.announce-action-btn:disabled {
+  opacity: 0.5;
+}
+
+.announce-confirm {
+  padding: 10px 12px;
+  border: 1px solid #e5e5ea;
+  border-radius: 12px;
+  background: #fafafa;
+  color: #0d0d0d;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.announce-confirm p {
+  margin: 0 0 8px;
+}
+
+.announce-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.announce-create-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+
+/* ---------------------------------------------------------------- 작성·수정 시트 */
+
+.announce-textarea {
+  height: auto;
+  min-height: 112px;
+  padding: 10px 12px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.announce-editor-toggles {
+  margin-top: 4px;
+  border-top: 1px solid #eaeaea;
+}
+
+.announce-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 2px;
+  border-bottom: 1px solid #eaeaea;
+  color: #0d0d0d;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- 어드민 패널 */
+
+.settings-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.settings-section-head .settings-section-title {
+  margin-bottom: 0;
+}
+
+.announce-admin-row {
+  align-items: flex-start;
+}
+
+.announce-admin-row .announce-chip-row {
+  margin-top: 8px;
+}

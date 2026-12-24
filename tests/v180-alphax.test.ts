@@ -90,7 +90,7 @@ function walk(dir: string): string[] {
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.1', pkg.version, '0.19.1')
+  eq('package.json 0.19.2', pkg.version, '0.19.2')
   check('test 스크립트에 test:v180 포함', pkg.scripts.test.includes('test:v180'))
   check('test:v190 스크립트 등록', Boolean(pkg.scripts['test:v190']))
 }

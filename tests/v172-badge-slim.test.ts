@@ -4,7 +4,7 @@
  *  ② Easy 모드 등락률 알약(.easy-change-badge) — 12.5px/800/24px → 11px/600/20px · padding 2px 7px
  *  ③ 세로 중앙 정렬(align-self: center) · 가격·24h 절대변동과의 간격 quote-line gap 8px
  *  ④ 하락·보합 배지도 동일 크기 유지 · 이전 버전 기능(프사 컬러·가로 넘침 가드) 불변
- *  ⑤ 버전: package.json 0.19.1 · index.html · sw.js groon-v0.19.1 · manifest 0.19.0 · docs/ 빌드
+ *  ⑤ 버전: package.json 0.19.2 · index.html · sw.js groon-v0.19.2 · manifest 0.19.0 · docs/ 빌드
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 
@@ -89,15 +89,15 @@ const html = read('index.html')
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.1', pkg.version, '0.19.1')
+  eq('package.json 0.19.2', pkg.version, '0.19.2')
   check('test 스크립트에 test:v172 포함', pkg.scripts.test.includes('test:v172'))
   check('test:v172 스크립트 등록', pkg.scripts['test:v172']?.includes('tests/v172-badge-slim.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.19.1', read('public/sw.js').includes("const CACHE = 'groon-v0.19.1'"))
-  check('index.html — groon-version 0.19.0', html.includes('<meta name="groon-version" content="0.19.1" />'))
-  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.1"'))
-  check('docs/sw.js — 캐시 groon-v0.19.1', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.1'"))
-  check('docs/index.html — groon-version 0.19.0', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.1"'))
-  check('docs/manifest.json — version 0.19.0', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.1"'))
+  check('public/sw.js — 캐시 groon-v0.19.2', read('public/sw.js').includes("const CACHE = 'groon-v0.19.2'"))
+  check('index.html — groon-version 0.19.0', html.includes('<meta name="groon-version" content="0.19.2" />'))
+  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.2"'))
+  check('docs/sw.js — 캐시 groon-v0.19.2', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.2'"))
+  check('docs/index.html — groon-version 0.19.0', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.2"'))
+  check('docs/manifest.json — version 0.19.0', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.2"'))
   const assets = readdirSync('docs/assets')
   const builtCss = assets.find((name) => name.startsWith('index-') && name.endsWith('.css'))
   check('docs/assets — 빌드 CSS에 슬림 배지 규칙 반영', Boolean(builtCss) && read(`docs/assets/${builtCss}`).includes('height:20px') && read(`docs/assets/${builtCss}`).includes('font-size:11px'))

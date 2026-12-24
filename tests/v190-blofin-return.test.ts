@@ -232,14 +232,14 @@ const css = read('src/styles/v170-monochrome.css')
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.1', pkg.version, '0.19.1')
+  eq('package.json 0.19.2', pkg.version, '0.19.2')
   check('test 체인에 test:v190 포함', pkg.scripts.test.includes('test:v190'))
   check('test:v190 스크립트', pkg.scripts['test:v190']?.includes('tests/v190-blofin-return.test.ts') ?? false)
-  check('index.html — groon-version 0.19.0', read('index.html').includes('<meta name="groon-version" content="0.19.1" />'))
-  check('public/sw.js — 캐시 groon-v0.19.1', read('public/sw.js').includes("const CACHE = 'groon-v0.19.1'"))
-  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.1"'))
-  check('docs/index.html — 0.19.0', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.1"'))
-  check('docs/sw.js — groon-v0.19.1', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.1'"))
+  check('index.html — groon-version 0.19.0', read('index.html').includes('<meta name="groon-version" content="0.19.2" />'))
+  check('public/sw.js — 캐시 groon-v0.19.2', read('public/sw.js').includes("const CACHE = 'groon-v0.19.2'"))
+  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.2"'))
+  check('docs/index.html — 0.19.0', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.2"'))
+  check('docs/sw.js — groon-v0.19.2', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.2'"))
   check('docs/events/blofin-connect.webp — 빌드 포함', existsSync('docs/events/blofin-connect.webp') && readFileSync('docs/events/blofin-connect.webp').length > 10_000)
   check('docs/events/alphax-uid.webp — 빌드에서 제거', !existsSync('docs/events/alphax-uid.webp'))
   if (existsSync('docs/assets')) {

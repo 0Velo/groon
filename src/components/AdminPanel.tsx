@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { MessageCircle, ShieldCheck, Trash2, Users } from 'lucide-react'
+import { Megaphone, MessageCircle, ShieldCheck, Trash2, Users } from 'lucide-react'
 import { ADMIN_EMAIL, isAdminEmail, fetchFeedCounts, fetchMembers, type MemberProfile } from '../lib/admin'
 import { listLocalMembers } from '../lib/auth'
 import { isSupabaseConfigured } from '../lib/supabase'
@@ -17,6 +17,10 @@ import {
 } from '../lib/uidVerification'
 import { Sheet } from './Sheet'
 import { BloFinAffiliateDashboard } from './BloFinAffiliateDashboard'
+import { AnnouncementEditorSheet } from './AnnouncementEditorSheet'
+import type { AnnouncementsState } from '../hooks/useAnnouncements'
+import type { Announcement } from '../lib/announcements'
+import { useI18n } from '../lib/i18n'
 
 interface AdminPanelProps {
   open: boolean
@@ -25,6 +29,9 @@ interface AdminPanelProps {
   onDeleteItem: (id: string) => void
   /** 운영자 세션에서만 true — 내 실적 대시보드(BloFin) 노출 게이트 (v0.19.0 복귀). */
   isAdmin?: boolean
+  /** v0.19.2 — 관리자 전용 공지 상태·조작 (App 의 useAnnouncements). */
+  announcements?: AnnouncementsState
+  onToast?: (message: string, tone?: 'info' | 'success' | 'error') => void
 }
 
 function fmtDate(ms: number | null): string {
@@ -51,8 +58,14 @@ function itemLabel(item: FeedItem): string {
  * email; member emails are additionally protected by RLS (admin-only
  * SELECT on profiles), so non-admins cannot read them via the API.
  */
-export function AdminPanel({ open, items, onClose, onDeleteItem, isAdmin = false }: AdminPanelProps) {
+export function AdminPanel({ open, items, onClose, onDeleteItem, isAdmin = false, announcements, onToast }: AdminPanelProps) {
+  const { t, lang } = useI18n()
   const [members, setMembers] = useState<MemberProfile[]>([])
+  // v0.19.2 — 공지 관리(작성/수정/토글/삭제)
+  const [announceEditorOpen, setAnnounceEditorOpen] = useState(false)
+  const [announceEditorTarget, setAnnounceEditorTarget] = useState<Announcement | null>(null)
+  const [announceDeleteTarget, setAnnounceDeleteTarget] = useState<Announcement | null>(null)
+  const [announceBusy, setAnnounceBusy] = useState<string | null>(null)
   const [counts, setCounts] = useState<{ chat: number; signal: number } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -122,12 +135,144 @@ export function AdminPanel({ open, items, onClose, onDeleteItem, isAdmin = false
       .filter((mode): mode is 'pwa' | 'web' => mode === 'pwa' || mode === 'web'),
   )
   const newestFirst = [...items].sort((a, b) => b.createdAt - a.createdAt)
+  const announceItems = announcements?.items ?? []
+
+  const toggleAnnounce = async (item: Announcement, patch: { pinned?: boolean; showBanner?: boolean; active?: boolean }) => {
+    if (!announcements || announceBusy) return
+    setAnnounceBusy(item.id)
+    const result = await announcements.setFlags(item.id, patch)
+    setAnnounceBusy(null)
+    if (!result.ok) onToast?.(t('announce.saveFailed'), 'error')
+  }
+
+  const removeAnnounce = async (item: Announcement) => {
+    if (!announcements || announceBusy) return
+    setAnnounceBusy(item.id)
+    const result = await announcements.remove(item.id)
+    setAnnounceBusy(null)
+    setAnnounceDeleteTarget(null)
+    if (!result.ok) {
+      onToast?.(t('announce.deleteFailed'), 'error')
+      return
+    }
+    onToast?.(t('announce.deleted'), 'success')
+  }
 
   return (
+    <>
     <Sheet open={open} title="어드민" tone="black" layer={60} onClose={onClose}>
       {/* v0.19.0 — 운영자 전용 `내 실적 대시보드` (BloFin 어필리에이트 GROON) 복귀 */}
       <div className="settings-section" data-admin-affiliate-section>
         <BloFinAffiliateDashboard isAdmin={isAdmin} />
+      </div>
+
+      {/* v0.19.2 — 관리자 전용 공지 관리 */}
+      <div className="settings-section" data-admin-announce-section>
+        <div className="settings-section-head">
+          <h2 className="settings-section-title">{t('announce.adminSection')} ({announceItems.length})</h2>
+          <button
+            type="button"
+            className="announce-action-btn is-primary"
+            data-admin-announce-create
+            onClick={() => {
+              setAnnounceEditorTarget(null)
+              setAnnounceEditorOpen(true)
+            }}
+          >
+            + {t('announce.create')}
+          </button>
+        </div>
+        <div className="settings-group">
+          {announceItems.length === 0 ? (
+            <div className="settings-row">
+              <EmptyState
+                className="admin-row-empty"
+                size="inline"
+                icon={<Megaphone size={15} strokeWidth={EMPTY_ICON_STROKE} />}
+                title={announcements?.missing ? t('announce.missing') : t('announce.empty')}
+              />
+            </div>
+          ) : (
+            announceItems.map((item) => (
+              <div className="settings-row announce-admin-row" key={item.id} data-admin-announce-row data-announce-id={item.id}>
+                <span className="settings-row-text">
+                  <span className="settings-row-label settings-row-label--inline">
+                    {item.pinned ? <span className="announce-tag is-ink">{t('announce.pinned')}</span> : null}
+                    {!item.active ? <span className="announce-tag">{t('announce.hidden')}</span> : null}
+                    {item.title}
+                  </span>
+                  <span className="settings-row-hint">{item.body}</span>
+                  <span className="settings-row-hint num">
+                    {item.createdAt
+                      ? new Date(item.createdAt).toLocaleDateString(lang === 'en' ? 'en-US' : 'ko-KR', {
+                          year: 'numeric',
+                          month: 'short',
+                          day: 'numeric',
+                        })
+                      : ''}
+                    {item.linkUrl ? ` · ${item.linkUrl}` : ''}
+                  </span>
+                  <span className="announce-chip-row">
+                    <button
+                      type="button"
+                      className={`announce-chip${item.pinned ? ' is-on' : ''}`}
+                      aria-pressed={item.pinned}
+                      data-admin-announce-toggle="pinned"
+                      disabled={announceBusy === item.id}
+                      onClick={() => void toggleAnnounce(item, { pinned: !item.pinned })}
+                    >
+                      {t('announce.pinTop')}
+                    </button>
+                    <button
+                      type="button"
+                      className={`announce-chip${item.showBanner ? ' is-on' : ''}`}
+                      aria-pressed={item.showBanner}
+                      data-admin-announce-toggle="banner"
+                      disabled={announceBusy === item.id}
+                      onClick={() => void toggleAnnounce(item, { showBanner: !item.showBanner })}
+                    >
+                      {t('announce.showBanner')}
+                    </button>
+                    <button
+                      type="button"
+                      className={`announce-chip${item.active ? ' is-on' : ''}`}
+                      aria-pressed={item.active}
+                      data-admin-announce-toggle="active"
+                      disabled={announceBusy === item.id}
+                      onClick={() => void toggleAnnounce(item, { active: !item.active })}
+                    >
+                      {t('announce.active')}
+                    </button>
+                  </span>
+                </span>
+                <span className="admin-uid-actions">
+                  <button
+                    type="button"
+                    className="admin-uid-btn"
+                    data-admin-announce-edit
+                    disabled={announceBusy === item.id}
+                    onClick={() => {
+                      setAnnounceEditorTarget(item)
+                      setAnnounceEditorOpen(true)
+                    }}
+                  >
+                    {t('announce.editShort')}
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-uid-btn is-reject"
+                    data-admin-announce-delete
+                    disabled={announceBusy === item.id}
+                    onClick={() => setAnnounceDeleteTarget(item)}
+                  >
+                    {t('announce.delete')}
+                  </button>
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+        <p className="sheet-hint">{t('announce.adminHint')}</p>
       </div>
       <div className="settings-section">
         <h2 className="settings-section-title">현황</h2>
@@ -322,6 +467,39 @@ export function AdminPanel({ open, items, onClose, onDeleteItem, isAdmin = false
           </div>
         </div>
       ) : null}
+
+      {announceDeleteTarget ? (
+        <div className="confirm-root">
+          <div className="confirm-backdrop" onClick={() => setAnnounceDeleteTarget(null)} aria-hidden="true" />
+          <div className="confirm-card" role="alertdialog" aria-modal="true" aria-label={t('announce.delete')}>
+            <h3 className="confirm-title">{t('announce.deleteTitle')}</h3>
+            <p className="confirm-text">{t('announce.deleteConfirm')}</p>
+            <div className="confirm-actions">
+              <button type="button" className="confirm-btn" onClick={() => setAnnounceDeleteTarget(null)}>
+                취소
+              </button>
+              <button
+                type="button"
+                className="confirm-btn confirm-btn--danger"
+                data-admin-announce-delete-confirm
+                onClick={() => void removeAnnounce(announceDeleteTarget)}
+              >
+                {t('announce.delete')}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </Sheet>
+    {announcements ? (
+      <AnnouncementEditorSheet
+        open={announceEditorOpen}
+        target={announceEditorTarget}
+        onClose={() => setAnnounceEditorOpen(false)}
+        onSave={async (id, draft) => announcements.save(id, draft)}
+        onToast={onToast}
+      />
+    ) : null}
+    </>
   )
 }

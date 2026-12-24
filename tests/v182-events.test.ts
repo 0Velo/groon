@@ -11,7 +11,7 @@
  *  ⑥ i18n ko/en 대칭 — events.* 키 전부 번역
  *  ⑦ 회귀 없음 — v0.18.1 프사 컬러·빈 화면 모노, v0.18.0 AlphaX A97KvA, v0.17.3 알림 복귀,
  *     v0.17.2 등락률 배지, v0.16.7 i18n, v0.16.6 쉬운/프로 차트, v0.16.5 PWA 5,000P
- *  ⑧ 버전: package.json 0.19.1 · index.html · sw.js groon-v0.19.1 · manifest 0.19.0 · docs/ 빌드
+ *  ⑧ 버전: package.json 0.19.2 · index.html · sw.js groon-v0.19.2 · manifest 0.19.0 · docs/ 빌드
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createElement } from 'react'
@@ -375,18 +375,18 @@ const stylesEntry = read('src/styles.css')
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.1', pkg.version, '0.19.1')
+  eq('package.json 0.19.2', pkg.version, '0.19.2')
   check('test 스크립트에 test:v182 포함', pkg.scripts.test.includes('test:v182'))
   check('test:v182 스크립트 등록', pkg.scripts['test:v182']?.includes('tests/v182-events.test.ts') ?? false)
 
   const html = read('index.html')
-  check('index.html — groon-version 0.19.0', html.includes('<meta name="groon-version" content="0.19.1" />'))
-  check('public/sw.js — 캐시 groon-v0.19.1', read('public/sw.js').includes("const CACHE = 'groon-v0.19.1'"))
-  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.1"'))
+  check('index.html — groon-version 0.19.0', html.includes('<meta name="groon-version" content="0.19.2" />'))
+  check('public/sw.js — 캐시 groon-v0.19.2', read('public/sw.js').includes("const CACHE = 'groon-v0.19.2'"))
+  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.2"'))
 
-  check('docs/sw.js — 캐시 groon-v0.19.1', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.1'"))
-  check('docs/index.html — groon-version 0.19.0', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.1"'))
-  check('docs/manifest.json — version 0.19.0', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.1"'))
+  check('docs/sw.js — 캐시 groon-v0.19.2', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.2'"))
+  check('docs/index.html — groon-version 0.19.0', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.2"'))
+  check('docs/manifest.json — version 0.19.0', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.2"'))
   for (const name of ['drop-05sol.webp', 'pwa-5000p.webp', 'blofin-connect.webp', 'predict-demo.webp']) {
     check(`docs/events/${name} — 빌드 번들 포함`, existsSync(`docs/events/${name}`) && readFileSync(`docs/events/${name}`).length > 10_000)
   }

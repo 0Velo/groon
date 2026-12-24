@@ -1,10 +1,10 @@
-/* Groon v0.19.1 — 🌱 추천코드 GROON 통일 배포
+/* Groon v0.19.2 — 🌱 추천코드 GROON 통일 배포
  *
  *  ① 추천코드 단일 출처 — `GROON` · https://partner.blofin.com/d/GROON
  *  ② 앱 전체(소스·i18n·배너)에 `Anbdht` / `blofin.cloud` 잔재 0
  *  ③ 블로핀 연동 배너 — public/events/blofin-connect.webp 1200×675 · docs/ 빌드 포함
  *  ④ 페이백·캐시백·수수료 % 문구 노출 0
- *  ⑤ 버전 0.19.1 · docs/ 빌드 · 테스트 체인 등록
+ *  ⑤ 버전 0.19.2 · docs/ 빌드 · 테스트 체인 등록
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -143,15 +143,15 @@ function stripTags(html: string): string {
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.1', pkg.version, '0.19.1')
+  eq('package.json 0.19.2', pkg.version, '0.19.2')
   check('test 체인에 test:v191 포함', pkg.scripts.test.includes('test:v191'))
   check('test:v191 스크립트', pkg.scripts['test:v191']?.includes('tests/v191-groon-referral.test.ts') ?? false)
-  check('index.html — groon-version 0.19.1', read('index.html').includes('<meta name="groon-version" content="0.19.1" />'))
-  check('public/sw.js — 캐시 groon-v0.19.1', read('public/sw.js').includes("const CACHE = 'groon-v0.19.1'"))
-  check('public/manifest.json — version 0.19.1', read('public/manifest.json').includes('"version": "0.19.1"'))
-  check('docs/index.html — 0.19.1', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.1"'))
-  check('docs/sw.js — groon-v0.19.1', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.1'"))
-  check('docs/manifest.json — version 0.19.1', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.1"'))
+  check('index.html — groon-version 0.19.2', read('index.html').includes('<meta name="groon-version" content="0.19.2" />'))
+  check('public/sw.js — 캐시 groon-v0.19.2', read('public/sw.js').includes("const CACHE = 'groon-v0.19.2'"))
+  check('public/manifest.json — version 0.19.2', read('public/manifest.json').includes('"version": "0.19.2"'))
+  check('docs/index.html — 0.19.2', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.2"'))
+  check('docs/sw.js — groon-v0.19.2', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.2'"))
+  check('docs/manifest.json — version 0.19.2', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.2"'))
 
   if (existsSync('docs/assets')) {
     const assets = readdirSync('docs/assets')
@@ -165,7 +165,7 @@ function stripTags(html: string): string {
 }
 
 if (failures > 0) {
-  console.error(`\nv0.19.1 groon-referral: ${failures} of ${checks} checks FAILED`)
+  console.error(`\nv0.19.2 groon-referral: ${failures} of ${checks} checks FAILED`)
   process.exit(1)
 }
-console.log(`v0.19.1 groon-referral: ${checks} checks passed`)
+console.log(`v0.19.2 groon-referral: ${checks} checks passed`)

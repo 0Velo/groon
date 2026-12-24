@@ -41,6 +41,8 @@ import { hasOpenLayer, isTopLayer, popLayer, pushLayer } from './lib/layers'
 import { hideEventPromoForToday, shouldShowEventPromo } from './lib/eventPromo'
 import { useMediaQuery } from './hooks/useUi'
 import { AdminPanel } from './components/AdminPanel'
+import { AnnouncementSheet } from './components/AnnouncementSheet'
+import { useAnnouncements } from './hooks/useAnnouncements'
 import { AuthSheet } from './components/AuthSheet'
 import { ChartScreen } from './components/ChartScreen'
 import { FeedScreen } from './components/FeedScreen'
@@ -68,6 +70,9 @@ export default function App() {
   const { t, lang } = useI18n()
   const { prices, status, ensureTicker } = useMarket()
   const auth = useAuth()
+  // v0.19.2 — 관리자 공지(피드 상단 띠·전체 공지 시트·어드민 관리).
+  const announcements = useAnnouncements(auth.isAdmin)
+  const [announceOpen, setAnnounceOpen] = useState(false)
   const avatar = useAvatar(auth.session?.email ?? null)
   const feed = useFeed(prices, avatar.photo?.startsWith('http') ? avatar.photo : null, auth.isAdmin)
   const follows = useFollows(feed.name, !!auth.session)
@@ -908,6 +913,8 @@ export default function App() {
           rankingOpen={rankingOpen}
           onOpenRanking={() => setRankingOpen(true)}
           onCloseRanking={() => setRankingOpen(false)}
+          announcement={announcements.banner}
+          onOpenAnnouncements={() => setAnnounceOpen(true)}
         />
         {!desktop ? walletScreen('pane', tab !== 'wallet') : null}
         {!desktop ? settingsScreen('pane', tab !== 'settings') : null}
@@ -1008,6 +1015,8 @@ export default function App() {
           open={adminOpen}
           isAdmin={auth.isAdmin}
           items={feed.items}
+          announcements={announcements}
+          onToast={notify}
           onClose={() => setAdminOpen(false)}
           onDeleteItem={(id) => {
             feed.deleteItem(id)
@@ -1015,6 +1024,14 @@ export default function App() {
           }}
         />
       ) : null}
+
+      <AnnouncementSheet
+        open={announceOpen}
+        isAdmin={auth.isAdmin}
+        state={announcements}
+        onToast={notify}
+        onClose={() => setAnnounceOpen(false)}
+      />
 
       {authOpen ? (
         <AuthSheet

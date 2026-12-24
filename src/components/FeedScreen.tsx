@@ -72,6 +72,8 @@ import {
   type SlashSuggestion,
 } from '../lib/commands'
 import { EXCHANGE_MISSION_TITLE, liveExchanges } from '../lib/exchangeMission'
+import { AnnouncementBanner } from './AnnouncementBanner'
+import type { Announcement } from '../lib/announcements'
 import { t as tLang, useI18n, type Lang } from '../lib/i18n'
 
 type Filter = 'all' | 'following' | 'signal' | 'verified' | 'chat' | 'poll'
@@ -158,6 +160,10 @@ interface FeedScreenProps {
   onQuickSignal?: (draft: SignalDraft) => void
   /** `/타점` 인자 누락 — 작성 시트를 열어 종목·방향·레버리지를 프리필한다. */
   onPrefillSignal?: (prefill: { instId?: string; side?: Side; leverage?: number }) => void
+  /** v0.19.2 — 피드 상단 고정 공지 띠(활성 + show_banner 최상단 1건). */
+  announcement?: Announcement | null
+  /** 공지 띠를 누르면 전체 공지 시트를 연다(App). */
+  onOpenAnnouncements?: () => void
 }
 
 export function FeedScreen({
@@ -200,6 +206,8 @@ export function FeedScreen({
   discordId = null,
   onQuickSignal,
   onPrefillSignal,
+  announcement = null,
+  onOpenAnnouncements,
 }: FeedScreenProps) {
   const { t, lang } = useI18n()
   const { prices, ensureTicker } = useMarket()
@@ -785,6 +793,8 @@ export function FeedScreen({
             </button>
           ))}
         </div>
+        {/* v0.19.2 — 피드 상단 고정 공지 띠 (운영자 작성·show_banner 최상단 1건 · 헤더에 붙어 스크롤에도 고정) */}
+        <AnnouncementBanner announcement={announcement} onOpen={() => onOpenAnnouncements?.()} />
       </header>
 
       {authed ? <PwaBonusBanner mode={clientMode} authed={authed} discordId={discordId} /> : <InstallBanner mode={clientMode} />}
