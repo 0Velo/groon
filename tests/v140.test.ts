@@ -229,11 +229,11 @@ function demoEngineTests(): void {
   eq('데모 — 깨진 저장값은 초기 계좌', readDemoAccount({ getItem: () => '{broken' }).balance, 10_000)
 
   const sheet = read('src/components/DemoTradingSheet.tsx')
-  check('DemoTradingSheet — 무료 가상 연습장 단독(v0.18.0 BloFin 데모 제거)', sheet.includes('data-demo-sheet') && sheet.includes('data-demo-hero') && !sheet.includes('data-demo-bf') && !/blofin/i.test(sheet))
+  check('DemoTradingSheet — 가상 연습장 + BloFin 데모 계정(v0.19.0 복귀)', sheet.includes('data-demo-sheet') && sheet.includes('data-demo-hero') && sheet.includes('data-demo-bf') && /blofin/i.test(sheet))
   check('DemoTradingSheet — 롱/숏 1탭 주문', sheet.includes('data-demo-long') && sheet.includes('data-demo-short'))
   check('DemoTradingSheet — 레버리지·증거금·청산·초기화', sheet.includes('data-demo-lev') && sheet.includes('data-demo-margin') && sheet.includes('data-demo-close') && sheet.includes('data-demo-reset'))
   check('DemoTradingSheet — 실시간 시세 OKX', sheet.includes('useMarket()') && sheet.includes('prices[instId]'))
-  check('DemoTradingSheet — BloFin 데모 연결 폼 제거(v0.18.0)', !sheet.includes('data-demo-connect-submit') && !sheet.includes('connectBloFinDemo') && !sheet.includes('data-demo-bf'))
+  check('DemoTradingSheet — BloFin 데모 연결 폼(v0.19.0 복귀)', sheet.includes('data-demo-connect-submit') && sheet.includes('connectBloFinDemo') && sheet.includes('data-demo-bf'))
   const wallet = read('src/components/WalletScreen.tsx')
   check('WalletScreen — 데모 트레이딩 1탭 진입 카드', wallet.includes('data-wallet-demo-entry') && wallet.includes('onOpenDemo'))
   const app = read('src/App.tsx')
@@ -346,7 +346,7 @@ function liveFillTests(): void {
   const hook = read('src/hooks/useBloFinLiveFills.ts')
   check('useBloFinLiveFills — 기준선·중복 방지', hook.includes('detectNewFills') && hook.includes('seenRef') && hook.includes('lastIdRef'))
   const wallet = read('src/components/WalletScreen.tsx')
-  check('WalletScreen — v0.18.0 BloFin 체결 훅·카드·폴링 제거', !wallet.includes('useBloFinLiveFills(') && !wallet.includes('data-live-fill-card') && !wallet.includes('shouldWatchBloFinFills'))
+  check('WalletScreen — v0.19.0 BloFin 체결 훅·카드·폴링 복귀', wallet.includes('useBloFinLiveFills(') && wallet.includes('data-live-fill-card') && wallet.includes('shouldWatchBloFinFills'))
   check('체결 감시 훅·라이브러리 보존(v0.18.0)', read('src/hooks/useBloFinLiveFills.ts').includes('detectNewFills') && read('src/lib/exchanges/liveSync.ts').includes('shouldWatchBloFinFills'))
 
   // 서버 증분 감지 (blofin-sync)
@@ -433,7 +433,7 @@ function weeklyTests(): void {
   const sheet = read('src/components/RankingSheet.tsx')
   check('RankingSheet — 주간 수익왕 탭', sheet.includes('data-rank-tab="weekly"') && sheet.includes('주간 수익왕'))
   check('RankingSheet — 왕관·ROI·승률·거래 횟수', sheet.includes('WeeklyKingCard') && sheet.includes('Crown') && sheet.includes('weeklyKingSub(row)'))
-  check('RankingSheet — 빈 상태(블로핀 CTA 제거 · v0.18.0)', sheet.includes('data-weekly-empty') && !sheet.includes('data-weekly-cta') && !sheet.includes('블로핀'))
+  check('RankingSheet — 빈 상태 BloFin CTA(v0.19.0 복귀)', sheet.includes('data-weekly-empty') && sheet.includes('data-weekly-cta') && sheet.includes('블로핀'))
   check('RankingSheet — 숨김 유저 필터 전달', sheet.includes('hiddenAuthors,') && sheet.includes('viewerName: name'))
 }
 
@@ -454,7 +454,7 @@ function sqlTests(): void {
   const wallet = read('src/components/WalletScreen.tsx')
   check('보안 유지 — 실체결 숨김 필터 그대로(지갑 BloFin 공유 UI 제거)', read('src/components/FeedScreen.tsx').includes('isVerifiedHiddenFromViewer') && read('src/components/RankingSheet.tsx').includes('filterSignalsForViewer'))
   const sheet = read('src/components/DemoTradingSheet.tsx')
-  check('데모 시트 — BloFin API 키 입력 제거(v0.18.0)', !sheet.includes('type="password"') && !sheet.includes('apiKey'))
+  check('데모 시트 — BloFin 데모 API 키 입력(v0.19.0 복귀)', sheet.includes('type="password"') && sheet.includes('apiKey') && sheet.includes('connectBloFinDemo'))
   // 데모 연습장은 서버 포인트·지갑을 건드리지 않는다
   check('데모 — point_wallets/서버 저장 미사용', !read('src/lib/demoTrading.ts').includes('supabase') && !sheet.includes('point_wallets'))
 }
@@ -463,11 +463,11 @@ function sqlTests(): void {
 
 function versionTests(): void {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.18.3', pkg.version, '0.18.3')
+  eq('package.json 버전 0.19.0', pkg.version, '0.19.0')
   check('test 스크립트에 test:v140 포함', pkg.scripts.test.includes('test:v140'))
   check('test:v140 — tests/v140.test.ts', pkg.scripts['test:v140']?.includes('tests/v140.test.ts') ?? false)
-  check('sw.js — 캐시 groon-v0.18.3', read('public/sw.js').includes("const CACHE = 'groon-v0.18.3'"))
-  check('docs/sw.js — 캐시 groon-v0.18.3', read('docs/sw.js').includes("const CACHE = 'groon-v0.18.3'"))
+  check('sw.js — 캐시 groon-v0.19.0', read('public/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
+  check('docs/sw.js — 캐시 groon-v0.19.0', read('docs/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
 }
 
 function main(): void {

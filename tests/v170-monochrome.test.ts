@@ -1,11 +1,11 @@
-/* Groon v0.18.3 — 🎨 흑백 고밀도 모노크롬 전면 개편 (v0.18.0: 프사 컬러 복구 · BloFin 연동됨 가로 넘침 수정)
+/* Groon v0.19.0 — 🎨 흑백 고밀도 모노크롬 전면 개편 (v0.18.0: 프사 컬러 복구 · BloFin 연동됨 가로 넘침 수정)
  *
  *  ① 토큰 — 순백 #FFFFFF · 잉크 #0D0D0D · 보조 #6E6E73/#8E8E93 · 헤어라인 #EAEAEA · tabular-nums
  *  ② 컴포넌트 — 피드(티커→헤더→밑줄 탭) · 차트 Easy/Pro 밑줄 토글 · 예측 5분 카드 ·
  *     지갑 히어로(환전/미션 알약) · 설정(차트 기본 모드·Discord 알약·+5,000P 알약) ·
  *     데모 시트(10,000 USDT 무료 알약·Long|Short·5x~50x·25/50/MAX·요약·주문 버튼)
  *  ③ 유지 — v0.16.4 32자 닉네임 · v0.16.5 PWA 5,000P · v0.16.6 Easy/Pro · v0.16.7 i18n · 보안 패치
- *  ④ 버전: package.json 0.18.3 · index.html · sw.js groon-v0.18.3 · manifest 0.18.3 · docs/ 빌드
+ *  ④ 버전: package.json 0.19.0 · index.html · sw.js groon-v0.19.0 · manifest 0.19.0 · docs/ 빌드
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { DICTIONARY, t } from '../src/lib/i18n'
@@ -114,7 +114,7 @@ const i18n = read('src/lib/i18n.ts')
   check('지갑 — 중앙 초대형 잔고 히어로', wallet.includes('v170-wallet-hero') && wallet.includes('v170-wallet-balance') && wallet.includes('v170.won'))
   check('지갑 — 환전하기(솔리드) + 미션 보기(아웃라인) 알약', wallet.includes('v170-pill--solid') && wallet.includes('data-wallet-exchange') && wallet.includes('v170-pill--outline') && wallet.includes('scrollToMissions'))
   check('지갑 — 환전 시트 연결(PayoutSheet·requestPayout)', wallet.includes('<PayoutSheet') && wallet.includes('requestPayout(') && wallet.includes('onSubmit={submitPayout}'))
-  check('지갑 — v0.18.0 AlphaX UID 인증 카드 (BloFin 실잔고 행 제거)', wallet.includes('<AlphaXUidCard') && !wallet.includes('data-bfba-connect') && !wallet.includes("t('wallet.blofinKicker')"))
+  check('지갑 — v0.19.0 BloFin 실잔고 카드 복귀(AlphaX 없음)', wallet.includes('data-bfba-card') && wallet.includes('data-bfba-connect') && wallet.includes("t('wallet.blofinKicker')") && !wallet.includes('AlphaX'))
   check('지갑 — 무료 데모 연습장 행 + $10,000', wallet.includes('data-wallet-demo-entry') && wallet.includes("t('v170.demoValue')") && t('wallet.demoTitle', undefined, 'ko') === '무료 데모 연습장')
   check('지갑 — 최근 활동 원장 tabular-nums 우측 금액', wallet.includes('h-amt num') && css.includes('.h-amt {'))
   check('지갑 — 히어로 CSS', /\.v170-wallet-balance \{[\s\S]*?font-size: 42px;/.test(css))
@@ -172,15 +172,15 @@ const i18n = read('src/lib/i18n.ts')
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.18.3', pkg.version, '0.18.3')
+  eq('package.json 0.19.0', pkg.version, '0.19.0')
   check('test 스크립트에 test:v170 포함', pkg.scripts.test.includes('test:v170'))
   check('test:v170 스크립트', pkg.scripts['test:v170']?.includes('tests/v170-monochrome.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.18.3', read('public/sw.js').includes("const CACHE = 'groon-v0.18.3'"))
-  check('index.html — groon-version 0.18.3', read('index.html').includes('<meta name="groon-version" content="0.18.3" />'))
-  check('public/manifest.json — version 0.18.3', read('public/manifest.json').includes('"version": "0.18.3"'))
+  check('public/sw.js — 캐시 groon-v0.19.0', read('public/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
+  check('index.html — groon-version 0.19.0', read('index.html').includes('<meta name="groon-version" content="0.19.0" />'))
+  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.0"'))
   check('docs/index.html 존재', existsSync('docs/index.html'))
-  check('docs/sw.js — 캐시 groon-v0.18.3', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.18.3'"))
-  check('docs/manifest.json — version 0.18.3', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.18.3"'))
+  check('docs/sw.js — 캐시 groon-v0.19.0', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
+  check('docs/manifest.json — version 0.19.0', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.0"'))
   const total = (() => {
     const walk = (dir: string): number => {
       let sum = 0
@@ -197,7 +197,7 @@ const i18n = read('src/lib/i18n.ts')
 }
 
 if (failures > 0) {
-  console.error(`\nv0.18.3 monochrome: ${failures} of ${checks} checks FAILED`)
+  console.error(`\nv0.19.0 monochrome: ${failures} of ${checks} checks FAILED`)
   process.exit(1)
 }
-console.log(`v0.18.3 monochrome: ${checks} checks passed`)
+console.log(`v0.19.0 monochrome: ${checks} checks passed`)

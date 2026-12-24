@@ -54,6 +54,9 @@ import { useReactions } from '../hooks/useReactions'
 import { computeGrades } from '../lib/grade'
 import { EventSheet } from './EventSheet'
 import { ComposeSheet } from './ComposeSheet'
+import { VerifiedShareSheet } from './VerifiedShareSheet'
+import { ExchangeMissionSheet } from './ExchangeMissionSheet'
+import { BloFinConnectSheet } from './BloFinConnectSheet'
 import { TopBar } from './TopBar'
 import { useSignalFollows } from '../hooks/useSignalFollows'
 import { fetchTicker } from '../lib/okx'
@@ -68,6 +71,7 @@ import {
   suggestSlash,
   type SlashSuggestion,
 } from '../lib/commands'
+import { EXCHANGE_MISSION_TITLE, liveExchanges } from '../lib/exchangeMission'
 import { t as tLang, useI18n, type Lang } from '../lib/i18n'
 
 type Filter = 'all' | 'following' | 'signal' | 'verified' | 'chat' | 'poll'
@@ -280,6 +284,9 @@ export function FeedScreen({
   const closeRanking = onCloseRankingProp ?? (() => setRankingLocalOpen(false))
   const [onlineOpen, setOnlineOpen] = useState(false)
   const [eventOpen, setEventOpen] = useState(false)
+  const [exchangeOpen, setExchangeOpen] = useState(false)
+  const [blofinOpen, setBlofinOpen] = useState(false)
+  const [verifiedShareOpen, setVerifiedShareOpen] = useState(false)
   const [composeOpen, setComposeOpen] = useState(false)
   // `/` 슬래시 커맨드 자동완성 (v0.10.0)
   const [slashIndex, setSlashIndex] = useState(0)
@@ -795,6 +802,19 @@ export function FeedScreen({
         <ChevronRight size={13} strokeWidth={2.4} aria-hidden="true" />
       </button>
 
+      {liveExchanges().length > 0 ? (
+        <button
+          type="button"
+          className="event-banner event-banner--mission"
+          onClick={() => setExchangeOpen(true)}
+          aria-label={t('feed.exmAria', { title: EXCHANGE_MISSION_TITLE })}
+        >
+          <b>{EXCHANGE_MISSION_TITLE}</b>
+          <span>{t('feed.exmBanner', { pct: liveExchanges()[0].payoutPct ?? 0 })}</span>
+          <ChevronRight size={13} strokeWidth={2.4} aria-hidden="true" />
+        </button>
+      ) : null}
+
       <LoadBanner show={!online || stale} onRetry={onRetryLoad} />
 
       {paper.openList.length > 0 || paper.closedList.length > 0 ? (
@@ -1301,13 +1321,36 @@ export function FeedScreen({
         onToggleFollow={onToggleFollow}
         onClose={closeRanking}
         onOpenProfile={(target) => { closeRanking(); onOpenProfile?.(target) }}
+        onOpenBloFin={() => { closeRanking(); setBlofinOpen(true) }}
       />
       <EventSheet open={eventOpen} onClose={() => setEventOpen(false)} />
+      <ExchangeMissionSheet
+        open={exchangeOpen}
+        onClose={() => setExchangeOpen(false)}
+        discordId={authed ? discordId : null}
+        nickname={name}
+        onRequireLogin={onRequireLogin}
+      />
+      <BloFinConnectSheet
+        open={blofinOpen}
+        onClose={() => setBlofinOpen(false)}
+        authed={authed}
+        onRequireLogin={onRequireLogin}
+      />
+      <VerifiedShareSheet
+        open={verifiedShareOpen}
+        onClose={() => setVerifiedShareOpen(false)}
+        authed={authed}
+        onRequireLogin={onRequireLogin}
+        onOpenConnect={() => setBlofinOpen(true)}
+      />
       <ComposeSheet
         open={composeOpen}
         onClose={() => setComposeOpen(false)}
         onSignal={onShareSignal}
         onPoll={() => onOpenPoll?.()}
+        onVerifiedShare={() => setVerifiedShareOpen(true)}
+        onBloFin={() => setBlofinOpen(true)}
         onAttach={() => {
           if (onRequireLogin?.()) {
             onGuestAttach?.()

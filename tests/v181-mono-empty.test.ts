@@ -1,4 +1,4 @@
-/* Groon v0.18.3 — 🎨 미로그인 아바타 · 빈 화면 모노 정리
+/* Groon v0.19.0 — 🎨 미로그인 아바타 · 빈 화면 모노 정리
  *
  *  ① 미로그인 설정 기본 프로필 아바타 — 3D 회색 user.png 대신 플랫 모노 라인 SVG
  *     (.account-avatar--guest · #F4F4F5 원 + 1px #EAEAEA 헤어라인 + #71717A 1.6px 선)
@@ -9,7 +9,7 @@
  *  ④ 유저 실제 프로필 사진(.avatar--photo)은 반드시 원본 컬러 유지 — filter: none / grayscale 없음
  *  ⑤ 회귀 없음 — v0.18.0 AlphaX UID 카드 · v0.17.3 알림 복귀·관리자 투표 명단 · v0.17.2 등락률 배지 ·
  *     v0.17.1 프사 컬러 · v0.16.7 i18n · v0.16.6 쉬운/프로 차트 · v0.16.5 웹앱 5,000P
- *  ⑥ 버전: package.json 0.18.3 · index.html · sw.js groon-v0.18.3 · manifest 0.18.3 · docs/ 빌드
+ *  ⑥ 버전: package.json 0.19.0 · index.html · sw.js groon-v0.19.0 · manifest 0.19.0 · docs/ 빌드
  *  ⑦ 모든 빈 상태 문구는 기존 i18n 키 그대로 — 새로 넣은 문구 없음(ko/en 대칭 유지 확인)
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -102,15 +102,15 @@ const stylesEntry = read('src/styles.css')
   check('.avatar--icon — #71717a 선', iconBlock.includes('color: #71717a;'), iconBlock)
   check('.avatar--icon — 1px 헤어라인 링', iconBlock.includes('box-shadow: inset 0 0 0 1px #eaeaea;'), iconBlock)
   check('.avatar--icon svg — 1.6px 선', block(css, '.avatar--icon svg').includes('stroke-width: 1.6;'), block(css, '.avatar--icon svg'))
-  const v181Start = css.indexOf('/* ================================================================ v0.18.3')
+  const v181Start = css.indexOf('/* ================================================================ v0.19.0')
   const v181Block = v181Start >= 0 ? css.slice(v181Start) : ''
-  check('.avatar--photo 는 v0.18.3 블록에서 건드리지 않음', v181Block.length > 0 && !/\.avatar--photo\s*\{/.test(v181Block))
+  check('.avatar--photo 는 v0.19.0 블록에서 건드리지 않음', v181Block.length > 0 && !/\.avatar--photo\s*\{/.test(v181Block))
 }
 
 /* ------------------------------------------------------------ 3. 빈 화면 통일 CSS */
 
 {
-  check('v0.18.3 블록 존재', css.includes('v0.18.3') && css.includes('미로그인 기본 아바타 · 빈 화면 모노'))
+  check('v0.19.0 블록 존재', css.includes('v0.19.0') && css.includes('미로그인 기본 아바타 · 빈 화면 모노'))
   check('v170 이 styles.css 마지막 import 유지', [...stylesEntry.matchAll(/@import '\.\/styles\/([^']+)';/g)].map((m) => m[1]).pop() === 'v170-monochrome.css')
 
   const es = block(css, '.empty-state')
@@ -170,7 +170,7 @@ const stylesEntry = read('src/styles.css')
 
   expectEmpty('PredictScreen.tsx', ['className="predict-empty"', 'data-predict-empty={onlyLive ? \'live\' : \'open\'}', 'className="round-empty"', 'data-round-empty', '<Clock size={22}', '<History size={19}'])
   expectEmpty('PredictSheets.tsx', ['className="payout-history-empty"', 'data-payout-empty', 'className="bet-history-empty"', 'data-bet-history-empty={filter}', '<Wallet size={19}', '<History size={19}'])
-  expectEmpty('WalletScreen.tsx', ['className="hist-empty"', 'data-wallet-history-empty', '<History size={19}', "<AlphaXUidCard"])
+  expectEmpty('WalletScreen.tsx', ['className="hist-empty"', 'data-wallet-history-empty', '<History size={19}', 'data-bfba-card'])
   expectEmpty('DemoTradingSheet.tsx', ['className="demo-empty"', 'data-demo-pos-empty', '<FlaskConical size={19}', "t('demo.emptyPositions')"])
   expectEmpty('ProfileDetailSheet.tsx', ['className="sheet-hint follow-list-empty"', 'data-follow-list-empty={listMode}', 'className="sheet-hint profile-recent-empty"', 'data-profile-signals-empty', '<Users size={19}', '<TrendingUp size={19}'])
   expectEmpty('CommentsSheet.tsx', ['className="comments-empty"', 'data-comments-empty', '<MessageCircle size={19}', "t('comments.empty')"])
@@ -200,9 +200,9 @@ const stylesEntry = read('src/styles.css')
     }
   }
 
-  // 죽은 레거시 컴포넌트(VerifiedShareSheet·ExchangeMissionSheet·BloFinAffiliateDashboard)는 빈 화면 정리 대상 아님
+  // v0.19.0 — BloFin 시트·대시보드가 다시 살아났다 (빈 화면 정리 대상 아님)
   const appSources = ['src/App.tsx', 'src/components/FeedScreen.tsx', 'src/components/WalletScreen.tsx', 'src/components/RankingSheet.tsx', 'src/components/AdminPanel.tsx'].map(read).join('\n')
-  check('레거시 BloFin 시트는 어디서도 import 되지 않음', !appSources.includes('VerifiedShareSheet') && !appSources.includes('ExchangeMissionSheet') && !appSources.includes('BloFinAffiliateDashboard'))
+  check('v0.19.0 — BloFin 시트·대시보드 복귀', appSources.includes('VerifiedShareSheet') && appSources.includes('ExchangeMissionSheet') && appSources.includes('BloFinAffiliateDashboard'))
 }
 
 /* ------------------------------------------------------------ 5. i18n — 새 문구 없음 · ko/en 대칭 유지 */
@@ -228,13 +228,13 @@ const stylesEntry = read('src/styles.css')
 /* ------------------------------------------------------------ 6. 기존 기능 회귀 가드 */
 
 {
-  // v0.18.0 AlphaX UID 인증 카드
+  // v0.19.0 BloFin 전면 복귀 (AlphaX 제거)
   const wallet = read('src/components/WalletScreen.tsx')
-  const alphax = read('src/lib/alphax.ts')
-  check('v0.18.0 — 지갑 AlphaX 카드 유지', wallet.includes('<AlphaXUidCard') && !wallet.includes('data-bfba-card'))
-  check('v0.18.0 — 추천코드 A97KvA 유지', alphax.includes('A97KvA') && alphax.includes('https://www.alphax.com/partner/A97KvA'))
-  check('v0.18.0 — 페이백 % 문구 없음', !/25\s*%|페이백/.test(alphax))
-  check('v0.18.0 — i18n alphax 키 유지', Boolean(DICTIONARY.ko['alphax.statusVerified']) && Boolean(DICTIONARY.en['alphax.statusVerified']))
+  const referral = read('src/lib/exchanges/blofinReferral.ts')
+  check('v0.19.0 — 지갑 BloFin 실잔고 카드 · AlphaX 없음', wallet.includes('data-bfba-card') && wallet.includes('BLOFIN_REFERRAL_CODE') && !wallet.includes('AlphaXUidCard'))
+  check('v0.19.0 — 추천코드 Anbdht · blofin.cloud 링크', referral.includes("BLOFIN_REFERRAL_CODE = 'Anbdht'") && referral.includes('https://www.blofin.cloud/register?referral_code=Anbdht'))
+  check('v0.19.0 — 페이백 % 문구 없음', !/25\s*%|페이백\s*\d/.test(referral))
+  check('v0.19.0 — i18n alphax 키 제거 · events.blofin 키 존재', !Object.keys(DICTIONARY.ko).some((key) => key.startsWith('alphax.')) && Boolean(DICTIONARY.ko['events.blofin.title']) && Boolean(DICTIONARY.en['events.blofin.title']))
 
   // v0.17.3 알림 복귀 · 관리자 투표 명단
   check('v0.17.3 — SW 알림 클릭 복귀 신호 유지', read('public/sw.js').includes('GROON_PUSH_OPEN') && read('src/hooks/feed/resume.ts').includes('GROON_PUSH_OPEN'))
@@ -261,18 +261,18 @@ const stylesEntry = read('src/styles.css')
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.18.3', pkg.version, '0.18.3')
+  eq('package.json 0.19.0', pkg.version, '0.19.0')
   check('test 스크립트에 test:v181 포함', pkg.scripts.test.includes('test:v181'))
   check('test:v181 스크립트 등록', pkg.scripts['test:v181']?.includes('tests/v181-mono-empty.test.ts') ?? false)
 
   const html = read('index.html')
-  check('index.html — groon-version 0.18.3', html.includes('<meta name="groon-version" content="0.18.3" />'))
-  check('public/sw.js — 캐시 groon-v0.18.3', read('public/sw.js').includes("const CACHE = 'groon-v0.18.3'"))
-  check('public/manifest.json — version 0.18.3', read('public/manifest.json').includes('"version": "0.18.3"'))
+  check('index.html — groon-version 0.19.0', html.includes('<meta name="groon-version" content="0.19.0" />'))
+  check('public/sw.js — 캐시 groon-v0.19.0', read('public/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
+  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.0"'))
 
-  check('docs/sw.js — 캐시 groon-v0.18.3', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.18.3'"))
-  check('docs/index.html — groon-version 0.18.3', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.18.3"'))
-  check('docs/manifest.json — version 0.18.3', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.18.3"'))
+  check('docs/sw.js — 캐시 groon-v0.19.0', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
+  check('docs/index.html — groon-version 0.19.0', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.0"'))
+  check('docs/manifest.json — version 0.19.0', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.0"'))
 
   if (existsSync('docs/assets')) {
     const assets = readdirSync('docs/assets')
@@ -287,7 +287,7 @@ const stylesEntry = read('src/styles.css')
 }
 
 if (failures > 0) {
-  console.error(`\nv0.18.3 mono-empty: ${failures} of ${checks} checks FAILED`)
+  console.error(`\nv0.19.0 mono-empty: ${failures} of ${checks} checks FAILED`)
   process.exit(1)
 }
-console.log(`v0.18.3 mono-empty: ${checks} checks passed`)
+console.log(`v0.19.0 mono-empty: ${checks} checks passed`)

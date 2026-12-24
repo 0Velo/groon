@@ -4,7 +4,7 @@ import { cn } from '../lib/format'
 import { PwaBonusSheet } from './PwaBonusSheet'
 import { InstallGuideSheet } from './InstallGuideSheet'
 import type { ClientMode } from '../lib/clientMode'
-import { ALPHAX_CODE } from '../lib/alphax'
+import { BLOFIN_REFERRAL_CODE } from '../lib/exchanges/blofinReferral'
 import { useI18n } from '../lib/i18n'
 
 interface EventsScreenProps {
@@ -56,7 +56,7 @@ function EventCard({ id, image, alt, badge, title, description, cta, onAction }:
  *   v0.18.2 의 진행 중인 이벤트 4종(무광 3D 클레이 배너)을 시트가 아닌 풀스크린으로 보여 준다.
  *   ① 총 0.5 SOL 랜덤 드랍 — 웹앱 추가 + 활동 유저 대상
  *   ② 웹앱 추가 5,000P 즉시 지급 — 홈 화면 추가 후 첫 실행 1회 자동 지급
- *   ③ AlphaX UID 인증 안내 — 추천코드 A97KvA (리워드 비율 문구 없음)
+ *   ③ BloFin 가입·연동 안내 — 추천코드 Anbdht · 가입 후 지갑 탭에서 API 연동
  *   ④ 5분 예측 & 무료 1만불 데모 — 리스크 0원 모의 연습장
  * 모바일은 공용 TopBar(이벤트) 아래에서, 데스크탑은 자체 헤더(뒤로가기) 아래에서 스크롤된다.
  */
@@ -120,13 +120,13 @@ export function EventsScreen({ hidden, clientMode, authed, onGoWallet, onGoPredi
               onAction={() => setGuide('pwa')}
             />
             <EventCard
-              id="alphax-uid"
-              image="./events/alphax-uid.webp"
-              alt={t('events.alphax.title')}
+              id="blofin-connect"
+              image="./events/blofin-connect.webp"
+              alt={t('events.blofin.title')}
               badge={ongoing}
-              title={t('events.alphax.title')}
-              description={t('events.alphax.desc', { code: ALPHAX_CODE })}
-              cta={t('events.alphax.cta')}
+              title={t('events.blofin.title')}
+              description={t('events.blofin.desc', { code: BLOFIN_REFERRAL_CODE })}
+              cta={t('events.blofin.cta')}
               onAction={onGoWallet}
             />
             <EventCard

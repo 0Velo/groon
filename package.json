@@ -1,14 +1,14 @@
 {
   "name": "tcapp",
   "private": true,
-  "version": "0.18.3",
+  "version": "0.19.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "npm run test:chart && npm run test:predictions && npm run test:feed && npm run test:social && npm run test:features && npm run test:v2 && npm run test:sol && npm run test:v100 && npm run test:v101 && npm run test:v102 && npm run test:v103 && npm run test:v104 && npm run test:v110 && npm run test:v112 && npm run test:v120 && npm run test:v121 && npm run test:v122 && npm run test:v130 && npm run test:v140 && npm run test:v161 && npm run test:v164 && npm run test:v165 && npm run test:v166 && npm run test:v167 && npm run test:v170 && npm run test:v171 && npm run test:v172 && npm run test:v173 && npm run test:v180 && npm run test:v181 && npm run test:v182 && npm run test:v183",
+    "test": "npm run test:chart && npm run test:predictions && npm run test:feed && npm run test:social && npm run test:features && npm run test:v2 && npm run test:sol && npm run test:v100 && npm run test:v101 && npm run test:v102 && npm run test:v103 && npm run test:v104 && npm run test:v110 && npm run test:v112 && npm run test:v120 && npm run test:v121 && npm run test:v122 && npm run test:v130 && npm run test:v140 && npm run test:v161 && npm run test:v164 && npm run test:v165 && npm run test:v166 && npm run test:v167 && npm run test:v170 && npm run test:v171 && npm run test:v172 && npm run test:v173 && npm run test:v180 && npm run test:v181 && npm run test:v182 && npm run test:v183 && npm run test:v190",
     "test:chart": "esbuild tests/chart.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/chart.test.mjs --log-level=warning && node node_modules/.cache/chart.test.mjs",
     "test:predictions": "esbuild tests/predictions.test.ts --bundle --platform=node --format=esm --define:import.meta.env={} --outfile=node_modules/.cache/predictions.test.mjs --log-level=warning && node node_modules/.cache/predictions.test.mjs",
     "test:feed": "esbuild tests/feed-scroll.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/feed-scroll.test.mjs --log-level=warning && node node_modules/.cache/feed-scroll.test.mjs",
@@ -40,7 +40,8 @@
     "test:v180": "esbuild tests/v180-alphax.test.ts --bundle --platform=node --format=esm --packages=external --define:import.meta.env={} --outfile=node_modules/.cache/v180.test.mjs --log-level=warning && node node_modules/.cache/v180.test.mjs",
     "test:v181": "esbuild tests/v181-mono-empty.test.ts --bundle --platform=node --format=esm --packages=external --define:import.meta.env={} --outfile=node_modules/.cache/v181.test.mjs --log-level=warning && node node_modules/.cache/v181.test.mjs",
     "test:v182": "esbuild tests/v182-events.test.ts --bundle --platform=node --format=esm --packages=external --define:import.meta.env={} --outfile=node_modules/.cache/v182.test.mjs --log-level=warning && node node_modules/.cache/v182.test.mjs",
-    "test:v183": "esbuild tests/v183-events-tab.test.ts --bundle --platform=node --format=esm --packages=external --define:import.meta.env={} --outfile=node_modules/.cache/v183.test.mjs --log-level=warning && node node_modules/.cache/v183.test.mjs"
+    "test:v183": "esbuild tests/v183-events-tab.test.ts --bundle --platform=node --format=esm --packages=external --define:import.meta.env={} --outfile=node_modules/.cache/v183.test.mjs --log-level=warning && node node_modules/.cache/v183.test.mjs",
+    "test:v190": "esbuild tests/v190-blofin-return.test.ts --bundle --platform=node --format=esm --packages=external --define:import.meta.env={} --outfile=node_modules/.cache/v190.test.mjs --log-level=warning && node node_modules/.cache/v190.test.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.7.1",

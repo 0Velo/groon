@@ -1,4 +1,4 @@
-import { BarChart3, ImagePlus, Target } from 'lucide-react'
+import { BarChart3, ImagePlus, ShieldCheck, Target } from 'lucide-react'
 import { Sheet } from './Sheet'
 import { useI18n } from '../lib/i18n'
 
@@ -11,12 +11,15 @@ interface ComposeSheetProps {
   onPoll: () => void
   /** 사진 첨부 — 파일 선택기를 연다. */
   onAttach?: () => void
+  /** 실체결 포지션 불러오기 — BloFin 포지션·최근 체결에서 1탭 실체결 공유 (v0.11.0). */
+  onVerifiedShare?: () => void
+  /** 블로핀 API 연동 — 실체결 타점 배지 안내 시트 (v0.10.1). */
+  onBloFin?: () => void
 }
 
-/** 피드 `＋` 버튼이 여는 올리기 시트 — 타점 올리기 / 투표 만들기 / 사진 올리기.
- * v0.18.0 — BloFin 실체결 포지션 불러오기·API 연동 항목 제거. */
-export function ComposeSheet({ open, onClose, onSignal, onPoll, onAttach }: ComposeSheetProps) {
-  const { t } = useI18n()
+/** 피드 `＋` 버튼이 여는 올리기 시트 — 타점 올리기 / 실체결 포지션 불러오기 / 투표 만들기 (v0.9.0 → v0.11.0). */
+export function ComposeSheet({ open, onClose, onSignal, onPoll, onAttach, onVerifiedShare, onBloFin }: ComposeSheetProps) {
+  const { t, lang } = useI18n()
   const pick = (next: () => void) => {
     onClose()
     next()
@@ -52,6 +55,40 @@ export function ComposeSheet({ open, onClose, onSignal, onPoll, onAttach }: Comp
             <span className="compose-choice-text">
               <b>{t('compose.photo')}</b>
               <span>{t('compose.photoSub')}</span>
+            </span>
+          </button>
+        ) : null}
+        {onVerifiedShare ? (
+          <button
+            type="button"
+            className="compose-choice compose-choice--verified"
+            onClick={() => pick(onVerifiedShare)}
+            aria-label={t('compose.verified')}
+            data-compose-verified
+          >
+            <span className="compose-choice-icon" aria-hidden="true">
+              <ShieldCheck size={20} strokeWidth={1.9} />
+            </span>
+            <span className="compose-choice-text">
+              <b>{t('compose.verified')}</b>
+              <span>{t('compose.verifiedSub')}</span>
+            </span>
+          </button>
+        ) : null}
+        {onBloFin ? (
+          <button type="button" className="compose-choice compose-choice--blofin" onClick={() => pick(onBloFin)} aria-label={t('compose.blofin')}>
+            <span className="compose-choice-icon" aria-hidden="true">
+              <ShieldCheck size={20} strokeWidth={1.9} />
+            </span>
+            <span className="compose-choice-text">
+              <b>{t('compose.blofin')}</b>
+              <span>
+                {lang === 'ko' ? (
+                  <>
+                    실체결 타점에 <em>실체결 · BloFin</em> 배지를 붙여요
+                  </>
+                ) : t('compose.blofinSub')}
+              </span>
             </span>
           </button>
         ) : null}

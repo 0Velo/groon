@@ -1,4 +1,4 @@
-/* Groon v0.18.3 — 🎁 첫 진입 이벤트 배너 모달 · 진행 중인 이벤트 시트
+/* Groon v0.19.0 — 🎁 첫 진입 이벤트 배너 모달 · 진행 중인 이벤트 시트
  *
  *  ① 배너 4종 — downloads 원본은 그대로 두고 public/events/*.webp (1200×675 · ~40KB) 로 압축 복사
  *  ② 첫 진입 모달 EventPromoModal — 16:9 배너 + 제목/설명 + 딥블랙 CTA + 하단 2등분 액션 바
@@ -11,7 +11,7 @@
  *  ⑥ i18n ko/en 대칭 — events.* 키 전부 번역
  *  ⑦ 회귀 없음 — v0.18.1 프사 컬러·빈 화면 모노, v0.18.0 AlphaX A97KvA, v0.17.3 알림 복귀,
  *     v0.17.2 등락률 배지, v0.16.7 i18n, v0.16.6 쉬운/프로 차트, v0.16.5 PWA 5,000P
- *  ⑧ 버전: package.json 0.18.3 · index.html · sw.js groon-v0.18.3 · manifest 0.18.3 · docs/ 빌드
+ *  ⑧ 버전: package.json 0.19.0 · index.html · sw.js groon-v0.19.0 · manifest 0.19.0 · docs/ 빌드
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createElement } from 'react'
@@ -74,7 +74,7 @@ const stylesEntry = read('src/styles.css')
   const files: [string, string][] = [
     ['drop-05sol.webp', 'groon-05sol-drop-banner.png'],
     ['pwa-5000p.webp', 'groon-pwa-5000p-banner.png'],
-    ['alphax-uid.webp', 'groon-alphax-uid-banner.png'],
+    ['blofin-connect.webp', 'groon-blofin-connect-banner.png'],
     ['predict-demo.webp', 'groon-predict-demo-banner.png'],
   ]
   for (const [name, original] of files) {
@@ -189,7 +189,7 @@ const stylesEntry = read('src/styles.css')
   check('.promo-modal-backdrop — 딤드', /background:\s*rgba\(13,\s*13,\s*13/.test(backdrop), backdrop)
 }
 
-/* ------------------------------------------------------------ 4. 진행 중인 이벤트 화면 (v0.18.3 풀스크린) */
+/* ------------------------------------------------------------ 4. 진행 중인 이벤트 화면 (v0.19.0 풀스크린) */
 
 {
   const src = read('src/components/EventsScreen.tsx')
@@ -198,7 +198,7 @@ const stylesEntry = read('src/styles.css')
   for (const [id, image] of [
     ['drop-05sol', './events/drop-05sol.webp'],
     ['pwa-5000p', './events/pwa-5000p.webp'],
-    ['alphax-uid', './events/alphax-uid.webp'],
+    ['blofin-connect', './events/blofin-connect.webp'],
     ['predict-demo', './events/predict-demo.webp'],
   ]) {
     check(`화면 — 카드 ${id} · 이미지 ${image}`, src.includes(`id="${id}"`) && src.includes(image))
@@ -206,7 +206,7 @@ const stylesEntry = read('src/styles.css')
   check('화면 — pane 패턴 재사용', src.includes("'pane events-pane'") && src.includes('hidden && \'is-hidden\''))
   check('화면 — PwaBonusSheet 연결', src.includes("from './PwaBonusSheet'") && src.includes('<PwaBonusSheet'))
   check('화면 — InstallGuideSheet 연결', src.includes("from './InstallGuideSheet'") && src.includes('<InstallGuideSheet'))
-  check('화면 — AlphaX 추천코드 상수 사용', src.includes('ALPHAX_CODE'))
+  check('화면 — BloFin 추천코드 상수 사용', src.includes('BLOFIN_REFERRAL_CODE'))
   check('화면 — 지갑·예측 이동 콜백', src.includes('onGoWallet') && src.includes('onGoPredict'))
   check('화면 — 페이백·% 문구 없음', !/페이백|25\s*%|%\s*[가-힣]|payback/i.test(src), src.match(/페이백|25\s*%|payback/))
   check('화면 — 이모지 없음', !/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(src))
@@ -223,12 +223,12 @@ const stylesEntry = read('src/styles.css')
     }),
   )
   check('화면 렌더 — data-events-screen', html.includes('data-events-screen'))
-  for (const id of ['drop-05sol', 'pwa-5000p', 'alphax-uid', 'predict-demo']) {
+  for (const id of ['drop-05sol', 'pwa-5000p', 'blofin-connect', 'predict-demo']) {
     check(`화면 렌더 — data-event-card="${id}"`, html.includes(`data-event-card="${id}"`))
   }
-  check('화면 렌더 — 4장 이미지', ['drop-05sol', 'pwa-5000p', 'alphax-uid', 'predict-demo'].every((n) => html.includes(`src="./events/${n}.webp"`)))
-  check('화면 렌더 — 4개 CTA', ['웹앱 추가하기', '설치 방법 보기', '지갑에서 인증', '바로 해보기'].every((label) => html.includes(label)), html)
-  check('화면 렌더 — AlphaX 안내 문구 A97KvA', html.includes('AlphaX UID 인증 안내') && html.includes('추천코드 A97KvA') && html.includes('가입 후 UID 입력하면 자동 확인'))
+  check('화면 렌더 — 4장 이미지', ['drop-05sol', 'pwa-5000p', 'blofin-connect', 'predict-demo'].every((n) => html.includes(`src="./events/${n}.webp"`)))
+  check('화면 렌더 — 4개 CTA', ['웹앱 추가하기', '설치 방법 보기', '지갑에서 연동', '바로 해보기'].every((label) => html.includes(label)), html)
+  check('화면 렌더 — BloFin 안내 문구 Anbdht', html.includes('BloFin 가입·연동 안내') && html.includes('추천코드 Anbdht') && html.includes('가입하고 API를 연동하면'))
   check('화면 렌더 — 웹 모드 카드1 [웹앱 추가하기]', html.includes('웹앱 추가하기') && !html.includes('지갑 확인'))
   check('화면 렌더 — 웹 모드 카드2 상태 = 진행 중', html.includes('진행 중'))
   check('화면 렌더 — 화면 제목', html.includes('진행 중인 이벤트'))
@@ -258,7 +258,7 @@ const stylesEntry = read('src/styles.css')
       onBack: () => {},
     }),
   )
-  check('화면 렌더 — 영어', enHtml.includes('Ongoing Events') && enHtml.includes('AlphaX UID Verification') && enHtml.includes('Add web app') && enHtml.includes('Try it now'))
+  check('화면 렌더 — 영어', enHtml.includes('Ongoing Events') && enHtml.includes('BloFin Sign-up') && enHtml.includes('Add web app') && enHtml.includes('Try it now'))
   setLang('ko')
 
   const hiddenHtml = renderToStaticMarkup(
@@ -284,16 +284,16 @@ const stylesEntry = read('src/styles.css')
   check('.event-card-badge — 잉크 알약', badge.includes('background: #0d0d0d;') && badge.includes('border-radius: 999px;'), badge)
 }
 
-/* ------------------------------------------------------------ 5. v0.18.3 — 이벤트 탭 · 중복 진입점 정리 */
+/* ------------------------------------------------------------ 5. v0.19.0 — 이벤트 탭 · 중복 진입점 정리 */
 
 {
   const settings = read('src/components/SettingsScreen.tsx')
-  check('설정 — v0.18.3 에서 진행 중인 이벤트 행 제거', !settings.includes('data-events-entry') && !settings.includes('onOpenEvents'))
+  check('설정 — v0.19.0 에서 진행 중인 이벤트 행 제거', !settings.includes('data-events-entry') && !settings.includes('onOpenEvents'))
   check('설정 — Gift 아이콘 import 제거', !settings.includes('Gift'))
   check('설정 — 기존 행 유지(디스코드·설치 안내)', settings.includes('data-install-entry') && settings.includes('DISCORD_URL'))
 
   const topbar = read('src/components/TopBar.tsx')
-  check('피드 헤더 — v0.18.3 에서 Gift 아이콘 제거', !topbar.includes('data-feed-events-icon') && !topbar.includes('onOpenEvents') && !topbar.includes('Gift'))
+  check('피드 헤더 — v0.19.0 에서 Gift 아이콘 제거', !topbar.includes('data-feed-events-icon') && !topbar.includes('onOpenEvents') && !topbar.includes('Gift'))
   const feed = read('src/components/FeedScreen.tsx')
   check('FeedScreen — onOpenEvents 제거', !feed.includes('onOpenEvents'))
 
@@ -322,14 +322,14 @@ const stylesEntry = read('src/styles.css')
     'events.sheetTitle', 'events.entry', 'events.entryHint',
     'events.drop.title', 'events.drop.desc', 'events.drop.ctaWeb', 'events.drop.ctaPwa',
     'events.pwa.title', 'events.pwa.desc', 'events.pwa.cta', 'events.pwa.eligible',
-    'events.alphax.title', 'events.alphax.desc', 'events.alphax.cta',
+    'events.blofin.title', 'events.blofin.desc', 'events.blofin.cta',
     'events.predict.title', 'events.predict.desc', 'events.predict.cta',
   ]) {
     check(`i18n ko/en: ${key}`, Boolean(DICTIONARY.ko[key]) && Boolean(DICTIONARY.en[key]))
   }
   setLang('ko')
-  const ko = [t('events.hideToday'), t('events.close'), t('events.promoCta'), t('events.alphax.desc', { code: 'A97KvA' })]
-  eq('한국어 문구', ko, ['오늘 하루 보지 않기', '닫기', '이벤트 모아보기', '추천코드 A97KvA · 가입 후 UID 입력하면 자동 확인'])
+  const ko = [t('events.hideToday'), t('events.close'), t('events.promoCta'), t('events.blofin.desc', { code: 'Anbdht' })]
+  eq('한국어 문구', ko, ['오늘 하루 보지 않기', '닫기', '이벤트 모아보기', '추천코드 Anbdht · 가입하고 API를 연동하면 실잔고·실체결을 한눈에'])
   setLang('en')
   const en = [t('events.hideToday'), t('events.close'), t('events.promoCta')]
   check('영어 문구 전환', en.every((s) => s.length > 0 && !/[가-힣]/.test(s)), en)
@@ -344,13 +344,13 @@ const stylesEntry = read('src/styles.css')
   check('v0.18.1 — EmptyState 모노 아이콘 1.6px', existsSync('src/components/EmptyState.tsx') && read('src/components/EmptyState.tsx').includes('export const EMPTY_ICON_STROKE = 1.6'))
   check('v0.18.1 — v170 이 styles.css 마지막 import', [...stylesEntry.matchAll(/@import '\.\/styles\/([^']+)';/g)].map((m) => m[1]).pop() === 'v170-monochrome.css')
 
-  // v0.18.0 AlphaX A97KvA UID 카드 · 페이백 문구 0
+  // v0.19.0 BloFin 전면 복귀 — 추천코드 Anbdht · 페이백·% 문구 0 · AlphaX 제거
   const wallet = read('src/components/WalletScreen.tsx')
-  const alphax = read('src/lib/alphax.ts')
-  check('v0.18.0 — 지갑 AlphaX 카드 유지', wallet.includes('<AlphaXUidCard'))
-  check('v0.18.0 — 추천코드 A97KvA 유지', alphax.includes('A97KvA') && alphax.includes('https://www.alphax.com/partner/A97KvA'))
-  check('v0.18.0 — alphax.ts 페이백 % 없음', !/25\s*%|페이백/.test(alphax))
-  check('v0.18.0 — i18n alphax 키 유지', Boolean(DICTIONARY.ko['alphax.statusVerified']) && Boolean(DICTIONARY.en['alphax.statusVerified']))
+  const referral = read('src/lib/exchanges/blofinReferral.ts')
+  check('v0.19.0 — 지갑 BloFin 카드 유지', wallet.includes('data-bfba-card') && wallet.includes('BLOFIN_REFERRAL_CODE') && !wallet.includes('AlphaXUidCard'))
+  check('v0.19.0 — 추천코드 Anbdht 유지', referral.includes("BLOFIN_REFERRAL_CODE = 'Anbdht'") && referral.includes('https://www.blofin.cloud/register?referral_code=Anbdht'))
+  check('v0.19.0 — blofinReferral.ts 페이백 % 없음', !/25\s*%|페이백/.test(referral))
+  check('v0.19.0 — i18n alphax 키 제거 · events.blofin 키 유지', !Object.keys(DICTIONARY.ko).some((key) => key.startsWith('alphax.')) && Boolean(DICTIONARY.ko['events.blofin.title']) && Boolean(DICTIONARY.en['events.blofin.title']))
 
   // v0.17.3 알림 복귀 · 관리자 투표 명단
   check('v0.17.3 — SW 알림 클릭 복귀 신호', read('public/sw.js').includes('GROON_PUSH_OPEN') && read('src/hooks/feed/resume.ts').includes('GROON_PUSH_OPEN'))
@@ -375,19 +375,19 @@ const stylesEntry = read('src/styles.css')
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.18.3', pkg.version, '0.18.3')
+  eq('package.json 0.19.0', pkg.version, '0.19.0')
   check('test 스크립트에 test:v182 포함', pkg.scripts.test.includes('test:v182'))
   check('test:v182 스크립트 등록', pkg.scripts['test:v182']?.includes('tests/v182-events.test.ts') ?? false)
 
   const html = read('index.html')
-  check('index.html — groon-version 0.18.3', html.includes('<meta name="groon-version" content="0.18.3" />'))
-  check('public/sw.js — 캐시 groon-v0.18.3', read('public/sw.js').includes("const CACHE = 'groon-v0.18.3'"))
-  check('public/manifest.json — version 0.18.3', read('public/manifest.json').includes('"version": "0.18.3"'))
+  check('index.html — groon-version 0.19.0', html.includes('<meta name="groon-version" content="0.19.0" />'))
+  check('public/sw.js — 캐시 groon-v0.19.0', read('public/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
+  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.0"'))
 
-  check('docs/sw.js — 캐시 groon-v0.18.3', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.18.3'"))
-  check('docs/index.html — groon-version 0.18.3', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.18.3"'))
-  check('docs/manifest.json — version 0.18.3', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.18.3"'))
-  for (const name of ['drop-05sol.webp', 'pwa-5000p.webp', 'alphax-uid.webp', 'predict-demo.webp']) {
+  check('docs/sw.js — 캐시 groon-v0.19.0', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
+  check('docs/index.html — groon-version 0.19.0', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.0"'))
+  check('docs/manifest.json — version 0.19.0', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.0"'))
+  for (const name of ['drop-05sol.webp', 'pwa-5000p.webp', 'blofin-connect.webp', 'predict-demo.webp']) {
     check(`docs/events/${name} — 빌드 번들 포함`, existsSync(`docs/events/${name}`) && readFileSync(`docs/events/${name}`).length > 10_000)
   }
 
@@ -406,7 +406,7 @@ const stylesEntry = read('src/styles.css')
 }
 
 if (failures > 0) {
-  console.error(`\nv0.18.3 events: ${failures} of ${checks} checks FAILED`)
+  console.error(`\nv0.19.0 events: ${failures} of ${checks} checks FAILED`)
   process.exit(1)
 }
-console.log(`v0.18.3 events: ${checks} checks passed`)
+console.log(`v0.19.0 events: ${checks} checks passed`)

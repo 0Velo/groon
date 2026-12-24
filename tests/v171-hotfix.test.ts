@@ -1,11 +1,11 @@
-/* Groon v0.18.3 — 🎨 프사 컬러 복구 + 지갑 BloFin 연동됨 가로 넘침 수정
+/* Groon v0.19.0 — 🎨 프사 컬러 복구 + 지갑 BloFin 연동됨 가로 넘침 수정
  *
  *  ① 유저 프사(.avatar--photo) — v0.17.0 의 filter: grayscale(1) 제거, 본래 컬러 유지
  *  ② 지갑 BloFin '연동됨' 카드 — .ex-mission-card(width:100% + 좌우 16px 여백)가
  *     .settings-scroll(좌우 16px 패딩)을 32px 넘겨 아이폰 화면이 가로로 밀리던 원인 제거
  *  ③ html/body/#root 및 탭 스크롤 컨테이너 overflow-x: clip 가드
  *  ④ 카드 안 흰 글자(흰 카드 위에서 사라지던 .bfb-pos-* · .bfb-empty) 잉크/그레이 복구
- *  ⑤ 버전: package.json 0.18.3 · index.html · sw.js groon-v0.18.3 · manifest 0.18.3 · docs/ 빌드
+ *  ⑤ 버전: package.json 0.19.0 · index.html · sw.js groon-v0.19.0 · manifest 0.19.0 · docs/ 빌드
  */
 import { existsSync, readFileSync } from 'node:fs'
 
@@ -45,7 +45,7 @@ const avatarTsx = read('src/components/Avatar.tsx')
   check('.avatar--photo filter: none', photo.includes('filter: none;'), photo)
   check('.avatar--photo 에 grayscale 없음', !/grayscale/.test(photo), photo)
   check('Avatar 컴포넌트 — avatar--photo 클래스', avatarTsx.includes("'avatar--photo'") && avatarTsx.includes('<img'))
-  check('로그아웃 기본 실루엣(account-avatar-icon)은 v0.18.3 모노 라인 SVG — grayscale 없음', block(css, '.account-avatar-icon').includes('filter: none;') && !/grayscale/.test(block(css, '.account-avatar-icon')))
+  check('로그아웃 기본 실루엣(account-avatar-icon)은 v0.19.0 모노 라인 SVG — grayscale 없음', block(css, '.account-avatar-icon').includes('filter: none;') && !/grayscale/.test(block(css, '.account-avatar-icon')))
   check('v0.17.0 모노크롬 토큰 유지(#ffffff · #0d0d0d · #eaeaea)', css.includes('--bg: #ffffff;') && css.includes('--text: #0d0d0d;') && css.includes('--hairline: #eaeaea;'))
 }
 
@@ -100,15 +100,15 @@ const avatarTsx = read('src/components/Avatar.tsx')
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.18.3', pkg.version, '0.18.3')
+  eq('package.json 0.19.0', pkg.version, '0.19.0')
   check('test 스크립트에 test:v171 포함', pkg.scripts.test.includes('test:v171'))
   check('test:v171 스크립트 등록', pkg.scripts['test:v171']?.includes('tests/v171-hotfix.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.18.3', read('public/sw.js').includes("const CACHE = 'groon-v0.18.3'"))
-  check('index.html — groon-version 0.18.3', html.includes('<meta name="groon-version" content="0.18.3" />'))
-  check('public/manifest.json — version 0.18.3', read('public/manifest.json').includes('"version": "0.18.3"'))
-  check('docs/sw.js — 캐시 groon-v0.18.3', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.18.3'"))
-  check('docs/index.html — groon-version 0.18.3', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.18.3"'))
-  check('docs/manifest.json — version 0.18.3', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.18.3"'))
+  check('public/sw.js — 캐시 groon-v0.19.0', read('public/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
+  check('index.html — groon-version 0.19.0', html.includes('<meta name="groon-version" content="0.19.0" />'))
+  check('public/manifest.json — version 0.19.0', read('public/manifest.json').includes('"version": "0.19.0"'))
+  check('docs/sw.js — 캐시 groon-v0.19.0', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.0'"))
+  check('docs/index.html — groon-version 0.19.0', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.0"'))
+  check('docs/manifest.json — version 0.19.0', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.0"'))
   check('v0.16.4 닉네임 32자 유지', read('src/lib/auth.ts').includes('NICKNAME_MAX'))
   check('v0.16.5 PWA 5,000P 유지', read('src/lib/pwaBonus.ts').includes('PWA_BONUS_POINTS = 5000'))
   check('v0.16.6 Easy/Pro 유지', read('src/lib/chartMode.ts').includes('readChartMode'))
@@ -117,7 +117,7 @@ const avatarTsx = read('src/components/Avatar.tsx')
 }
 
 if (failures > 0) {
-  console.error(`\nv0.18.3 hotfix: ${failures} of ${checks} checks FAILED`)
+  console.error(`\nv0.19.0 hotfix: ${failures} of ${checks} checks FAILED`)
   process.exit(1)
 }
-console.log(`v0.18.3 hotfix: ${checks} checks passed`)
+console.log(`v0.19.0 hotfix: ${checks} checks passed`)
