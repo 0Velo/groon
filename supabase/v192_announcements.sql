@@ -9,7 +9,7 @@
 --  · RLS — 누구나 active = true 행만 SELECT(관리자는 전체) ·
 --    INSERT/UPDATE/DELETE 는 운영자(public.is_operator())만
 --  · 링크는 https:// 또는 / 로 시작하는 안전한 주소만 허용(서버 CHECK)
---  · 초기 시드 1건 — 블로핀(BloFin) 공식 가입 안내(추천코드 GROON · 중복 방지)
+--  · 초기 시드 1건 — 알파엑스(AX) 공식 가입 안내(코드 A97KvA · 중복 방지)
 --  · Realtime publication 등록 — 운영자 변경이 모든 접속에 즉시 반영
 -- =====================================================================
 
@@ -113,15 +113,15 @@ exception
   when undefined_object then null;
 end $$;
 
--- 5) 초기 시드 — 블로핀(BloFin) 공식 가입 안내 (중복 방지) -------------------
+-- 5) 초기 시드 — 알파엑스(AX) 공식 가입 안내 (중복 방지) -------------------
 insert into public.announcements (
   title, body, link_url, link_label, pinned, show_banner, active, created_by
 )
 select
-  '블로핀(BloFin) 공식 가입 안내',
-  '그룬 공식 추천코드 GROON으로 가입하고 지갑 탭에서 계정을 연동해 보세요.',
-  'https://partner.blofin.com/d/GROON',
-  'BloFin 가입하기',
+  '알파엑스(AX) 공식 가입 안내',
+  '그룬 공식 코드 A97KvA로 가입하고 입금·첫 거래 완료하시면 진행 중인 이벤트와 인증 혜택을 바로 받으실 수 있어요. 앱스토어에서 바로 설치 가능합니다.',
+  'https://www.alphax.com/partner/A97KvA',
+  '알파엑스 가입하기',
   true,
   true,
   true,
@@ -129,6 +129,6 @@ select
 where not exists (
   select 1
     from public.announcements a
-   where a.title = '블로핀(BloFin) 공식 가입 안내'
-     and a.link_url = 'https://partner.blofin.com/d/GROON'
+   where a.title = '알파엑스(AX) 공식 가입 안내'
+     and a.link_url = 'https://www.alphax.com/partner/A97KvA'
 );

@@ -61,10 +61,10 @@ function stripTags(html: string): string {
 function makeAnnouncement(patch: Partial<Announcement> = {}): Announcement {
   return {
     id: 'a1',
-    title: '블로핀(BloFin) 공식 가입 안내',
-    body: '그룬 공식 추천코드 GROON으로 가입하고 지갑 탭에서 계정을 연동해 보세요.',
-    linkUrl: 'https://partner.blofin.com/d/GROON',
-    linkLabel: 'BloFin 가입하기',
+    title: '알파엑스(AX) 공식 가입 안내',
+    body: '그룬 공식 코드 A97KvA로 가입하고 입금·첫 거래 완료하시면 진행 중인 이벤트와 인증 혜택을 바로 받으실 수 있어요. 앱스토어에서 바로 설치 가능합니다.',
+    linkUrl: 'https://www.alphax.com/partner/A97KvA',
+    linkLabel: '알파엑스 가입하기',
     pinned: true,
     showBanner: true,
     active: true,
@@ -123,12 +123,14 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
   check('UPDATE 정책 — is_operator()', /announcements_admin_update[\s\S]*?using \(public\.is_operator\(\)\)[\s\S]*?with check \(public\.is_operator\(\)\)/.test(sql))
   check('DELETE 정책 — is_operator()', /announcements_admin_delete[\s\S]*?using \(public\.is_operator\(\)\)/.test(sql))
   check('링크 CHECK — https:// 또는 /만', /link_url ~ '\^https:\/\/\[\^\[:space:\]\]\+\$'/.test(sql) && /link_url ~ '\^\/\(/.test(sql))
-  check('초기 시드 제목', sql.includes("'블로핀(BloFin) 공식 가입 안내'"))
-  check('초기 시드 본문', sql.includes("'그룬 공식 추천코드 GROON으로 가입하고 지갑 탭에서 계정을 연동해 보세요.'"))
-  check('초기 시드 링크', sql.includes("'https://partner.blofin.com/d/GROON'"))
-  check('초기 시드 버튼', sql.includes("'BloFin 가입하기'"))
+  check('초기 시드 제목', sql.includes("'알파엑스(AX) 공식 가입 안내'"))
+  check('초기 시드 본문', sql.includes("'그룬 공식 코드 A97KvA로 가입하고 입금·첫 거래 완료하시면 진행 중인 이벤트와 인증 혜택을 바로 받으실 수 있어요. 앱스토어에서 바로 설치 가능합니다.'"))
+  check('초기 시드 링크', sql.includes("'https://www.alphax.com/partner/A97KvA'"))
+  check('초기 시드 버튼', sql.includes("'알파엑스 가입하기'"))
   check('초기 시드 pinned/show_banner/active true', /true,\s*true,\s*true,\s*'operator'/.test(sql))
-  check('초기 시드 중복 방지(where not exists)', /where not exists \(/.test(sql) && /a\.title = '블로핀\(BloFin\) 공식 가입 안내'/.test(sql))
+  check('SQL — 알파엑스 코드 A97KvA', sql.includes('A97KvA'))
+  check('초기 시드 중복 방지(where not exists)', /where not exists \(/.test(sql) && /a\.title = '알파엑스\(AX\) 공식 가입 안내'/.test(sql) && /a\.link_url = 'https:\/\/www\.alphax\.com\/partner\/A97KvA'/.test(sql))
+  check('초기 시드 — 블로핀 시드 잔재 없음', !/블로핀|blofin|추천코드 GROON/i.test(sql))
   check('멱등 — drop policy if exists', (sql.match(/drop policy if exists/g) ?? []).length >= 4)
   check('멱등 — create trigger drop if exists', /drop trigger if exists announcements_touch_updated_at/.test(sql))
   check('Realtime publication 등록', /alter publication supabase_realtime add table public\.announcements/.test(sql))
@@ -138,7 +140,7 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
 /* ------------------------------------------------------------ 2. lib 순수 함수 */
 
 {
-  check('안전 링크 — https', isSafeAnnouncementLink('https://partner.blofin.com/d/GROON'))
+  check('안전 링크 — https', isSafeAnnouncementLink('https://www.alphax.com/partner/A97KvA'))
   check('안전 링크 — https 쿼리', isSafeAnnouncementLink('https://example.com/a?b=1#c'))
   check('안전 링크 — 루트 경로', isSafeAnnouncementLink('/events'))
   check('안전 링크 — 루트만', isSafeAnnouncementLink('/'))
@@ -178,8 +180,8 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
     id: '11111111-1111-1111-1111-111111111111',
     title: ' 제목 ',
     body: ' 본문 ',
-    link_url: 'https://partner.blofin.com/d/GROON',
-    link_label: 'BloFin 가입하기',
+    link_url: 'https://www.alphax.com/partner/A97KvA',
+    link_label: '알파엑스 가입하기',
     pinned: true,
     show_banner: true,
     active: true,
@@ -187,7 +189,7 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
     created_at: '2026-12-24T10:00:00.000Z',
     updated_at: '2026-12-24T10:00:00.000Z',
   })
-  check('rowToAnnouncement — 매핑', !!row && row.title === '제목' && row.body === '본문' && row.linkUrl === 'https://partner.blofin.com/d/GROON' && row.linkLabel === 'BloFin 가입하기' && row.pinned && row.showBanner && row.active && row.createdAt === Date.parse('2026-12-24T10:00:00.000Z'), row)
+  check('rowToAnnouncement — 매핑', !!row && row.title === '제목' && row.body === '본문' && row.linkUrl === 'https://www.alphax.com/partner/A97KvA' && row.linkLabel === '알파엑스 가입하기' && row.pinned && row.showBanner && row.active && row.createdAt === Date.parse('2026-12-24T10:00:00.000Z'), row)
   const unsafeRow = rowToAnnouncement({ id: 'x', title: 't', body: 'b', link_url: 'javascript:alert(1)' })
   check('rowToAnnouncement — 안전하지 않은 링크는 null', unsafeRow?.linkUrl === null)
   check('rowToAnnouncement — 잘못된 행 무시', rowToAnnouncement({ id: '', title: 't', body: 'b' }) === null && rowToAnnouncement({ id: 'x', title: '', body: 'b' }) === null)
@@ -238,8 +240,8 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
   const banner = makeAnnouncement()
   const html = renderToStaticMarkup(createElement(AnnouncementBanner, { announcement: banner, onOpen: () => {} }))
   check('Banner — data-announcement-banner', html.includes('data-announcement-banner'))
-  check('Banner — 제목·본문 표시', html.includes('블로핀(BloFin) 공식 가입 안내') && html.includes('추천코드 GROON'))
-  check('Banner — 접근성 라벨', html.includes('공지 보기: 블로핀(BloFin) 공식 가입 안내'))
+  check('Banner — 제목·본문 표시', html.includes('알파엑스(AX) 공식 가입 안내') && html.includes('그룬 공식 코드 A97KvA'))
+  check('Banner — 접근성 라벨', html.includes('공지 보기: 알파엑스(AX) 공식 가입 안내'))
   check('Banner — 공지 없음 → 빈 렌더', renderToStaticMarkup(createElement(AnnouncementBanner, { announcement: null, onOpen: () => {} })) === '')
 
   const state = makeState([banner, makeAnnouncement({ id: 'a2', title: '두 번째 공지', body: '두 번째 본문', pinned: false, linkUrl: null, linkLabel: null, createdAt: 1_600_000_000_000 })])
@@ -249,8 +251,8 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
     createElement(AnnouncementSheet, { open: true, isAdmin: false, onClose: () => {}, state }),
   )
   const userText = stripTags(userHtml)
-  check('유저 시트 — 상세 제목·본문', userText.includes('블로핀(BloFin) 공식 가입 안내') && userText.includes('지갑 탭에서 계정을 연동해 보세요'))
-  check('유저 시트 — 링크 CTA', userHtml.includes('data-announce-cta') && userHtml.includes('href="https://partner.blofin.com/d/GROON"') && userText.includes('BloFin 가입하기'))
+  check('유저 시트 — 상세 제목·본문', userText.includes('알파엑스(AX) 공식 가입 안내') && userText.includes('입금·첫 거래 완료하시면'))
+  check('유저 시트 — 링크 CTA', userHtml.includes('data-announce-cta') && userHtml.includes('href="https://www.alphax.com/partner/A97KvA"') && userText.includes('알파엑스 가입하기'))
   check('유저 시트 — 외부 링크 새 탭 + noopener', userHtml.includes('target="_blank"') && userHtml.includes('rel="noopener noreferrer"'))
   check('유저 시트 — 전체 공지 목록', userHtml.includes('data-announce-row') && userText.includes('전체 공지 (2)') && userText.includes('두 번째 공지'))
   check('유저 시트 — 운영자 컨트롤 0', !userHtml.includes('data-announce-admin-controls') && !userHtml.includes('data-announce-create') && !userHtml.includes('data-announce-edit') && !userHtml.includes('data-announce-delete'))
@@ -359,8 +361,8 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
     ['chat', 'predict', 'chart', 'events', 'wallet', 'settings'],
   )
   check('기존 i18n 탭 라벨 유지', t('tab.feed', undefined, 'ko') === '피드' && t('tab.events', undefined, 'ko') === '이벤트' && t('tab.events', undefined, 'en') === 'Events')
-  check('v0.19.2 GROON 추천코드 유지', read('src/lib/exchanges/blofinReferral.ts').includes("'GROON'") && read('src/lib/exchanges/blofinReferral.ts').includes("'https://partner.blofin.com/d/GROON'"))
-  check('공지 시드 · 앱에 페이백 % 문구 없음', !/페이백|캐시백/.test(read('src/lib/announcements.ts') + read('src/components/AnnouncementSheet.tsx')))
+  check('v0.19.1 GROON 추천코드 유지', read('src/lib/exchanges/blofinReferral.ts').includes("'GROON'") && read('src/lib/exchanges/blofinReferral.ts').includes("'https://partner.blofin.com/d/GROON'"))
+  check('공지 시드 · 앱에 페이백 % 문구 없음', !/페이백|캐시백|\d+\s*%/.test(read('supabase/v192_announcements.sql') + read('src/lib/announcements.ts') + read('src/components/AnnouncementSheet.tsx')))
 }
 
 /* ------------------------------------------------------------ 7. 버전 · 빌드 */
