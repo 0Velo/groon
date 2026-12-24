@@ -78,6 +78,7 @@ function walk(dir: string): string[] {
   eq('alphax.copy ko', t('alphax.copy', undefined, 'ko'), '코드 복사')
   eq('alphax.copied en', t('alphax.copied', { code: ALPHAX_CODE }, 'en'), 'Referral code A97KvA copied')
   check('alphax.copyAria 자리표시자', t('alphax.copyAria', { code: ALPHAX_CODE }, 'ko').includes('A97KvA'))
+  check('AlphaX 카드 — 복사 토스트에 코드 자리표시자', card.includes("t('alphax.copied', { code: ALPHAX_CODE })"))
   check('alphax.* ko/en 키 일치', JSON.stringify(Object.keys(DICTIONARY.ko).filter((k) => k.startsWith('alphax.')).sort()) === JSON.stringify(Object.keys(DICTIONARY.en).filter((k) => k.startsWith('alphax.')).sort()))
 }
 

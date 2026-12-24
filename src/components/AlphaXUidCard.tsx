@@ -95,7 +95,7 @@ export function AlphaXUidCard({ variant, hidden, session, onOpenAuth }: AlphaXUi
         document.execCommand('copy')
         area.remove()
       }
-      pushToast(t('alphax.copied'), 'success')
+      pushToast(t('alphax.copied', { code: ALPHAX_CODE }), 'success')
     } catch {
       pushToast(t('alphax.errorNetwork'), 'error')
     }
