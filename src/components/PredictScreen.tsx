@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Camera, ChevronDown, ChevronLeft } from 'lucide-react'
+import { Camera, ChevronDown, ChevronLeft, Clock, History } from 'lucide-react'
 import plusIcon from '../assets/icons/plus.png'
 import historyIcon from '../assets/icons/history.png'
 import { cn } from '../lib/format'
@@ -33,6 +33,7 @@ import {
 } from '../lib/predictions'
 import { saveShareCard, shareCardForStreak } from '../lib/shareCard'
 import { LoadBanner } from './LoadBanner'
+import { EMPTY_ICON_STROKE, EmptyState } from './EmptyState'
 import { PredictCard } from './PredictCard'
 import { BetHistorySheet, CreatePredictionSheet, PayoutSheet } from './PredictSheets'
 import { HousePoolSheet } from './HousePoolSheet'
@@ -326,7 +327,12 @@ export function PredictScreen({ hidden, desktop, authed, discordId, isAdmin, not
           {state.loading && list.length === 0 ? (
             <p className="predict-empty">{t('predict.loading')}</p>
           ) : shownList.length === 0 ? (
-            <p className="predict-empty">{onlyLive ? t('predict.emptyLive') : t('predict.emptyOpen')}</p>
+            <EmptyState
+              className="predict-empty"
+              icon={<Clock size={22} strokeWidth={EMPTY_ICON_STROKE} />}
+              title={onlyLive ? t('predict.emptyLive') : t('predict.emptyOpen')}
+              data-predict-empty={onlyLive ? 'live' : 'open'}
+            />
           ) : (
             shownList.map((prediction) => {
               const instId = prediction.autoKind ? autoInstIdOf(prediction) : null
@@ -518,7 +524,13 @@ function WalletCard({
       {roundsOpen ? (
         <div className="round-history" id="roundHistory" aria-label={t('predict.roundHistoryAria')}>
           {rounds.length === 0 ? (
-            <p className="round-empty">{t('predict.noSettled')}</p>
+            <EmptyState
+              className="round-empty"
+              size="compact"
+              icon={<History size={19} strokeWidth={EMPTY_ICON_STROKE} />}
+              title={t('predict.noSettled')}
+              data-round-empty
+            />
           ) : (
             rounds.map((round) => (
               (() => {

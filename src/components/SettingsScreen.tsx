@@ -1,6 +1,5 @@
 import { useEffect, useId, useState } from 'react'
 import { ChevronRight, ExternalLink, Smartphone } from 'lucide-react'
-import userIcon from '../assets/icons/user.png'
 import pkg from '../../package.json'
 import type { Session } from '../lib/auth'
 import { haptic, tone } from '../lib/feedback'
@@ -228,8 +227,22 @@ export function SettingsScreen({
               <Avatar name={session.nickname} size={44} mine photo={photo} />
             </button>
           ) : (
-            <span className="account-avatar av-hit" aria-hidden="true">
-              <img className="account-avatar-icon" src={userIcon} alt="" width={24} height={24} draggable={false} />
+            <span className="account-avatar account-avatar--guest av-hit" aria-hidden="true" data-account-avatar-guest>
+              {/* v0.18.1 — 3D 회색 user.png 대신 플랫 모노 라인 실루엣 (1.6px · #71717A) */}
+              <svg
+                className="account-avatar-icon"
+                viewBox="0 0 24 24"
+                width={24}
+                height={24}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.6}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="12" cy="8.2" r="3.6" />
+                <path d="M4.8 19.4c.9-3.4 3.7-5.3 7.2-5.3s6.3 1.9 7.2 5.3" />
+              </svg>
             </span>
           )}
           <div className="profile-id">

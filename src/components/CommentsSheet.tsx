@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, Trash2 } from 'lucide-react'
+import { ArrowUp, MessageCircle, Trash2 } from 'lucide-react'
 import type { FeedComment, FeedItem } from '../lib/types'
 import { timeAgo } from '../lib/format'
 import { useNow } from '../hooks/useUi'
 import { Sheet } from './Sheet'
 import { Avatar } from './Avatar'
+import { EMPTY_ICON_STROKE, EmptyState } from './EmptyState'
 import { ProfileBadge } from './ProfileBadge'
 import { useProfiles } from '../hooks/useProfiles'
 import { useI18n } from '../lib/i18n'
@@ -86,7 +87,13 @@ export function CommentsSheet({ item, name, authed, isAdmin, onClose, onRequireL
         {loading ? (
           <p className="comments-empty">{t('comments.loading')}</p>
         ) : comments.length === 0 ? (
-          <p className="comments-empty">{t('comments.empty')}</p>
+          <EmptyState
+            className="comments-empty"
+            size="compact"
+            icon={<MessageCircle size={19} strokeWidth={EMPTY_ICON_STROKE} />}
+            title={t('comments.empty')}
+            data-comments-empty
+          />
         ) : (
           comments.map((comment) => {
             const mine = comment.author === name

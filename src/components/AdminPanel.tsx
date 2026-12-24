@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { MessageCircle, ShieldCheck, Trash2, Users } from 'lucide-react'
 import { ADMIN_EMAIL, isAdminEmail, fetchFeedCounts, fetchMembers, type MemberProfile } from '../lib/admin'
 import { listLocalMembers } from '../lib/auth'
 import { isSupabaseConfigured } from '../lib/supabase'
 import type { FeedItem } from '../lib/types'
+import { EMPTY_ICON_STROKE, EmptyState } from './EmptyState'
 import { AdminBadge } from './AdminBadge'
 import { ClientModeBadge } from './ClientModeBadge'
 import { summarizeClientModes } from '../lib/clientMode'
@@ -165,7 +166,12 @@ export function AdminPanel({ open, items, onClose, onDeleteItem }: AdminPanelPro
         <div className="settings-group">
           {uidRows.length === 0 ? (
             <div className="settings-row">
-              <span className="settings-row-label">대기 중인 UID 인증 신청이 없어요</span>
+              <EmptyState
+                className="admin-row-empty"
+                size="inline"
+                icon={<ShieldCheck size={15} strokeWidth={EMPTY_ICON_STROKE} />}
+                title="대기 중인 UID 인증 신청이 없어요"
+              />
             </div>
           ) : (
             uidRows.map((row) => {
@@ -219,7 +225,12 @@ export function AdminPanel({ open, items, onClose, onDeleteItem }: AdminPanelPro
         <div className="settings-group">
           {members.length === 0 ? (
             <div className="settings-row">
-              <span className="settings-row-label">아직 회원이 없습니다</span>
+              <EmptyState
+                className="admin-row-empty"
+                size="inline"
+                icon={<Users size={15} strokeWidth={EMPTY_ICON_STROKE} />}
+                title="아직 회원이 없습니다"
+              />
             </div>
           ) : (
             members.map((member) => (
@@ -247,7 +258,12 @@ export function AdminPanel({ open, items, onClose, onDeleteItem }: AdminPanelPro
         <div className="settings-group">
           {newestFirst.length === 0 ? (
             <div className="settings-row">
-              <span className="settings-row-label">글이 없습니다</span>
+              <EmptyState
+                className="admin-row-empty"
+                size="inline"
+                icon={<MessageCircle size={15} strokeWidth={EMPTY_ICON_STROKE} />}
+                title="글이 없습니다"
+              />
             </div>
           ) : (
             newestFirst.map((item) => (

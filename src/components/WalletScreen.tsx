@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronRight, FlaskConical } from 'lucide-react'
+import { ChevronRight, FlaskConical, History } from 'lucide-react'
 import type { Session } from '../lib/auth'
 import { cn } from '../lib/format'
 import { pushToast } from '../lib/toast'
@@ -9,6 +9,7 @@ import { fmtPoints, fmtSignedPoints, loadPredictionFeed, requestPayout, summariz
 import type { FeedItem } from '../lib/types'
 import { BetHistorySheet, PayoutSheet } from './PredictSheets'
 import { AlphaXUidCard } from './AlphaXUidCard'
+import { EMPTY_ICON_STROKE, EmptyState } from './EmptyState'
 import { useI18n } from '../lib/i18n'
 
 /* v0.18.0 — BloFin 실잔고 카드·1클릭 연결·실체결 공유 진입점을 지갑에서 걷어내고
@@ -374,7 +375,13 @@ export function WalletScreen({
         </div>
         <div className="hist">
           {historyRows.length === 0 ? (
-            <p className="hist-empty">{t('wallet.noHistory')}</p>
+            <EmptyState
+              className="hist-empty"
+              size="compact"
+              icon={<History size={19} strokeWidth={EMPTY_ICON_STROKE} />}
+              title={t('wallet.noHistory')}
+              data-wallet-history-empty
+            />
           ) : (
             historyRows.slice(0, 5).map((row) => (
               <div className="h-row" key={row.id}>

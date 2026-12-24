@@ -1,8 +1,9 @@
-import { ChevronRight, UserRound } from 'lucide-react'
+import { ChevronRight, UserRound, Users } from 'lucide-react'
 import type { PresenceState } from '../hooks/usePresence'
 import { cn } from '../lib/format'
 import { Sheet } from './Sheet'
 import { Avatar } from './Avatar'
+import { EMPTY_ICON_STROKE, EmptyState } from './EmptyState'
 import { ProfileBadge } from './ProfileBadge'
 import { ClientModeBadge } from './ClientModeBadge'
 import { summarizeClientModes } from '../lib/clientMode'
@@ -54,7 +55,13 @@ export function OnlineUsersSheet({ open, presence, me, onClose, onOpenProfile }:
         ) : status === 'offline' ? (
           <p className="comments-empty">연결이 끊겨 명단을 볼 수 없어요. 잠시 후 다시 열어 주세요.</p>
         ) : total === 0 ? (
-          <p className="comments-empty">지금은 아무도 접속해 있지 않아요.</p>
+          <EmptyState
+            className="comments-empty"
+            size="compact"
+            icon={<Users size={19} strokeWidth={EMPTY_ICON_STROKE} />}
+            title="지금은 아무도 접속해 있지 않아요."
+            data-online-empty
+          />
         ) : (
           <>
             {/* v0.10.3 — 지금 접속한 탭의 접속 모드 요약 (회원 + 비로그인 탭). */}
@@ -89,7 +96,13 @@ export function OnlineUsersSheet({ open, presence, me, onClose, onOpenProfile }:
                 })}
               </div>
             ) : (
-              <p className="online-empty-members">로그인한 회원은 없어요.</p>
+              <EmptyState
+                className="online-empty-members"
+                size="inline"
+                icon={<UserRound size={15} strokeWidth={EMPTY_ICON_STROKE} />}
+                title="로그인한 회원은 없어요."
+                data-online-empty-members
+              />
             )}
 
             {guests > 0 ? (

@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ChevronRight, CornerUpLeft, Plus, X } from 'lucide-react'
+import { ArrowDown, BarChart3, ChevronRight, CornerUpLeft, MessageCircle, Plus, ShieldCheck, TrendingUp, Users, X } from 'lucide-react'
 import type { FeedItem, QuoteRef, Side, SignalItem, SocketStatus, Ticker } from '../lib/types'
 import { cn, fmtPnl, fmtPrice, precisionFor } from '../lib/format'
 import { usePaper } from '../hooks/usePaper'
@@ -30,6 +30,7 @@ import { useNow, useOnline } from '../hooks/useUi'
 import type { PresenceState } from '../hooks/usePresence'
 import { Avatar } from './Avatar'
 import { ChatRow } from './ChatRow'
+import { EMPTY_ICON_STROKE, EmptyState } from './EmptyState'
 import { LoadBanner } from './LoadBanner'
 import { PollCard } from './PollCard'
 import { SignalCard } from './SignalCard'
@@ -389,6 +390,17 @@ export function FeedScreen({
           : filter === 'poll'
             ? t('feed.emptyHint.poll')
             : t('feed.emptyHint.all')
+  // v0.18.1 — 빈 화면 모노 라인 아이콘: 필터에 맞는 1.6px 글리프.
+  const EmptyFeedIcon =
+    filter === 'following'
+      ? Users
+      : filter === 'signal'
+        ? TrendingUp
+        : filter === 'verified'
+          ? ShieldCheck
+          : filter === 'poll'
+            ? BarChart3
+            : MessageCircle
 
   // Other users' profile photos (guests included) + 운영자/가입회원 배지,
   // 모두 public_profiles 뷰 하나에서 온다.
@@ -870,10 +882,13 @@ export function FeedScreen({
 
       <div className="feed-list" ref={listRef} onScroll={handleScroll}>
         {shown.length === 0 ? (
-          <div className="feed-empty">
-            <p className="feed-empty-title">{emptyText}</p>
-            <p className="feed-empty-hint">{emptyHint}</p>
-          </div>
+          <EmptyState
+            className="feed-empty"
+            icon={<EmptyFeedIcon size={22} strokeWidth={EMPTY_ICON_STROKE} />}
+            title={emptyText}
+            hint={emptyHint}
+            data-feed-empty={filter}
+          />
         ) : (
           shown.map((item, index) => {
             const prev = shown[index - 1]

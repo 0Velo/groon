@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertCircle, Check } from 'lucide-react'
+import { AlertCircle, Check, History, Wallet } from 'lucide-react'
 import { cn } from '../lib/format'
 import { Sheet } from './Sheet'
+import { EMPTY_ICON_STROKE, EmptyState } from './EmptyState'
 import { useSolQuote } from '../hooks/useSolQuote'
 import { solFromPoints } from '../lib/solRate'
 import { Segmented, type SegmentOption } from './Segmented'
@@ -210,7 +211,13 @@ export function PayoutSheet({ open, wallet, payouts, onClose, onSubmit }: Payout
       <div className="payout-history">
         <h3 className="payout-history-title">환전 내역</h3>
         {payouts.length === 0 ? (
-          <p className="payout-history-empty">아직 환전 신청이 없어요</p>
+          <EmptyState
+            className="payout-history-empty"
+            size="compact"
+            icon={<Wallet size={19} strokeWidth={EMPTY_ICON_STROKE} />}
+            title="아직 환전 신청이 없어요"
+            data-payout-empty
+          />
         ) : (
           <ul className="payout-list">
             {payouts.map((item) => (
@@ -351,7 +358,13 @@ export function BetHistorySheet({ open, bets, bonuses = [], onClose, now }: BetH
         aria-label={`${HISTORY_FILTERS.find((item) => item.value === filter)?.label ?? '전체'} 베팅 내역`}
       >
         {list.length === 0 ? (
-          <p className="bet-history-empty">{HISTORY_EMPTY[filter]}</p>
+          <EmptyState
+            className="bet-history-empty"
+            size="compact"
+            icon={<History size={19} strokeWidth={EMPTY_ICON_STROKE} />}
+            title={HISTORY_EMPTY[filter]}
+            data-bet-history-empty={filter}
+          />
         ) : (
           <ul className="bet-list">
             {list.map((bet) => {

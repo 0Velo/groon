@@ -5,7 +5,7 @@
  *  ③ Edge Functions: blofin-affiliate · blofin-sync 의 닉네임 절단 12 → 32
  *  ④ SQL: v112 함수 · schema.sql(제약 1..32) · v164_nickname_32.sql 마이그레이션
  *  ⑤ CSS: v164.css 말줄임 가드(chat-name·comment-name 등) + styles.css 마지막 import
- *  ⑥ 버전: package.json 0.16.4 · sw.js 캐시 groon-v0.18.0 · test:v164 등록
+ *  ⑥ 버전: package.json 0.16.4 · sw.js 캐시 groon-v0.18.1 · test:v164 등록
  */
 import { readFileSync } from 'node:fs'
 import { NICKNAME_MAX, normalizeNickname, withDiscordTag } from '../src/lib/auth'
@@ -132,11 +132,11 @@ function cssTests(): void {
 
 function versionTests(): void {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.18.0', pkg.version, '0.18.0')
+  eq('package.json 버전 0.18.1', pkg.version, '0.18.1')
   check('test 스크립트에 test:v164 포함', pkg.scripts.test.includes('test:v164'))
   check('test:v164 — tests/v164-nickname.test.ts', pkg.scripts['test:v164']?.includes('tests/v164-nickname.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.18.0', read('public/sw.js').includes("const CACHE = 'groon-v0.18.0'"))
-  check('docs/sw.js — 캐시 groon-v0.18.0', read('docs/sw.js').includes("const CACHE = 'groon-v0.18.0'"))
+  check('public/sw.js — 캐시 groon-v0.18.1', read('public/sw.js').includes("const CACHE = 'groon-v0.18.1'"))
+  check('docs/sw.js — 캐시 groon-v0.18.1', read('docs/sw.js').includes("const CACHE = 'groon-v0.18.1'"))
 }
 
 normalizeTests()

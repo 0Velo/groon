@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Check } from 'lucide-react'
+import { Check, Search } from 'lucide-react'
 import { useMarket } from '../hooks/useMarket'
 import {
   ASSET_CLASS_LABEL,
@@ -13,6 +13,7 @@ import {
 } from '../lib/symbols'
 import { cn, fmtPct, fmtPrice } from '../lib/format'
 import { Sheet } from './Sheet'
+import { EMPTY_ICON_STROKE, EmptyState } from './EmptyState'
 import { useI18n } from '../lib/i18n'
 
 interface CoinPickerProps {
@@ -172,10 +173,13 @@ export function CoinPicker({ open, selected, layer = 60, onClose, onPick }: Coin
           )
         })}
         {visible.length === 0 ? (
-          <div className="picker-empty">
-            <p className="feed-empty-title">{t('picker.noResults')}</p>
-            <p className="feed-empty-hint">{t('picker.noResultsHint')}</p>
-          </div>
+          <EmptyState
+            className="picker-empty"
+            icon={<Search size={22} strokeWidth={EMPTY_ICON_STROKE} />}
+            title={t('picker.noResults')}
+            hint={t('picker.noResultsHint')}
+            data-picker-empty
+          />
         ) : null}
         {rows.length > visible.length ? (
           <p className="sheet-hint">

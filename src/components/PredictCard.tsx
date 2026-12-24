@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Users } from 'lucide-react'
 import { cn } from '../lib/format'
 import {
   AMOUNT_CHIPS,
@@ -22,6 +22,7 @@ import {
 
 import { autoLiveOf, autoPctText, autoLiveParts } from '../lib/autoMarket'
 import { PredictMiniChart } from './PredictMiniChart'
+import { EMPTY_ICON_STROKE, EmptyState } from './EmptyState'
 import { useI18n, t as tLang, type Lang } from '../lib/i18n'
 
 interface PredictCardProps {
@@ -539,7 +540,13 @@ export function PredictCard({
                 </div>
               ))
             ) : (
-              <div className="lj-empty">{t('pcard.noJoins')}</div>
+              <EmptyState
+                className="lj-empty"
+                size="compact"
+                icon={<Users size={19} strokeWidth={EMPTY_ICON_STROKE} />}
+                title={t('pcard.noJoins')}
+                data-pred-joins-empty
+              />
             )}
           </div>
         </div>

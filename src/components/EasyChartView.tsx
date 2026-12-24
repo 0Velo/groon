@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { RotateCw } from 'lucide-react'
+import { RotateCw, WifiOff } from 'lucide-react'
 import type { Candle, TimeframeKey } from '../lib/types'
 import type { CandleState } from '../hooks/useCandles'
 import { assetClassOf, baseOf, displayNameOf } from '../lib/symbols'
@@ -101,6 +101,9 @@ export function EasyChartView({
       <div className="easy-chart-card">
         {state === 'error' ? (
           <div className="chart-notice chart-notice--error easy-chart-notice">
+            <span className="chart-notice-icon" aria-hidden="true">
+              <WifiOff size={22} strokeWidth={1.6} />
+            </span>
             <p>{t('chart.loadFailed')}</p>
             <button type="button" className="ghost-btn" onClick={retry}>
               <RotateCw size={14} strokeWidth={2} />

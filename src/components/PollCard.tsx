@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, Trash2 } from 'lucide-react'
+import { Check, Trash2, Users } from 'lucide-react'
 import type { PollItem, PollTally, PollVoter } from '../lib/types'
 import { votersByOption } from '../lib/pollVoters'
 import { cn, timeAgo } from '../lib/format'
@@ -8,6 +8,7 @@ import { MiniGradeBadge } from './MiniGradeBadge'
 import type { MiniGrade } from '../lib/grade'
 import type { ReactionChip } from '../hooks/useReactions'
 import { Avatar } from './Avatar'
+import { EMPTY_ICON_STROKE, EmptyState } from './EmptyState'
 import { SocialBar } from './SocialBar'
 import { useI18n, t as tLang, type Lang } from '../lib/i18n'
 
@@ -199,7 +200,15 @@ export function PollCard({
 
           {adminViewers && showVoters ? (
             <div className="poll-voters" role="region" aria-label={t('poll.votersAria')}>
-              {total === 0 ? <p className="poll-voters-empty">{t('poll.votersEmpty')}</p> : null}
+              {total === 0 ? (
+                <EmptyState
+                  className="poll-voters-empty"
+                  size="inline"
+                  icon={<Users size={15} strokeWidth={EMPTY_ICON_STROKE} />}
+                  title={t('poll.votersEmpty')}
+                  data-poll-voters-empty
+                />
+              ) : null}
               {total > 0 && voters === undefined ? <p className="poll-voters-empty">{t('poll.votersLoading')}</p> : null}
               {votersByOpt.some((list) => list.length > 0) ? (
                 <ul className="poll-voters-list">
@@ -228,7 +237,12 @@ export function PollCard({
                 </ul>
               ) : null}
               {total > 0 && voters !== undefined && !votersByOpt.some((list) => list.length > 0) ? (
-                <p className="poll-voters-empty">{t('poll.votersEmpty')}</p>
+                <EmptyState
+                  className="poll-voters-empty"
+                  size="inline"
+                  icon={<Users size={15} strokeWidth={EMPTY_ICON_STROKE} />}
+                  title={t('poll.votersEmpty')}
+                />
               ) : null}
             </div>
           ) : null}

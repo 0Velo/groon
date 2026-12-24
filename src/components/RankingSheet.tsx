@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Crown } from 'lucide-react'
-import trophyIcon from '../assets/icons/trophy.png'
+import { Crown, ShieldCheck, Trophy } from 'lucide-react'
 import type { FeedItem, SignalItem } from '../lib/types'
 import { cn, fmtPnl } from '../lib/format'
 import { pnlPct } from '../lib/signal'
@@ -26,6 +25,7 @@ import { Segmented } from './Segmented'
 import { Avatar } from './Avatar'
 import { ProfileBadge } from './ProfileBadge'
 import { useProfiles } from '../hooks/useProfiles'
+import { EMPTY_ICON_STROKE, EmptyState } from './EmptyState'
 import type { ProfileTarget } from './ProfileDetailSheet'
 import type { FollowsState } from '../hooks/useFollows'
 
@@ -331,13 +331,13 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
           {loading && weeklyRows.length === 0 ? (
             <p className="comments-empty">불러오는 중…</p>
           ) : weeklyRows.length === 0 ? (
-            <div className="rank-verified-empty" data-weekly-empty>
-              <span className="wk-empty-icon" aria-hidden="true">
-                <Crown size={20} strokeWidth={1.9} />
-              </span>
-              <b>이번 주 실체결 수익왕이 아직 없어요</b>
-              <span>최근 7일(KST) 동안 실체결 타점을 공유하면 여기서 주간 1~3위가 가려져요.</span>
-            </div>
+            <EmptyState
+              className="rank-empty"
+              icon={<Crown size={22} strokeWidth={EMPTY_ICON_STROKE} />}
+              title="이번 주 실체결 수익왕이 아직 없어요"
+              hint="최근 7일(KST) 동안 실체결 타점을 공유하면 여기서 주간 1~3위가 가려져요."
+              data-weekly-empty
+            />
           ) : (
             <>
               <div className="wk-kings" data-weekly-list>
@@ -380,11 +380,13 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
           {loading && verifiedRows.length === 0 ? (
             <p className="comments-empty">불러오는 중…</p>
           ) : verifiedRows.length === 0 ? (
-            <div className="rank-verified-empty" data-rank-verified-empty>
-              <img className="comments-empty-icon" src={trophyIcon} alt="" aria-hidden="true" width={18} height={18} draggable={false} />
-              <b>아직 실체결 기록이 없어요</b>
-              <span>실체결 타점이 공유되면 여기에 실제 수익률 랭킹이 쌓여요.</span>
-            </div>
+            <EmptyState
+              className="rank-empty"
+              icon={<ShieldCheck size={22} strokeWidth={EMPTY_ICON_STROKE} />}
+              title="아직 실체결 기록이 없어요"
+              hint="실체결 타점이 공유되면 여기에 실제 수익률 랭킹이 쌓여요."
+              data-rank-verified-empty
+            />
           ) : (
             <>
               <div className="rank-list" data-rank-verified-list>
@@ -463,7 +465,12 @@ export function RankingSheet({ open, items, name, follows, onToggleFollow, onClo
       {loading && rows.length === 0 ? (
         <p className="comments-empty">불러오는 중…</p>
       ) : rows.length === 0 ? (
-        <p className="comments-empty"><img className="comments-empty-icon" src={trophyIcon} alt="" aria-hidden="true" width={18} height={18} draggable={false} /> 아직 랭킹에 오를 타점이 없어요.</p>
+        <EmptyState
+          className="comments-empty rank-empty"
+          icon={<Trophy size={22} strokeWidth={EMPTY_ICON_STROKE} />}
+          title="아직 랭킹에 오를 타점이 없어요."
+          data-rank-signals-empty
+        />
       ) : (
         <>
           {podiumSlots.length > 0 ? (

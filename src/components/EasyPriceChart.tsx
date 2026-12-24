@@ -1,3 +1,4 @@
+import { ChartLine } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { Candle, TimeframeKey } from '../lib/types'
@@ -175,7 +176,10 @@ export function EasyPriceChart({ candles, timeframe, precision, livePrice, base 
           ) : null}
         </svg>
       ) : (
-        <div className="easy-chart-empty">가격 흐름을 준비하는 중이에요</div>
+        <div className="easy-chart-empty">
+          <ChartLine size={20} strokeWidth={1.6} aria-hidden="true" />
+          <span>가격 흐름을 준비하는 중이에요</span>
+        </div>
       )}
 
       {activePoint ? (

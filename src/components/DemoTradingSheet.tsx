@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { FlaskConical, RotateCcw, ShieldCheck, X } from 'lucide-react'
 import { Sheet } from './Sheet'
 import { CoinPicker } from './CoinPicker'
+import { EMPTY_ICON_STROKE, EmptyState } from './EmptyState'
 import { useMarket } from '../hooks/useMarket'
 import { useDemoTrading } from '../hooks/useDemoTrading'
 import { cn, fmtPct, fmtPrice, precisionFor } from '../lib/format'
@@ -370,7 +371,13 @@ export function DemoTradingSheet({
                 <span className="num">{demo.positions.length}</span>
               </div>
               {demo.positions.length === 0 ? (
-                <p className="demo-empty" data-demo-pos-empty>{t('demo.emptyPositions')}</p>
+                <EmptyState
+                  className="demo-empty"
+                  size="compact"
+                  icon={<FlaskConical size={19} strokeWidth={EMPTY_ICON_STROKE} />}
+                  title={t('demo.emptyPositions')}
+                  data-demo-pos-empty
+                />
               ) : (
                 <ul className="demo-pos-list" data-demo-pos-list>
                   {demo.positions.map((position) => (

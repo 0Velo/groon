@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronLeft } from 'lucide-react'
+import { ChevronLeft, TrendingUp, Users } from 'lucide-react'
 import type { FeedItem, SignalItem } from '../lib/types'
 import { fetchPublicProfile } from '../lib/avatarRemote'
 import { supabase } from '../lib/supabase'
@@ -14,6 +14,7 @@ import type { FollowsState } from '../hooks/useFollows'
 import type { PresenceState } from '../hooks/usePresence'
 import { ProfileBadge } from './ProfileBadge'
 import { Avatar } from './Avatar'
+import { EMPTY_ICON_STROKE, EmptyState } from './EmptyState'
 import { Sheet } from './Sheet'
 
 export interface ProfileTarget {
@@ -321,9 +322,13 @@ export function ProfileDetailSheet({
             <span className="follow-list-count num">{people.length}</span>
           </div>
           {people.length === 0 ? (
-            <p className="sheet-hint">
-              {listMode === 'followers' ? '아직 팔로워가 없습니다.' : '아직 팔로우한 사람이 없습니다.'}
-            </p>
+            <EmptyState
+              className="sheet-hint follow-list-empty"
+              size="compact"
+              icon={<Users size={19} strokeWidth={EMPTY_ICON_STROKE} />}
+              title={listMode === 'followers' ? '아직 팔로워가 없습니다.' : '아직 팔로우한 사람이 없습니다.'}
+              data-follow-list-empty={listMode}
+            />
           ) : (
             <div className="follow-list-rows">
               {people.map((person) => {
@@ -422,7 +427,13 @@ export function ProfileDetailSheet({
           {loading && visibleSignals.length === 0 ? (
             <p className="sheet-hint">불러오는 중…</p>
           ) : visibleSignals.length === 0 ? (
-            <p className="sheet-hint">아직 공유한 타점이 없습니다.</p>
+            <EmptyState
+              className="sheet-hint profile-recent-empty"
+              size="compact"
+              icon={<TrendingUp size={19} strokeWidth={EMPTY_ICON_STROKE} />}
+              title="아직 공유한 타점이 없습니다."
+              data-profile-signals-empty
+            />
           ) : (
             <div className="profile-recent">
               {visibleSignals.slice(0, 10).map((signal) => {

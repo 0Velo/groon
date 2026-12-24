@@ -18,6 +18,10 @@
  *
  * v0.17.2 — 등락률 배지 슬림화(Pro·Easy 공통): height 20px · padding 2px 7px · 11px/600 · line-height 1.2
  *           · 가격·24h 절대변동과의 간격 quote-line gap 8px · 세로 중앙 정렬
+ *
+ * v0.18.1 — 미로그인 기본 아바타(.account-avatar--guest)·Avatar 폴백(.avatar--icon)을
+ *           플랫 모노 라인 SVG(#F4F4F5 원 + 1px 헤어라인 + #71717A 1.6px 선)로 통일.
+ *           빈 화면(EmptyState) 아이콘·타이포도 같은 무드로 정리. 유저 실제 사진(.avatar--photo)은 원본 컬러 유지.
  */
 
 :root {
@@ -2763,11 +2767,12 @@ body {
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: #f2f2f2;
+  background: #f4f4f5;
 }
 
 .account-avatar-icon {
-  filter: grayscale(1);
+  display: block;
+  filter: none;
 }
 
 .settings-section {
@@ -4109,4 +4114,258 @@ body,
   color: #8e8e93;
   line-height: 1.45;
   overflow-wrap: anywhere;
+}
+
+/* ================================================================ v0.18.1
+ * 미로그인 기본 아바타 · 빈 화면 모노 정리
+ *
+ *  · .empty-state — #F4F4F5 원 + 1px #EAEAEA 헤어라인 + #71717A 모노 라인 아이콘(1.6px)
+ *    + 간결한 흑백 타이포(제목 #0D0D0D · 힌트 #8E8E93)
+ *  · .account-avatar--guest · .avatar--icon — 3D 회색 PNG/입체 아이콘 대신 플랫 모노 실루엣
+ *  · 유저 실제 사진(.avatar--photo)은 원본 컬러 유지(filter: none) — 절대 건드리지 않는다.
+ *  · 차트 빈/오류 안내(.chart-notice-icon · .easy-chart-empty)도 같은 모노 라인.
+ */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  margin: 0;
+  padding: 44px 24px;
+  text-align: center;
+  background: #ffffff;
+}
+
+.empty-state-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 12px;
+  border: 1px solid #eaeaea;
+  border-radius: 50%;
+  background: #f4f4f5;
+  color: #71717a;
+}
+
+.empty-state-icon svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.6;
+}
+
+.empty-state-title {
+  margin: 0;
+  color: #0d0d0d;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.empty-state-hint {
+  max-width: 29ch;
+  margin: 5px 0 0;
+  color: #8e8e93;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 시트·카드 안 — 더 작고 촘촘하게 */
+.empty-state--compact {
+  padding: 22px 12px;
+}
+
+.empty-state--compact .empty-state-icon {
+  width: 38px;
+  height: 38px;
+  margin-bottom: 9px;
+}
+
+.empty-state--compact .empty-state-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.empty-state--compact .empty-state-title {
+  color: #3f3f46;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.empty-state--compact .empty-state-hint {
+  margin-top: 4px;
+  font-size: 11.5px;
+}
+
+/* 한 줄 안내 — 관리자 목록·목록 안쪽 */
+.empty-state--inline {
+  flex-direction: row;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+.empty-state--inline .empty-state-icon {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  border: none;
+  background: #f4f4f5;
+}
+
+.empty-state--inline .empty-state-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.empty-state--inline .empty-state-title {
+  color: #71717a;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* 기존 빈 상태 클래스와 겹칠 때 외곽 규격을 같게 맞춘다 */
+.feed-empty.empty-state,
+.picker-empty.empty-state {
+  padding: 52px 24px;
+}
+
+.hist-empty.empty-state {
+  margin-top: 4px;
+}
+
+.demo-empty.empty-state {
+  margin: 8px 16px 0;
+  padding: 20px 12px;
+  border: none;
+  border-top: 1px solid #eaeaea;
+  border-bottom: 1px solid #eaeaea;
+  border-radius: 0;
+  background: #ffffff;
+}
+
+.demo-empty.empty-state .empty-state-title {
+  font-size: 12px;
+}
+
+.payout-history-empty.empty-state,
+.bet-history-empty.empty-state {
+  padding: 22px 12px 30px;
+}
+
+.round-empty.empty-state {
+  padding: 16px 12px;
+}
+
+.comments-empty.empty-state {
+  padding: 28px 12px;
+}
+
+.rank-empty.empty-state {
+  padding: 34px 18px 26px;
+}
+
+.poll-voters-empty.empty-state,
+.online-empty-members.empty-state,
+.admin-row-empty.empty-state {
+  padding: 8px 0;
+}
+
+.follow-list-empty.empty-state,
+.profile-recent-empty.empty-state {
+  padding: 24px 12px;
+}
+
+/* 아바타 폴백 — #F4F4F5 바탕 + 1px 헤어라인 링 + #71717A 1.6px 선 */
+.avatar--icon {
+  border: none;
+  background: #f4f4f5;
+  color: #71717a;
+  box-shadow: inset 0 0 0 1px #eaeaea;
+}
+
+.account-avatar--guest {
+  border: none;
+  background: #f4f4f5;
+  color: #71717a;
+  box-shadow: inset 0 0 0 1px #eaeaea;
+}
+
+/* v2 .profile .account-avatar(var(--surface-2)=흰색)을 덮어 미로그인 원을 회색 톤으로 */
+.profile .account-avatar--guest {
+  background: #f4f4f5;
+}
+
+.avatar--icon.avatar--mine {
+  border: none;
+  background: #f4f4f5;
+  color: #3f3f46;
+}
+
+.avatar--icon svg {
+  display: block;
+  opacity: 1;
+  stroke-width: 1.6;
+}
+
+.account-avatar--guest .account-avatar-icon {
+  width: 24px;
+  height: 24px;
+  color: #71717a;
+  stroke-width: 1.6;
+}
+
+/* 차트 빈/오류 안내 — 같은 모노 라인 무드 */
+.chart-notice-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #eaeaea;
+  border-radius: 50%;
+  background: #f4f4f5;
+  color: #71717a;
+}
+
+.chart-notice-icon svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.6;
+}
+
+.easy-chart-empty {
+  gap: 8px;
+  color: #8e8e93;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.easy-chart-empty svg {
+  display: block;
+  color: #71717a;
+  stroke-width: 1.6;
+}
+
+.qp-empty-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.qp-empty-inline svg {
+  flex: none;
+  color: #71717a;
+  stroke-width: 1.6;
 }

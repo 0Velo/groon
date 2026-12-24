@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Clock } from 'lucide-react'
 import { cn } from '../lib/format'
 import { fmtPoints, multiplierOf, type Side } from '../lib/predictions'
 import { pushToast } from '../lib/toast'
@@ -59,7 +60,14 @@ export function QuickPredictCard({
         </div>
         <div className="qp-meta">
           <span>{t('quick.round', { base })}</span>
-          <span>{quick.loading ? t('quick.loading') : t('quick.empty')}</span>
+          {quick.loading ? (
+            <span>{t('quick.loading')}</span>
+          ) : (
+            <span className="qp-empty-inline">
+              <Clock size={13} strokeWidth={1.6} aria-hidden="true" />
+              {t('quick.empty')}
+            </span>
+          )}
         </div>
         {onOpenPredict ? (
           <button type="button" className="qp-empty-btn" onClick={onOpenPredict}>

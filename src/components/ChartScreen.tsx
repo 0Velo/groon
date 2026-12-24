@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { FlaskConical, Pencil, RotateCw, X } from 'lucide-react'
+import { FlaskConical, Pencil, RotateCw, WifiOff, X } from 'lucide-react'
 import targetIcon from '../assets/icons/target.png'
 import type { FeedItem, SignalItem, TimeframeKey } from '../lib/types'
 import {
@@ -434,6 +434,9 @@ export function ChartScreen({
           ) : null}
           {state === 'error' ? (
             <div className="chart-notice chart-notice--error">
+              <span className="chart-notice-icon" aria-hidden="true">
+                <WifiOff size={22} strokeWidth={1.6} />
+              </span>
               <p>{t('chart.loadFailed')}</p>
               <button type="button" className="ghost-btn" onClick={retry}>
                 <RotateCw size={14} strokeWidth={2} />

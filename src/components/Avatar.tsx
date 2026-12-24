@@ -26,6 +26,7 @@ export function Avatar({ size = 34, mine = false, photo = null }: AvatarProps) {
   }
 
   // Glyph scales with the circle: 15px in a 24px card head, 44px in an 84px profile.
+  // v0.18.1 — 폴백 실루엣은 1.6px 모노 라인으로 통일(#F4F4F5 바탕 + 1px 헤어라인).
   const glyphSize = Math.max(11, Math.round(size * 0.5))
   return (
     <span
@@ -33,7 +34,7 @@ export function Avatar({ size = 34, mine = false, photo = null }: AvatarProps) {
       style={{ width: size, height: size }}
       aria-hidden="true"
     >
-      <User size={glyphSize} strokeWidth={1.9} />
+      <User size={glyphSize} strokeWidth={1.6} />
     </span>
   )
 }
