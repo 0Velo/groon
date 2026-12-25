@@ -5,6 +5,7 @@ import { cn } from '../lib/format'
 import { pushToast } from '../lib/toast'
 import { useI18n } from '../lib/i18n'
 import { ALPHAX_CODE, ALPHAX_SIGNUP_URL } from '../lib/alphax'
+import { publishAlphaXVerification } from '../hooks/useAlphaXVerification'
 import {
   alphaxStatusKey,
   isValidUid,
@@ -44,11 +45,15 @@ export function AlphaXUidCard({ variant, hidden, session, onOpenAuth }: AlphaXUi
       setVerification(null)
       setUidInput('')
       lastSyncedRef.current = ''
+      // v0.19.3 — 로그아웃 상태를 공유 저장소(피드 상단 바)에도 반영한다.
+      publishAlphaXVerification(null, null)
       return
     }
     const list = await loadMyUidVerifications(discordId)
     const found = pickVerification(list, 'alphax')
     setVerification(found)
+    // v0.19.3 — 피드 상단 슬림 바가 같은 상태를 즉시 보도록 공유 저장소에 알린다.
+    publishAlphaXVerification(discordId, found)
     setUidInput((prev) => (!prev || prev === lastSyncedRef.current ? (found?.uid ?? '') : prev))
     lastSyncedRef.current = found?.uid ?? ''
   }, [discordId])
@@ -132,16 +137,19 @@ export function AlphaXUidCard({ variant, hidden, session, onOpenAuth }: AlphaXUi
     const nextUid = result.uid ?? normalized
     lastSyncedRef.current = nextUid
     setUidInput(nextUid)
-    setVerification((prev) => ({
+    const applied: UidVerification = {
       discordId: discordId ?? '',
       exchange: 'alphax',
       uid: nextUid,
       status: result.status ?? 'pending',
-      nickname: prev?.nickname ?? (session?.nickname || null),
-      reviewedAt: prev?.reviewedAt ?? null,
-      createdAt: prev?.createdAt ?? Date.now(),
+      nickname: verification?.nickname ?? (session?.nickname || null),
+      reviewedAt: verification?.reviewedAt ?? null,
+      createdAt: verification?.createdAt ?? Date.now(),
       updatedAt: Date.now(),
-    }))
+    }
+    setVerification(applied)
+    // v0.19.3 — 대기(pending) 상태를 피드 상단 바에도 바로 보여 준다.
+    publishAlphaXVerification(discordId, applied)
     pushToast(t('alphax.toastApplied'), 'success')
     void reload()
   }

@@ -1,4 +1,4 @@
-/* Groon v0.19.2 — 🎨 미로그인 아바타 · 빈 화면 모노 정리
+/* Groon v0.19.3 — 🎨 미로그인 아바타 · 빈 화면 모노 정리
  *
  *  ① 미로그인 설정 기본 프로필 아바타 — 3D 회색 user.png 대신 플랫 모노 라인 SVG
  *     (.account-avatar--guest · #F4F4F5 원 + 1px #EAEAEA 헤어라인 + #71717A 1.6px 선)
@@ -9,7 +9,7 @@
  *  ④ 유저 실제 프로필 사진(.avatar--photo)은 반드시 원본 컬러 유지 — filter: none / grayscale 없음
  *  ⑤ 회귀 없음 — v0.18.0 AlphaX UID 카드 · v0.17.3 알림 복귀·관리자 투표 명단 · v0.17.2 등락률 배지 ·
  *     v0.17.1 프사 컬러 · v0.16.7 i18n · v0.16.6 쉬운/프로 차트 · v0.16.5 웹앱 5,000P
- *  ⑥ 버전: package.json 0.19.2 · index.html · sw.js groon-v0.19.2 · manifest 0.19.2 · docs/ 빌드
+ *  ⑥ 버전: package.json 0.19.3 · index.html · sw.js groon-v0.19.3 · manifest 0.19.3 · docs/ 빌드
  *  ⑦ 모든 빈 상태 문구는 기존 i18n 키 그대로 — 새로 넣은 문구 없음(ko/en 대칭 유지 확인)
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -261,18 +261,18 @@ const stylesEntry = read('src/styles.css')
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.2', pkg.version, '0.19.2')
+  eq('package.json 0.19.3', pkg.version, '0.19.3')
   check('test 스크립트에 test:v181 포함', pkg.scripts.test.includes('test:v181'))
   check('test:v181 스크립트 등록', pkg.scripts['test:v181']?.includes('tests/v181-mono-empty.test.ts') ?? false)
 
   const html = read('index.html')
-  check('index.html — groon-version 0.19.2', html.includes('<meta name="groon-version" content="0.19.2" />'))
-  check('public/sw.js — 캐시 groon-v0.19.2', read('public/sw.js').includes("const CACHE = 'groon-v0.19.2'"))
-  check('public/manifest.json — version 0.19.2', read('public/manifest.json').includes('"version": "0.19.2"'))
+  check('index.html — groon-version 0.19.3', html.includes('<meta name="groon-version" content="0.19.3" />'))
+  check('public/sw.js — 캐시 groon-v0.19.3', read('public/sw.js').includes("const CACHE = 'groon-v0.19.3'"))
+  check('public/manifest.json — version 0.19.3', read('public/manifest.json').includes('"version": "0.19.3"'))
 
-  check('docs/sw.js — 캐시 groon-v0.19.2', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.2'"))
-  check('docs/index.html — groon-version 0.19.2', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.2"'))
-  check('docs/manifest.json — version 0.19.2', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.2"'))
+  check('docs/sw.js — 캐시 groon-v0.19.3', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.3'"))
+  check('docs/index.html — groon-version 0.19.3', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.3"'))
+  check('docs/manifest.json — version 0.19.3', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.3"'))
 
   if (existsSync('docs/assets')) {
     const assets = readdirSync('docs/assets')
@@ -287,7 +287,7 @@ const stylesEntry = read('src/styles.css')
 }
 
 if (failures > 0) {
-  console.error(`\nv0.19.2 mono-empty: ${failures} of ${checks} checks FAILED`)
+  console.error(`\nv0.19.3 mono-empty: ${failures} of ${checks} checks FAILED`)
   process.exit(1)
 }
-console.log(`v0.19.2 mono-empty: ${checks} checks passed`)
+console.log(`v0.19.3 mono-empty: ${checks} checks passed`)

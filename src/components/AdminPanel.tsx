@@ -19,6 +19,19 @@ import { Sheet } from './Sheet'
 import { AnnouncementEditorSheet } from './AnnouncementEditorSheet'
 import type { AnnouncementsState } from '../hooks/useAnnouncements'
 import type { Announcement } from '../lib/announcements'
+import {
+  fetchDashboardCounts,
+  fmtCount,
+  fmtKstDateTime,
+  fmtKstShort,
+  fmtUsdt,
+  fmtUsdtNumber,
+  loadLatestAffiliateSnapshot,
+  volume7dTotal,
+  type DashboardCounts,
+  type SnapshotLoad,
+} from '../lib/adminDashboard'
+import { ALPHAX_CODE } from '../lib/alphax'
 import { useI18n } from '../lib/i18n'
 
 interface AdminPanelProps {
@@ -73,6 +86,9 @@ export function AdminPanel({ open, items, onClose, onDeleteItem, announcements, 
   const [uidRows, setUidRows] = useState<UidVerification[]>([])
   const [uidBusy, setUidBusy] = useState<string | null>(null)
   const [uidError, setUidError] = useState<string | null>(null)
+  // v0.19.3 — 어드민 대시보드 (그룬 실시간 집계 + 알파엑스 A97KvA 스냅샷 · 운영자 전용)
+  const [dashCounts, setDashCounts] = useState<DashboardCounts | null>(null)
+  const [snapshot, setSnapshot] = useState<SnapshotLoad>({ snapshot: null, missing: false, error: null })
 
   const refresh = useCallback(async () => {
     if (!isSupabaseConfigured) {
@@ -88,19 +104,25 @@ export function AdminPanel({ open, items, onClose, onDeleteItem, announcements, 
       setCounts(null)
       setError(null)
       setUidRows([])
+      setDashCounts(null)
+      setSnapshot({ snapshot: null, missing: true, error: null })
       return
     }
     setLoading(true)
     setError(null)
     try {
-      const [memberRows, feedCounts, uidPending] = await Promise.all([
+      const [memberRows, feedCounts, uidPending, dashTotals, latestSnapshot] = await Promise.all([
         fetchMembers(),
         fetchFeedCounts(),
         loadPendingUidVerifications(),
+        fetchDashboardCounts(),
+        loadLatestAffiliateSnapshot(),
       ])
       setMembers(memberRows)
       setCounts(feedCounts)
       setUidRows(uidPending)
+      setDashCounts(dashTotals)
+      setSnapshot(latestSnapshot)
     } catch (err) {
       setError(err instanceof Error ? err.message : '회원 목록을 불러오지 못했어요')
     } finally {
@@ -135,6 +157,22 @@ export function AdminPanel({ open, items, onClose, onDeleteItem, announcements, 
   )
   const newestFirst = [...items].sort((a, b) => b.createdAt - a.createdAt)
   const announceItems = announcements?.items ?? []
+  // v0.19.3 — 대시보드 계산값
+  const activeAnnounceCount = announceItems.filter((item) => item.active).length
+  const snapshotData = snapshot.snapshot
+  const volume7d = volume7dTotal(snapshotData)
+  const usdtValue = (value: number | null | undefined) => (
+    <b className="num">
+      {fmtUsdtNumber(value ?? null)}
+      {value !== null && value !== undefined ? <small> USDT</small> : null}
+    </b>
+  )
+  const peopleValue = (value: number | null | undefined) => (
+    <b className="num">
+      {fmtCount(value ?? null)}
+      {value !== null && value !== undefined ? <small>{t('dash.peopleUnit')}</small> : null}
+    </b>
+  )
 
   const toggleAnnounce = async (item: Announcement, patch: { pinned?: boolean; showBanner?: boolean; active?: boolean }) => {
     if (!announcements || announceBusy) return
@@ -160,6 +198,181 @@ export function AdminPanel({ open, items, onClose, onDeleteItem, announcements, 
   return (
     <>
     <Sheet open={open} title="어드민" tone="black" layer={60} onClose={onClose}>
+      {/* v0.19.3 — 어드민 대시보드: 그룬 실시간 집계 + 알파엑스 A97KvA 스냅샷 (운영자 전용) */}
+      <div className="settings-section admin-dash" data-admin-dashboard>
+        <div className="admin-dash-head">
+          <h2 className="settings-section-title">{t('dash.title')}</h2>
+          <button
+            type="button"
+            className="announce-action-btn"
+            data-admin-dash-refresh
+            disabled={loading}
+            onClick={() => void refresh()}
+          >
+            {loading ? t('dash.loading') : t('dash.refresh')}
+          </button>
+        </div>
+
+        <p className="admin-dash-sub">
+          {t('dash.liveTitle')}
+          <span>{t('dash.liveNote')}</span>
+        </p>
+        <div className="admin-dash-grid" data-admin-dash-live>
+          <div className="admin-dash-cell" data-admin-dash-cell="members">
+            <span>{t('dash.members')}</span>
+            {peopleValue(dashCounts ? dashCounts.members : null)}
+          </div>
+          <div className="admin-dash-cell" data-admin-dash-cell="uid-pending">
+            <span>{t('dash.uidPending')}</span>
+            <b className="num">{dashCounts ? fmtCount(dashCounts.uidPending) : '—'}</b>
+          </div>
+          <div className="admin-dash-cell" data-admin-dash-cell="uid-verified">
+            <span>{t('dash.uidVerified')}</span>
+            <b className="num">{dashCounts ? fmtCount(dashCounts.uidVerified) : '—'}</b>
+          </div>
+          <div className="admin-dash-cell" data-admin-dash-cell="uid-rejected">
+            <span>{t('dash.uidRejected')}</span>
+            <b className="num">{dashCounts ? fmtCount(dashCounts.uidRejected) : '—'}</b>
+          </div>
+          <div className="admin-dash-cell" data-admin-dash-cell="announcements">
+            <span>{t('dash.announceActive')}</span>
+            <b className="num">
+              {activeAnnounceCount} / {announceItems.length}
+            </b>
+          </div>
+          <div className="admin-dash-cell" data-admin-dash-cell="predictions">
+            <span>{t('dash.predictOpen')}</span>
+            <b className="num">
+              {dashCounts ? `${fmtCount(dashCounts.predictionsOpen)} / ${fmtCount(dashCounts.predictionsTotal)}` : '—'}
+            </b>
+          </div>
+          <div className="admin-dash-cell" data-admin-dash-cell="chats">
+            <span>{t('dash.chatCount')}</span>
+            <b className="num">{dashCounts ? fmtCount(dashCounts.chats) : fmtCount(chatCount)}</b>
+          </div>
+          <div className="admin-dash-cell" data-admin-dash-cell="signals">
+            <span>{t('dash.signalCount')}</span>
+            <b className="num">{dashCounts ? fmtCount(dashCounts.signals) : fmtCount(signalCount)}</b>
+          </div>
+        </div>
+
+        <p className="admin-dash-sub">
+          {t('dash.affiliateTitle', { code: ALPHAX_CODE })}
+          {snapshotData ? (
+            <span className="num">{t('dash.capturedAt', { at: fmtKstDateTime(snapshotData.capturedAt) })}</span>
+          ) : null}
+        </p>
+
+        {snapshotData ? (
+          <div data-admin-dash-snapshot data-admin-dash-captured={new Date(snapshotData.capturedAt).toISOString()}>
+            <div className="admin-dash-grid">
+              <div className="admin-dash-cell" data-admin-dash-cell="total-referrals">
+                <span>{t('dash.totalReferrals')}</span>
+                {peopleValue(snapshotData.totalReferrals)}
+              </div>
+              <div className="admin-dash-cell" data-admin-dash-cell="signups-7d">
+                <span>{t('dash.signups7d')}</span>
+                {peopleValue(snapshotData.signups7d)}
+              </div>
+              <div className="admin-dash-cell" data-admin-dash-cell="depositors-7d">
+                <span>{t('dash.depositors7d')}</span>
+                {peopleValue(snapshotData.depositors7d)}
+              </div>
+              <div className="admin-dash-cell" data-admin-dash-cell="deposit-7d">
+                <span>{t('dash.deposit7d')}</span>
+                {usdtValue(snapshotData.depositUsdt7d)}
+              </div>
+              <div className="admin-dash-cell" data-admin-dash-cell="traders-7d">
+                <span>{t('dash.traders7d')}</span>
+                {peopleValue(snapshotData.traders7d)}
+              </div>
+              <div className="admin-dash-cell" data-admin-dash-cell="commission-7d">
+                <span>{t('dash.commission7d')}</span>
+                {usdtValue(snapshotData.commission7dUsdt)}
+              </div>
+              <div className="admin-dash-cell is-wide" data-admin-dash-cell="volume-7d">
+                <span>{t('dash.volume7d')}</span>
+                {usdtValue(volume7d)}
+                <em className="num">
+                  {t('dash.volumeBreakdown', {
+                    spot: fmtUsdtNumber(snapshotData.spotVolume7dUsdt),
+                    futures: fmtUsdtNumber(snapshotData.futuresVolume7dUsdt),
+                  })}
+                </em>
+              </div>
+              <div className="admin-dash-cell" data-admin-dash-cell="total-volume">
+                <span>{t('dash.totalVolume')}</span>
+                {usdtValue(snapshotData.totalVolumeUsdt)}
+              </div>
+              <div className="admin-dash-cell is-full" data-admin-dash-cell="total-commission">
+                <span>{t('dash.totalCommission')}</span>
+                {usdtValue(snapshotData.totalCommissionUsdt)}
+              </div>
+            </div>
+
+            <div className="admin-dash-sync">
+              <span className="admin-dash-sync-dot" aria-hidden="true" />
+              <span>{t('dash.lastSync')}</span>
+              <b className="num" data-admin-dash-last-sync>
+                {fmtKstDateTime(snapshotData.capturedAt)} KST
+              </b>
+              <span className="admin-dash-sync-upload num">
+                {t('dash.uploadedAt', { at: fmtKstDateTime(snapshotData.syncedAt) })}
+              </span>
+            </div>
+
+            <div className="admin-dash-uidhead">
+              {t('dash.recentUids', { count: Math.min(snapshotData.customers.length, 14) })}
+            </div>
+            {snapshotData.customers.length === 0 ? (
+              <p className="sheet-hint">{t('dash.noCustomers')}</p>
+            ) : (
+              <div className="admin-dash-uids">
+                {snapshotData.customers.slice(0, 14).map((customer) => {
+                  const meta = [
+                    customer.depositUsdt !== null
+                      ? t('dash.customerDeposit', { value: fmtUsdt(customer.depositUsdt) })
+                      : null,
+                    customer.volumeUsdt !== null
+                      ? t('dash.customerVolume', { value: fmtUsdt(customer.volumeUsdt) })
+                      : null,
+                    customer.note,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
+                  return (
+                    <div className="admin-dash-uid" key={customer.uid} data-admin-dash-uid={customer.uid}>
+                      <div className="admin-dash-uid-main">
+                        <b className="num">{customer.uid}</b>
+                        <span className="admin-dash-uid-date num">{fmtKstShort(customer.registeredAt)}</span>
+                        <span className={`admin-dash-uid-dep${customer.firstDepositAt ? ' is-yes' : ''}`}>
+                          {customer.firstDepositAt
+                            ? t('dash.deposited', { at: fmtKstShort(customer.firstDepositAt) })
+                            : t('dash.noDeposit')}
+                        </span>
+                      </div>
+                      {meta ? <span className="admin-dash-uid-meta num">{meta}</span> : null}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="admin-dash-empty" data-admin-dash-snapshot-missing>
+            <b>{t('dash.snapshotWaiting')}</b>
+            <span>{snapshot.missing ? t('dash.snapshotWaitingHint') : t('dash.snapshotEmptyHint')}</span>
+          </div>
+        )}
+        {snapshot.error ? (
+          <p className="sheet-hint" role="alert">
+            {t('dash.snapshotError')} · {snapshot.error}
+          </p>
+        ) : null}
+        {!isSupabaseConfigured ? <p className="sheet-hint">{t('dash.localHint')}</p> : null}
+        <p className="sheet-hint admin-dash-note">{t('dash.adminOnlyNote')}</p>
+      </div>
+
       {/* v0.19.2 — 관리자 전용 공지 관리 */}
       <div className="settings-section" data-admin-announce-section>
         <div className="settings-section-head">

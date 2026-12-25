@@ -51,6 +51,7 @@ import { Sheet } from './components/Sheet'
 import { Toast } from './components/Toast'
 import { EventPromoModal } from './components/EventPromoModal'
 import { EventsScreen } from './components/EventsScreen'
+import { AlphaXVerifySheet } from './components/AlphaXVerifySheet'
 import { bioOf, moveBio, saveBio, syncBio } from './lib/profile'
 import type { ToastTone } from './lib/toast'
 import { SignalSheet } from './components/SignalSheet'
@@ -105,6 +106,8 @@ export default function App() {
   const [profileTarget, setProfileTarget] = useState<ProfileTarget | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [authOpen, setAuthOpen] = useState(false)
+  /** v0.19.3 — 피드 상단 슬림 바 [UID 인증] 이 여는 AlphaX UID 인증 시트. */
+  const [alphaXVerifyOpen, setAlphaXVerifyOpen] = useState(false)
   const [adminOpen, setAdminOpen] = useState(false)
   /** v0.14.0 — 블로핀 데모 트레이딩 연습장 (차트·지갑 1탭 진입). */
   const [demoOpen, setDemoOpen] = useState(false)
@@ -335,6 +338,15 @@ export default function App() {
   }, [desktop])
 
   const openAuth = useCallback(() => setAuthOpen(true), [])
+
+  /** v0.19.3 — 피드 상단 [UID 인증]: 로그인 유저는 UID 인증 시트, 게스트는 기존 디스코드 로그인 유도. */
+  const openAlphaXVerify = useCallback(() => {
+    if (!auth.session) {
+      setAuthOpen(true)
+      return
+    }
+    setAlphaXVerifyOpen(true)
+  }, [auth.session])
 
   // v0.18.2 — 첫 진입 이벤트 모달.
   // v0.18.3 — `이벤트 모아보기` CTA 는 모달을 닫고 하단 `이벤트` 탭으로 바로 이동한다.
@@ -880,6 +892,7 @@ export default function App() {
           onCloseRanking={() => setRankingOpen(false)}
           announcement={announcements.banner}
           onOpenAnnouncements={() => setAnnounceOpen(true)}
+          onOpenAlphaXVerify={openAlphaXVerify}
         />
         {!desktop ? walletScreen('pane', tab !== 'wallet') : null}
         {!desktop ? settingsScreen('pane', tab !== 'settings') : null}
@@ -992,6 +1005,14 @@ export default function App() {
         state={announcements}
         onToast={notify}
         onClose={() => setAnnounceOpen(false)}
+      />
+
+      {/* v0.19.3 — 피드 상단 [UID 인증] 시트 (지갑 AlphaXUidCard 재사용) */}
+      <AlphaXVerifySheet
+        open={alphaXVerifyOpen}
+        session={auth.session}
+        onClose={() => setAlphaXVerifyOpen(false)}
+        onOpenAuth={openAuth}
       />
 
       {authOpen ? (

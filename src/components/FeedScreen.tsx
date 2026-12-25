@@ -47,6 +47,7 @@ import { OnlineUsersSheet } from './OnlineUsersSheet'
 import { InstallBanner } from './InstallBanner'
 import { PwaBonusBanner } from './PwaBonusBanner'
 import { AnnouncementBanner } from './AnnouncementBanner'
+import { AlphaXTopBar } from './AlphaXTopBar'
 import type { Announcement } from '../lib/announcements'
 import type { ClientMode } from '../lib/clientMode'
 import { RankingSheet } from './RankingSheet'
@@ -160,6 +161,8 @@ interface FeedScreenProps {
   announcement?: Announcement | null
   /** 공지 띠를 누르면 전체 공지 시트를 연다(App). */
   onOpenAnnouncements?: () => void
+  /** v0.19.3 — 피드 최상단 슬림 바의 `UID 인증` — UID 인증 시트를 연다(App). */
+  onOpenAlphaXVerify?: () => void
 }
 
 export function FeedScreen({
@@ -204,6 +207,7 @@ export function FeedScreen({
   onPrefillSignal,
   announcement = null,
   onOpenAnnouncements,
+  onOpenAlphaXVerify,
 }: FeedScreenProps) {
   const { t, lang } = useI18n()
   const { prices, ensureTicker } = useMarket()
@@ -788,6 +792,12 @@ export function FeedScreen({
         </div>
         {/* v0.19.2 — 피드 상단 고정 공지 띠 (운영자 작성·show_banner 최상단 1건 · 헤더에 붙어 스크롤에도 고정) */}
         <AnnouncementBanner announcement={announcement} onOpen={() => onOpenAnnouncements?.()} />
+        {/* v0.19.3 — 피드 최상단 알파엑스 가입·UID 인증 슬림 액션 바 (미인증·게스트만 · 인증 완료 시 자동 숨김) */}
+        <AlphaXTopBar
+          discordId={discordId}
+          onOpenAuth={onLogin}
+          onOpenVerify={() => onOpenAlphaXVerify?.()}
+        />
       </header>
 
       {authed ? <PwaBonusBanner mode={clientMode} authed={authed} discordId={discordId} /> : <InstallBanner mode={clientMode} />}

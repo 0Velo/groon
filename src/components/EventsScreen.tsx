@@ -99,6 +99,17 @@ export function EventsScreen({ hidden, clientMode, authed, onGoWallet, onGoPredi
         <div className="events-screen" data-events-screen-body>
           <p className="events-sheet-desc">{t('events.sheetDesc')}</p>
           <div className="events-list">
+            {/* v0.19.3 — 알파엑스 가입·UID 인증을 이벤트 탭 최상단으로 (사용자 지시: 가입·인증을 보기 쉬운 곳에) */}
+            <EventCard
+              id="alphax-uid"
+              image="./events/alphax-uid.webp"
+              alt={t('events.alphax.title')}
+              badge={ongoing}
+              title={t('events.alphax.title')}
+              description={t('events.alphax.desc', { code: ALPHAX_CODE })}
+              cta={t('events.alphax.cta')}
+              onAction={onGoWallet}
+            />
             <EventCard
               id="drop-05sol"
               image="./events/drop-05sol.webp"
@@ -118,16 +129,6 @@ export function EventsScreen({ hidden, clientMode, authed, onGoWallet, onGoPredi
               description={t('events.pwa.desc')}
               cta={t('events.pwa.cta')}
               onAction={() => setGuide('pwa')}
-            />
-            <EventCard
-              id="alphax-uid"
-              image="./events/alphax-uid.webp"
-              alt={t('events.alphax.title')}
-              badge={ongoing}
-              title={t('events.alphax.title')}
-              description={t('events.alphax.desc', { code: ALPHAX_CODE })}
-              cta={t('events.alphax.cta')}
-              onAction={onGoWallet}
             />
             <EventCard
               id="predict-demo"

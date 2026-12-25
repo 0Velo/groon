@@ -1,4 +1,4 @@
-/* Groon v0.19.2 — 🔁 알파엑스(AlphaX) 전면 리뉴얼 회귀 가드 (v0.18.0 UI 복원 · BloFin UI 숨김)
+/* Groon v0.19.3 — 🔁 알파엑스(AlphaX) 전면 리뉴얼 회귀 가드 (v0.18.0 UI 복원 · BloFin UI 숨김)
  *
  *  ① 지갑 탭 — AlphaXUidCard 배치 · BloFin 실잔고·연결·실체결·미션 카드 없음
  *  ② 이벤트 탭 — 3번 카드 alphax-uid.webp (A97KvA) · blofin-connect.webp 제거 · 4장 유지
@@ -6,7 +6,7 @@
  *  ④ 활성 UI에 partner.blofin.com / blofin.cloud / Anbdht / GROON 추천코드 0
  *  ⑤ 페이백·수수료 % 문구 0 · 하단 6탭 유지 · v0.18.1~3 기능 유지
  *  ⑥ 알파엑스 배너 — downloads 소스에서 만든 1200×675 WebP · docs 사본 동일
- *  ⑦ 버전 0.19.2 · docs 빌드 · 테스트 체인
+ *  ⑦ 버전 0.19.3 · docs 빌드 · 테스트 체인
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -182,7 +182,7 @@ function relativeSafe(file: string): string {
   check('v0.18.1 모노 빈 화면 유지', existsSync('src/components/EmptyState.tsx') && read('src/components/EmptyState.tsx').includes('EMPTY_ICON_STROKE = 1.6'))
   check('v0.18.2 이벤트 모달 유지', existsSync('src/components/EventPromoModal.tsx') && read('src/App.tsx').includes('<EventPromoModal'))
   check('v0.17.3 알림 복귀 신호 유지', read('public/sw.js').includes('GROON_PUSH_OPEN') && read('src/hooks/feed/resume.ts').includes('GROON_PUSH_OPEN'))
-  check('v0.19.2 공지 기능 유지', existsSync('src/components/AnnouncementSheet.tsx') && read('src/components/FeedScreen.tsx').includes('<AnnouncementBanner'))
+  check('v0.19.3 공지 기능 유지', existsSync('src/components/AnnouncementSheet.tsx') && read('src/components/FeedScreen.tsx').includes('<AnnouncementBanner'))
   check('CSS — v170 이 styles.css 마지막 import', [...read('src/styles.css').matchAll(/@import '\.\/styles\/([^']+)';/g)].map((m) => m[1]).pop() === 'v170-monochrome.css')
 }
 
@@ -190,11 +190,11 @@ function relativeSafe(file: string): string {
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.2', pkg.version, '0.19.2')
+  eq('package.json 0.19.3', pkg.version, '0.19.3')
   check('test 체인에 test:v190 포함', pkg.scripts.test.includes('test:v190'))
-  check('index.html — 0.19.2', read('index.html').includes('content="0.19.2"'))
-  check('public/sw.js — groon-v0.19.2', read('public/sw.js').includes("const CACHE = 'groon-v0.19.2'"))
-  check('docs/index.html — 0.19.2', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.2"'))
+  check('index.html — 0.19.3', read('index.html').includes('content="0.19.3"'))
+  check('public/sw.js — groon-v0.19.3', read('public/sw.js').includes("const CACHE = 'groon-v0.19.3'"))
+  check('docs/index.html — 0.19.3', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.3"'))
   if (existsSync('docs/assets')) {
     const assets = readdirSync('docs/assets')
     const builtJs = assets.find((name) => name.startsWith('index-') && name.endsWith('.js'))
@@ -207,7 +207,7 @@ function relativeSafe(file: string): string {
 }
 
 if (failures > 0) {
-  console.error(`\nv0.19.2 alphax renewal: ${failures} of ${checks} checks FAILED`)
+  console.error(`\nv0.19.3 alphax renewal: ${failures} of ${checks} checks FAILED`)
   process.exit(1)
 }
-console.log(`v0.19.2 alphax renewal: ${checks} checks passed`)
+console.log(`v0.19.3 alphax renewal: ${checks} checks passed`)
