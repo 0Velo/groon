@@ -10,6 +10,8 @@ import type { ReactionChip } from '../hooks/useReactions'
 import { Avatar } from './Avatar'
 import { EMPTY_ICON_STROKE, EmptyState } from './EmptyState'
 import { SocialBar } from './SocialBar'
+import { MentionText } from './MentionText'
+import type { MentionUser } from '../lib/mentions'
 import { useI18n, t as tLang, type Lang } from '../lib/i18n'
 
 interface PollCardProps {
@@ -26,6 +28,9 @@ interface PollCardProps {
   /** 관리자에게만 넘어오는 투표 참여자 명단. */
   voters?: PollVoter[]
   onOpenProfile?: () => void
+  /** v0.19.4 — 알려진 유저 디렉터리와 멘션 프로필 열기. */
+  mentionUsers?: MentionUser[]
+  onOpenUser?: (author: string) => void
   /** Admin only: request deletion (parent confirms). */
   onDelete?: () => void
   /** 항목 탭 — 로그인 게이트는 부모(FeedScreen)가 한다. */
@@ -62,6 +67,8 @@ export function PollCard({
   isAdmin = false,
   voters,
   onOpenProfile,
+  mentionUsers,
+  onOpenUser,
   onDelete,
   onVote,
   likeCount = 0,
@@ -126,7 +133,9 @@ export function PollCard({
         </div>
 
         <div className="poll">
-          <p className="poll-question">{poll.question}</p>
+          <p className="poll-question">
+            <MentionText text={poll.question} users={mentionUsers ?? []} onOpenUser={onOpenUser} />
+          </p>
 
           <div className="poll-options" role={showResults ? 'list' : 'group'} aria-label={t('poll.optionsAria')}>
             {poll.options.map((option, index) => {
@@ -152,7 +161,9 @@ export function PollCard({
                     <span className="poll-bar-fill" style={{ width: `${pct}%` }} />
                   </span>
                   <span className="poll-option-row popt-in">
-                    <span className="poll-option-text">{option}</span>
+                    <span className="poll-option-text">
+                      <MentionText text={option} users={mentionUsers ?? []} />
+                    </span>
                     <span className="poll-option-meta">
                       {isMine ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : null}
                       <span className="num">{pct}%</span>
@@ -169,7 +180,9 @@ export function PollCard({
                   onClick={() => onVote(index)}
                 >
                   <span className="poll-option-row popt-in">
-                    <span className="poll-option-text">{option}</span>
+                    <span className="poll-option-text">
+                      <MentionText text={option} users={mentionUsers ?? []} />
+                    </span>
                   </span>
                 </button>
               )

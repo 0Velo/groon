@@ -13,6 +13,8 @@ import { Avatar } from './Avatar'
 import { CloseCard } from './CloseCard'
 import { SocialBar } from './SocialBar'
 import { ChatMiniCard } from './ChatMiniCard'
+import { MentionText } from './MentionText'
+import type { MentionUser } from '../lib/mentions'
 import { chatCardOf } from '../lib/commands'
 import { useI18n } from '../lib/i18n'
 
@@ -28,6 +30,9 @@ interface ChatRowProps {
   /** 가입회원(디스코드 VIP) 여부 — true 인증 체크 · false `기본` · undefined 표시 없음. */
   authorIsMember?: boolean | null
   onOpenProfile?: () => void
+  /** v0.19.4 — 알려진 유저 디렉터리와 멘션 프로필 열기. */
+  mentionUsers?: MentionUser[]
+  onOpenUser?: (name: string) => void
   /** Original signal for a position-close announcement card. */
   replySignal?: SignalItem | null
   /** Position-close announcement: tap to open the original signal. */
@@ -51,7 +56,7 @@ interface ChatRowProps {
   onReact?: (emoji: string) => void
 }
 
-export function ChatRow({ item, mine, now, photo = null, grouped = false, authorIsAdmin = false, authorIsMember, onOpenProfile, replySignal = null, onOpenReply, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onJumpToQuote, grade = null, reactions, reactionRest, onReact }: ChatRowProps) {
+export function ChatRow({ item, mine, now, photo = null, grouped = false, authorIsAdmin = false, authorIsMember, onOpenProfile, mentionUsers, onOpenUser, replySignal = null, onOpenReply, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onJumpToQuote, grade = null, reactions, reactionRest, onReact }: ChatRowProps) {
   const { t } = useI18n()
   const [viewerOpen, setViewerOpen] = useState(false)
   // 전체화면 뷰어가 화면을 다 덮는 동안에는 토스트가 가려지므로, 저장 확인은
@@ -222,7 +227,13 @@ export function ChatRow({ item, mine, now, photo = null, grouped = false, author
         {item.text
           ? (() => {
               const card = chatCardOf(item.text)
-              return card ? <ChatMiniCard card={card} /> : <p className="chat-text">{item.text}</p>
+              return card ? (
+                <ChatMiniCard card={card} />
+              ) : (
+                <p className="chat-text">
+                  <MentionText text={item.text} users={mentionUsers ?? []} onOpenUser={onOpenUser} />
+                </p>
+              )
             })()
           : null}
         {item.imageUrl ? (

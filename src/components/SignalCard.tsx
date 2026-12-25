@@ -15,6 +15,8 @@ import { useAnimatedNumber } from '../hooks/useAnimatedNumber'
 import { useValueFlash } from '../hooks/useValueFlash'
 import { SocialBar } from './SocialBar'
 import { Sparkline } from './Sparkline'
+import { MentionText } from './MentionText'
+import type { MentionUser } from '../lib/mentions'
 import { useI18n } from '../lib/i18n'
 
 interface SignalCardProps {
@@ -26,6 +28,9 @@ interface SignalCardProps {
   authorIsAdmin?: boolean
   authorIsMember?: boolean | null
   onOpenProfile?: () => void
+  /** v0.19.4 — 알려진 유저 디렉터리와 멘션 프로필 열기. */
+  mentionUsers?: MentionUser[]
+  onOpenUser?: (author: string) => void
   /** Owner only: open TP/SL edit + close sheet. */
   onManage?: () => void
   onOpen: (signal: SignalItem) => void
@@ -70,7 +75,7 @@ interface SignalCardProps {
   active?: boolean
 }
 
-export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdmin = false, authorIsMember, onOpenProfile, onManage, onOpen, onOpenSource, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onPaper, paper = null, onPaperClose, onCopy, copied = false, copyCount = 0, followers = 0, onShare, onPaperShare, grade = null, reactions, reactionRest, onReact, active = true }: SignalCardProps) {
+export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdmin = false, authorIsMember, onOpenProfile, mentionUsers, onOpenUser, onManage, onOpen, onOpenSource, onDelete, likeCount = 0, liked = false, commentCount = 0, onLike, onComments, onReply, onPaper, paper = null, onPaperClose, onCopy, copied = false, copyCount = 0, followers = 0, onShare, onPaperShare, grade = null, reactions, reactionRest, onReact, active = true }: SignalCardProps) {
   const { t } = useI18n()
   const closed = signal.status === 'closed'
   const sourceAuthor = copySourceOf(signal)
@@ -238,7 +243,7 @@ export function SignalCard({ signal, price, mine, now, photo = null, authorIsAdm
               {signal.note.slice(sourceAuthor.length + 1)}
             </>
           ) : (
-            signal.note
+            <MentionText text={signal.note} users={mentionUsers ?? []} onOpenUser={onOpenUser} />
           )}
         </p>
       ) : null}

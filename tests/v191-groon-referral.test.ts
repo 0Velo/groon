@@ -1,10 +1,10 @@
-/* Groon v0.19.3 — 🪪 알파엑스(AX) 추천코드 A97KvA 단일 출처 (v0.19.1 GROON 통일 → AlphaX 전면 리뉴얼로 대체)
+/* Groon v0.19.4 — 🪪 알파엑스(AX) 추천코드 A97KvA 단일 출처 (v0.19.1 GROON 통일 → AlphaX 전면 리뉴얼로 대체)
  *
  *  ① 상수 — `A97KvA` · https://www.alphax.com/partner/A97KvA
  *  ② 앱 전체(지갑 카드·이벤트 탭·코드 복사·공지 시드)가 A97KvA / alphax 링크 한 곳만 사용
  *  ③ 이전 BloFin 추천코드(Anbdht · GROON · partner.blofin.com · blofin.cloud) 활성 UI 잔재 0
  *  ④ 페이백·캐시백·수수료 % 문구 0
- *  ⑤ 버전 0.19.3 · 테스트 체인
+ *  ⑤ 버전 0.19.4 · 테스트 체인
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -108,15 +108,15 @@ function walk(dir: string): string[] {
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.3', pkg.version, '0.19.3')
+  eq('package.json 0.19.4', pkg.version, '0.19.4')
   check('test 체인에 test:v191 포함', pkg.scripts.test.includes('test:v191'))
   check('test:v191 스크립트', pkg.scripts['test:v191']?.includes('tests/v191-groon-referral.test.ts') ?? false)
-  check('index.html — 0.19.3', read('index.html').includes('content="0.19.3"'))
-  check('public/sw.js — groon-v0.19.3', read('public/sw.js').includes("const CACHE = 'groon-v0.19.3'"))
-  check('public/manifest.json — 0.19.3', read('public/manifest.json').includes('"version": "0.19.3"'))
-  check('docs/index.html — 0.19.3', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.3"'))
-  check('docs/sw.js — groon-v0.19.3', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.3'"))
-  check('docs/manifest.json — 0.19.3', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.3"'))
+  check('index.html — 0.19.4', read('index.html').includes('content="0.19.4"'))
+  check('public/sw.js — groon-v0.19.4', read('public/sw.js').includes("const CACHE = 'groon-v0.19.4'"))
+  check('public/manifest.json — 0.19.4', read('public/manifest.json').includes('"version": "0.19.4"'))
+  check('docs/index.html — 0.19.4', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.4"'))
+  check('docs/sw.js — groon-v0.19.4', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.4'"))
+  check('docs/manifest.json — 0.19.4', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.4"'))
   if (existsSync('docs/assets')) {
     const assets = readdirSync('docs/assets')
     const builtJs = assets.find((name) => name.startsWith('index-') && name.endsWith('.js'))
@@ -129,7 +129,7 @@ function walk(dir: string): string[] {
 }
 
 if (failures > 0) {
-  console.error(`\nv0.19.3 alphax referral: ${failures} of ${checks} checks FAILED`)
+  console.error(`\nv0.19.4 alphax referral: ${failures} of ${checks} checks FAILED`)
   process.exit(1)
 }
-console.log(`v0.19.3 alphax referral: ${checks} checks passed`)
+console.log(`v0.19.4 alphax referral: ${checks} checks passed`)

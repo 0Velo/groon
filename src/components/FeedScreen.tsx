@@ -48,6 +48,15 @@ import { InstallBanner } from './InstallBanner'
 import { PwaBonusBanner } from './PwaBonusBanner'
 import { AnnouncementBanner } from './AnnouncementBanner'
 import { AlphaXTopBar } from './AlphaXTopBar'
+import { MentionSuggestList } from './MentionSuggestList'
+import {
+  activeMentionQuery,
+  applyMention,
+  buildMentionDirectory,
+  filterMentionUsers,
+  MENTION_TEXT_MAX,
+  type MentionUser,
+} from '../lib/mentions'
 import type { Announcement } from '../lib/announcements'
 import type { ClientMode } from '../lib/clientMode'
 import { RankingSheet } from './RankingSheet'
@@ -297,6 +306,10 @@ export function FeedScreen({
   const [slashIndex, setSlashIndex] = useState(0)
   const [slashClosed, setSlashClosed] = useState(false)
   const [slashBusy, setSlashBusy] = useState(false)
+  // v0.19.4 — `@` 유저 멘션 자동완성 (커서 위치·활성 항목·Esc/바깥 탭 닫힘)
+  const [caret, setCaret] = useState(0)
+  const [mentionIndex, setMentionIndex] = useState(0)
+  const [mentionClosed, setMentionClosed] = useState(false)
   const [newBelow, setNewBelow] = useState(false)
   const pollItemIds = useMemo(() => items.filter((i) => i.kind === 'poll').map((i) => i.id), [items])
   const social = useSocial(items.map((i) => i.id), name, photo, isAdmin, pollItemIds)
@@ -417,6 +430,95 @@ export function FeedScreen({
   // Other users' profile photos (guests included) + 운영자/가입회원 배지,
   // 모두 public_profiles 뷰 하나에서 온다.
   const profileMap = useProfiles(items.map((i) => i.author))
+
+  /* ---------- v0.19.4 — @유저 멘션 (디렉터리·자동완성·프로필 열기) ---------- */
+  // 이미 알고 있는 유저만: 나 + 접속자(presence) + 피드 작성자(공개 프로필 보강).
+  // 중복은 대소문자 무시로 합치고 최근 활동순으로 세운다.
+  const mentionUsers = useMemo<MentionUser[]>(() => {
+    const entries: MentionUser[] = []
+    if (name) {
+      entries.push({
+        name,
+        avatarUrl: photo,
+        lastAt: Number.MAX_SAFE_INTEGER,
+        userId: presence.selfId ?? null,
+        isAdmin,
+        isSelf: true,
+      })
+    }
+    for (const member of presence.users) {
+      entries.push({
+        name: member.nickname || (member.isSelf ? name : ''),
+        avatarUrl: member.avatarUrl,
+        lastAt: member.at,
+        userId: member.userId,
+        isAdmin: member.isAdmin,
+        isMember: member.isMember,
+        isSelf: member.isSelf,
+      })
+    }
+    for (const item of items) {
+      const pub = profileMap[item.author]
+      entries.push({
+        name: item.author,
+        avatarUrl: item.authorAvatar ?? pub?.avatarUrl ?? null,
+        lastAt: item.createdAt,
+        userId: pub?.userId ?? null,
+        isAdmin: item.authorIsAdmin === true || pub?.isAdmin === true,
+        isMember: pub ? pub.isMember : undefined,
+      })
+    }
+    return buildMentionDirectory(entries)
+  }, [name, photo, isAdmin, presence.users, presence.selfId, items, profileMap])
+
+  const mentionQuery = useMemo(
+    () => (mentionClosed ? null : activeMentionQuery(text, caret)),
+    [text, caret, mentionClosed],
+  )
+  const mentionMatches = useMemo(
+    () => (mentionQuery ? filterMentionUsers(mentionUsers, mentionQuery.query) : []),
+    [mentionQuery, mentionUsers],
+  )
+  const mentionActive = mentionMatches.length ? Math.min(mentionIndex, mentionMatches.length - 1) : -1
+
+  /** 멘션된 닉네임·댓글 작성자 → 기존 프로필 상세 시트(ProfileDetailSheet) 열기. */
+  const openUserProfile = (author: string) => {
+    const target = author.trim()
+    if (!target) return
+    const pub = profileMap[target]
+    const online = presence.users.find((member) => member.nickname === target)
+    const mine = target === name
+    onOpenProfile?.({
+      author: target,
+      userId: pub?.userId ?? online?.userId ?? null,
+      avatarUrl: mine ? photo : pub?.avatarUrl ?? online?.avatarUrl ?? null,
+      isAdmin: mine ? isAdmin : pub?.isAdmin === true || online?.isAdmin === true,
+      isMember: pub ? pub.isMember : online?.isMember ?? undefined,
+      joinedAt: pub?.joinedAt ?? null,
+      mine,
+    })
+  }
+
+  const pickMention = (user: MentionUser) => {
+    if (!mentionQuery) return
+    const next = applyMention(text, mentionQuery, user.name, MENTION_TEXT_MAX)
+    setText(next.text)
+    setCaret(next.caret)
+    setMentionIndex(0)
+    setMentionClosed(true)
+    setSlashIndex(0)
+    setSlashClosed(false)
+    window.requestAnimationFrame(() => {
+      const input = inputRef.current
+      if (!input) return
+      input.focus()
+      try {
+        input.setSelectionRange(next.caret, next.caret)
+      } catch {
+        /* selection API 미지원 브라우저: 포커스만 */
+      }
+    })
+  }
 
   const clearPendingPins = () => {
     for (const id of pinRafsRef.current) cancelAnimationFrame(id)
@@ -602,6 +704,9 @@ export function FeedScreen({
 
   const clearComposer = () => {
     setText('')
+    setCaret(0)
+    setMentionIndex(0)
+    setMentionClosed(false)
     setSlashClosed(true)
     if (inputRef.current) inputRef.current.value = ''
   }
@@ -706,6 +811,9 @@ export function FeedScreen({
     // 낙관적 전송: sendChat 이 피드에 메시지를 바로 덧붙이므로, 여기서도 기다리지
     // 않고 입력 state 와 DOM 값·첨부·답장 표시를 그 자리에서 비운다.
     setText('')
+    setCaret(0)
+    setMentionIndex(0)
+    setMentionClosed(false)
     setPendingImage(null)
     setReplyTo(null)
     imeClearedRef.current = composingRef.current
@@ -954,6 +1062,8 @@ export function FeedScreen({
               <ChatRow
                 key={item.id}
                 item={item}
+                mentionUsers={mentionUsers}
+                onOpenUser={openUserProfile}
                 mine={mine}
                 now={now}
                 photo={authorPhoto}
@@ -997,6 +1107,8 @@ export function FeedScreen({
               <PollCard
                 key={item.id}
                 poll={item}
+                mentionUsers={mentionUsers}
+                onOpenUser={openUserProfile}
                 mine={mine}
                 now={now}
                 photo={authorPhoto}
@@ -1026,6 +1138,8 @@ export function FeedScreen({
               <SignalCard
                 key={item.id}
                 signal={item}
+                mentionUsers={mentionUsers}
+                onOpenUser={openUserProfile}
                 price={prices[item.instId]}
                 mine={mine}
                 now={now}
@@ -1148,12 +1262,19 @@ export function FeedScreen({
               if (imeClearedRef.current) {
                 event.currentTarget.value = ''
                 setText('')
+                setCaret(0)
                 return
               }
               setText(event.target.value)
+              setCaret(event.target.selectionStart ?? event.target.value.length)
               setSlashIndex(0)
               setSlashClosed(false)
+              setMentionIndex(0)
+              setMentionClosed(false)
             }}
+            onSelect={(event) => setCaret(event.currentTarget.selectionStart ?? text.length)}
+            onClick={(event) => setCaret(event.currentTarget.selectionStart ?? text.length)}
+            onBlur={() => setMentionClosed(true)}
             onKeyDown={(event) => {
               const isEnter = event.key === 'Enter'
               const imeBlocked =
@@ -1168,6 +1289,34 @@ export function FeedScreen({
               if (imeBlocked) {
                 // 한글 IME 조합 중 — Enter 로 보내지 않고 다음 Enter 를 기다린다.
                 return
+              }
+              // v0.19.4 — `@` 멘션 자동완성이 열려 있으면 먼저 처리한다.
+              if (mentionQuery) {
+                if (event.key === 'ArrowDown' && mentionMatches.length > 0) {
+                  event.preventDefault()
+                  setMentionIndex((index) => (index + 1) % mentionMatches.length)
+                  return
+                }
+                if (event.key === 'ArrowUp' && mentionMatches.length > 0) {
+                  event.preventDefault()
+                  setMentionIndex((index) => (index - 1 + mentionMatches.length) % mentionMatches.length)
+                  return
+                }
+                if (event.key === 'Tab' && mentionMatches.length > 0) {
+                  event.preventDefault()
+                  pickMention(mentionMatches[Math.max(0, mentionActive)])
+                  return
+                }
+                if (event.key === 'Escape') {
+                  event.preventDefault()
+                  setMentionClosed(true)
+                  return
+                }
+                if (isEnter && mentionMatches.length > 0) {
+                  event.preventDefault()
+                  pickMention(mentionMatches[Math.max(0, mentionActive)])
+                  return
+                }
               }
               if (slashSuggestions.length > 0) {
                 if (event.key === 'ArrowDown') {
@@ -1216,7 +1365,9 @@ export function FeedScreen({
                 }
               }
             }}
-            onFocus={() => {
+            onFocus={(event) => {
+              setCaret(event.currentTarget.selectionStart ?? text.length)
+              setMentionClosed(false)
               stickRef.current = true
               window.setTimeout(() => {
                 if (stickRef.current) pinToBottom()
@@ -1241,7 +1392,15 @@ export function FeedScreen({
             {t('feed.post')}
           </button>
         </div>
-        {slashSuggestions.length > 0 ? (
+        {mentionQuery ? (
+          <MentionSuggestList
+            users={mentionMatches}
+            activeIndex={mentionActive}
+            onPick={pickMention}
+            onHover={setMentionIndex}
+          />
+        ) : null}
+        {slashSuggestions.length > 0 && !mentionQuery ? (
           <div className="slash-pop" role="listbox" aria-label={t('feed.slashAria')}>
             {slashSuggestions.map((suggestion, index) => (
               <button
@@ -1297,6 +1456,11 @@ export function FeedScreen({
         name={name}
         authed={authed}
         isAdmin={isAdmin}
+        mentionUsers={mentionUsers}
+        onOpenUser={(author) => {
+          setCommentItem(null)
+          openUserProfile(author)
+        }}
         onClose={() => setCommentItem(null)}
         onRequireLogin={() => { requireAuth() }}
         loadComments={social.loadComments}

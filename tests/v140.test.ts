@@ -463,11 +463,11 @@ function sqlTests(): void {
 
 function versionTests(): void {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.19.3', pkg.version, '0.19.3')
+  eq('package.json 버전 0.19.4', pkg.version, '0.19.4')
   check('test 스크립트에 test:v140 포함', pkg.scripts.test.includes('test:v140'))
   check('test:v140 — tests/v140.test.ts', pkg.scripts['test:v140']?.includes('tests/v140.test.ts') ?? false)
-  check('sw.js — 캐시 groon-v0.19.3', read('public/sw.js').includes("const CACHE = 'groon-v0.19.3'"))
-  check('docs/sw.js — 캐시 groon-v0.19.3', read('docs/sw.js').includes("const CACHE = 'groon-v0.19.3'"))
+  check('sw.js — 캐시 groon-v0.19.4', read('public/sw.js').includes("const CACHE = 'groon-v0.19.4'"))
+  check('docs/sw.js — 캐시 groon-v0.19.4', read('docs/sw.js').includes("const CACHE = 'groon-v0.19.4'"))
 }
 
 function main(): void {

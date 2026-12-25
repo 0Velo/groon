@@ -1,0 +1,148 @@
+/* ================================================================ Groon v0.19.4
+ *
+ * ① `@` 유저 멘션 자동완성 팝업(.mention-pop · .mention-item) — 입력창 바로 위
+ *    피드 작성 바는 입력창 위로 떠오르고, 댓글 시트는 목록 아래·입력창 바로 위에 흐름대로 선다.
+ * ② 본문 멘션 강조(.mention) — 굵은 잉크블랙. 내 닉네임이 멘션된 경우만 아주 미세한 모노크롬 바탕.
+ *
+ * 순백(#ffffff) · 잉크블랙(#0d0d0d) · 1px 헤어라인(#eaeaea) 모노크롬.
+ * 피드/채팅 행 사이 구분선은 만들지 않는다(v0.19.2 제거 유지).
+ */
+
+/* ---------------------------------------------------------------- ② 멘션 강조 */
+
+.mention {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #0d0d0d;
+  font: inherit;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: inherit;
+  text-decoration: none;
+  vertical-align: baseline;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.mention:active {
+  opacity: 0.55;
+}
+
+.mention:focus-visible {
+  outline: 1px solid #0d0d0d;
+  outline-offset: 1px;
+}
+
+/* 내 닉네임이 멘션된 경우만 — 아주 미세한 모노크롬 배경 */
+.mention.is-me {
+  padding: 0 3px;
+  background: #f1f1f2;
+}
+
+/* ---------------------------------------------------------------- ① 자동완성 팝업 */
+
+.mention-pop {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(100% + 6px);
+  z-index: 46;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: min(252px, 42vh);
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #eaeaea;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 -8px 24px rgba(13, 13, 13, 0.08);
+  transform-origin: bottom center;
+  animation: mentionPop 0.14s ease-out;
+}
+
+.mention-item {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #0d0d0d;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mention-item.is-active,
+.mention-item:hover,
+.mention-item:focus-visible {
+  background: #f4f4f5;
+  outline: none;
+}
+
+.mention-item .avatar {
+  flex: none;
+}
+
+.mention-item-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mention-empty {
+  padding: 12px 10px;
+  color: #8e8e93;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+
+/* 댓글 시트 — 입력창 바로 위, 흐름 안에 선다(스크롤 클리핑 없음) */
+.mention-pop--inline {
+  position: static;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  z-index: 1;
+  width: 100%;
+  margin: -8px 0;
+  box-shadow: none;
+}
+
+@keyframes mentionPop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mention-pop {
+    animation: none;
+  }
+}

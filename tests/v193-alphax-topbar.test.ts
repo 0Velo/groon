@@ -1,4 +1,4 @@
-/* Groon v0.19.3 — 📍 알파엑스 가입·UID 인증 상단 배치 + 어드민 대시보드
+/* Groon v0.19.4 — 📍 알파엑스 가입·UID 인증 상단 배치 + 어드민 대시보드
  *
  *  ① 피드 최상단 슬림 액션 바(AlphaXTopBar) — [가입](A97KvA 새 탭) · [UID 인증](시트) · 코드 복사
  *     상태별: 미인증/게스트 → 가입·UID 인증 / pending → `UID 인증 확인 중` / rejected → `다시 인증` /
@@ -8,7 +8,7 @@
  *  ④ 이벤트 탭 — AlphaX UID 카드를 최상단(1번)으로.
  *  ⑤ 어드민 대시보드 — 그룬 실시간 집계(profiles·uid_verifications·predictions·feed_items) +
  *     알파엑스 A97KvA 스냅샷(affiliate_snapshots · 운영자 전용 RLS · 미적용 시 `동기화 데이터 대기 중`).
- *  ⑥ i18n ko/en · CSS 무채색 · 버전 0.19.3 · docs 빌드
+ *  ⑥ i18n ko/en · CSS 무채색 · 버전 0.19.4 · docs 빌드
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createElement } from 'react'
@@ -443,16 +443,16 @@ function readDirRecursive(dir: string): string[] {
   check('CSS — 잉크블랙 토큰 #0d0d0d', css.includes('#0d0d0d') && css.includes('#ffffff'))
 
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.3', pkg.version, '0.19.3')
+  eq('package.json 0.19.4', pkg.version, '0.19.4')
   check('test 체인에 test:v193 포함', pkg.scripts.test.includes('test:v193'))
   check('test:v193 스크립트', pkg.scripts['test:v193']?.includes('tests/v193-alphax-topbar.test.ts') ?? false)
-  check('index.html — groon-version 0.19.3', read('index.html').includes('<meta name="groon-version" content="0.19.3" />'))
-  check('public/sw.js — 캐시 groon-v0.19.3', read('public/sw.js').includes("const CACHE = 'groon-v0.19.3'"))
-  check('public/manifest.json — version 0.19.3', read('public/manifest.json').includes('"version": "0.19.3"'))
+  check('index.html — groon-version 0.19.4', read('index.html').includes('<meta name="groon-version" content="0.19.4" />'))
+  check('public/sw.js — 캐시 groon-v0.19.4', read('public/sw.js').includes("const CACHE = 'groon-v0.19.4'"))
+  check('public/manifest.json — version 0.19.4', read('public/manifest.json').includes('"version": "0.19.4"'))
 
-  check('docs/index.html — 0.19.3', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.3"'))
-  check('docs/sw.js — groon-v0.19.3', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.3'"))
-  check('docs/manifest.json — 0.19.3', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.3"'))
+  check('docs/index.html — 0.19.4', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.4"'))
+  check('docs/sw.js — groon-v0.19.4', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.4'"))
+  check('docs/manifest.json — 0.19.4', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.4"'))
   if (existsSync('docs/assets')) {
     const assets = readdirSync('docs/assets')
     const builtJs = assets.find((name) => name.startsWith('index-') && name.endsWith('.js'))
@@ -470,10 +470,10 @@ function readDirRecursive(dir: string): string[] {
 storeTests()
   .then(() => {
     if (failures > 0) {
-      console.error(`\nv0.19.3 alphax topbar & admin dashboard: ${failures} of ${checks} checks FAILED`)
+      console.error(`\nv0.19.4 alphax topbar & admin dashboard: ${failures} of ${checks} checks FAILED`)
       process.exit(1)
     }
-    console.log(`v0.19.3 alphax topbar & admin dashboard: ${checks} checks passed`)
+    console.log(`v0.19.4 alphax topbar & admin dashboard: ${checks} checks passed`)
   })
   .catch((error) => {
     console.error(error)

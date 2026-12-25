@@ -1,11 +1,11 @@
-/* Groon v0.19.3 — 🔔 알림 복귀 · 피드 자동 재조회 · 관리자 전용 투표 참여자 명단
+/* Groon v0.19.4 — 🔔 알림 복귀 · 피드 자동 재조회 · 관리자 전용 투표 참여자 명단
  *
  *  ① 앱 복귀(visibilitychange · focus · pageshow · online) + SW message(GROON_PUSH_OPEN) 시
  *     조용한 재조회(silentRefetch) — 1.5초 중복 억제, 화면 깜빡임 없이 신규·수정·삭제 반영
  *  ② Realtime 채널 CHANNEL_ERROR · TIMED_OUT · CLOSED → 백오프 재구독 + 재조회
- *  ③ sw.js — CACHE groon-v0.19.3 · notificationclick 이 열린 창에 GROON_PUSH_OPEN postMessage 후 focus
+ *  ③ sw.js — CACHE groon-v0.19.4 · notificationclick 이 열린 창에 GROON_PUSH_OPEN postMessage 후 focus
  *  ④ 관리자(isAdmin) 전용 투표 참여자 명단 — 항목별 누가 투표했는지, 비관리자는 버튼·명단 비노출
- *  ⑤ 버전: package.json 0.19.3 · index.html · sw.js · manifest · docs/ 빌드
+ *  ⑤ 버전: package.json 0.19.4 · index.html · sw.js · manifest · docs/ 빌드
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import vm from 'node:vm'
@@ -242,7 +242,7 @@ async function runNotificationClick(clients: FakeClient[], data: { url?: string;
 
 async function swTests(): Promise<void> {
   const swCode = read('public/sw.js')
-  check('sw.js CACHE groon-v0.19.3', swCode.includes("const CACHE = 'groon-v0.19.3'"))
+  check('sw.js CACHE groon-v0.19.4', swCode.includes("const CACHE = 'groon-v0.19.4'"))
   check('sw.js notificationclick GROON_PUSH_OPEN postMessage', swCode.includes('GROON_PUSH_OPEN') && swCode.includes('client.postMessage(message)'))
 
   const posted: unknown[] = []
@@ -414,15 +414,15 @@ async function swTests(): Promise<void> {
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.3', pkg.version, '0.19.3')
+  eq('package.json 0.19.4', pkg.version, '0.19.4')
   check('test 스크립트에 test:v173 포함', pkg.scripts.test.includes('test:v173'))
   check('test:v173 스크립트 등록', pkg.scripts['test:v173']?.includes('tests/v173-feed-resume.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.19.3', read('public/sw.js').includes("const CACHE = 'groon-v0.19.3'"))
-  check('index.html — groon-version 0.19.3', read('index.html').includes('<meta name="groon-version" content="0.19.3" />'))
-  check('public/manifest.json — version 0.19.3', read('public/manifest.json').includes('"version": "0.19.3"'))
-  check('docs/sw.js — 캐시 groon-v0.19.3', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.3'"))
-  check('docs/index.html — groon-version 0.19.3', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.3"'))
-  check('docs/manifest.json — version 0.19.3', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.3"'))
+  check('public/sw.js — 캐시 groon-v0.19.4', read('public/sw.js').includes("const CACHE = 'groon-v0.19.4'"))
+  check('index.html — groon-version 0.19.4', read('index.html').includes('<meta name="groon-version" content="0.19.4" />'))
+  check('public/manifest.json — version 0.19.4', read('public/manifest.json').includes('"version": "0.19.4"'))
+  check('docs/sw.js — 캐시 groon-v0.19.4', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.4'"))
+  check('docs/index.html — groon-version 0.19.4', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.4"'))
+  check('docs/manifest.json — version 0.19.4', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.4"'))
 
   const assets = readdirSync('docs/assets')
   const builtJs = assets.find((name) => name.startsWith('index-') && name.endsWith('.js'))
@@ -444,10 +444,10 @@ async function swTests(): Promise<void> {
 swTests()
   .then(() => {
     if (failures > 0) {
-      console.error(`\nv0.19.3 feed-resume: ${failures} of ${checks} checks FAILED`)
+      console.error(`\nv0.19.4 feed-resume: ${failures} of ${checks} checks FAILED`)
       process.exit(1)
     }
-    console.log(`v0.19.3 feed-resume: ${checks} checks passed`)
+    console.log(`v0.19.4 feed-resume: ${checks} checks passed`)
   })
   .catch((error) => {
     console.error(error)

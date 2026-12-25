@@ -1153,6 +1153,10 @@ const KO: Record<string, string> = {
   'dash.snapshotError': '스냅샷을 불러오지 못했어요',
   'dash.localHint': '로컬 모드예요 — Supabase를 연결하면 실시간 집계와 스냅샷이 보입니다.',
   'dash.adminOnlyNote': '관리자 전용 — 커미션·거래량 수치는 이 패널에만 표시돼요',
+
+  /* v0.19.4 — @유저 멘션 자동완성 */
+  'mention.suggestAria': '유저 멘션 추천',
+  'mention.empty': '일치하는 유저가 없어요',
 }
 
 const EN: Record<string, string> = {
@@ -2207,6 +2211,10 @@ const EN: Record<string, string> = {
   'dash.snapshotError': 'Could not load the snapshot',
   'dash.localHint': 'Local mode — connect Supabase to see live counts and snapshots.',
   'dash.adminOnlyNote': 'Operator only — commission and volume figures appear only in this panel',
+
+  /* v0.19.4 — @user mention autocomplete */
+  'mention.suggestAria': 'Mention suggestions',
+  'mention.empty': 'No matching users',
 }
 
 export const DICTIONARY: Record<Lang, Record<string, string>> = { ko: KO, en: EN }
