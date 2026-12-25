@@ -1,4 +1,4 @@
-/* Groon v0.19.4 — 📢 관리자 전용 공지(Announcement) 기능
+/* Groon v0.19.5 — 📢 관리자 전용 공지(Announcement) 기능
  *
  *  ① DB — supabase/v192_announcements.sql (멱등 · RLS: active 공개 SELECT · is_operator() 쓰기 · 안전 링크 CHECK · 초기 시드 1건)
  *  ② lib — isSafeAnnouncementLink · validateAnnouncementDraft · rowToAnnouncement · 정렬/배너 선택
@@ -6,7 +6,7 @@
  *     · 일반 유저에게 작성·수정·삭제 컨트롤 절대 미노출
  *  ④ 어드민 — AdminPanel 공지 관리(작성/수정/고정/배너/활성/삭제) · App useAnnouncements(auth.isAdmin)
  *  ⑤ i18n ko/en 대칭 · CSS 무채색 · 하단 6탭 유지
- *  ⑥ 버전: package.json · index.html · sw.js groon-v0.19.4 · manifest 0.19.4 · docs/ 빌드 · test:v192 등록
+ *  ⑥ 버전: package.json · index.html · sw.js groon-v0.19.5 · manifest 0.19.5 · docs/ 빌드 · test:v192 등록
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createElement } from 'react'
@@ -63,7 +63,7 @@ function makeAnnouncement(patch: Partial<Announcement> = {}): Announcement {
     id: 'a1',
     title: '알파엑스(AX) 공식 가입 안내',
     body: '그룬 공식 코드 A97KvA로 가입하고 입금·첫 거래 완료하시면 진행 중인 이벤트와 인증 혜택을 바로 받으실 수 있어요. 앱스토어에서 바로 설치 가능합니다.',
-    linkUrl: 'https://www.alphax.com/partner/A97KvA',
+    linkUrl: 'https://www.alphax.com/partner/GROON',
     linkLabel: '알파엑스 가입하기',
     pinned: true,
     showBanner: true,
@@ -125,11 +125,11 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
   check('링크 CHECK — https:// 또는 /만', /link_url ~ '\^https:\/\/\[\^\[:space:\]\]\+\$'/.test(sql) && /link_url ~ '\^\/\(/.test(sql))
   check('초기 시드 제목', sql.includes("'알파엑스(AX) 공식 가입 안내'"))
   check('초기 시드 본문', sql.includes("'그룬 공식 코드 A97KvA로 가입하고 입금·첫 거래 완료하시면 진행 중인 이벤트와 인증 혜택을 바로 받으실 수 있어요. 앱스토어에서 바로 설치 가능합니다.'"))
-  check('초기 시드 링크', sql.includes("'https://www.alphax.com/partner/A97KvA'"))
+  check('초기 시드 링크', sql.includes("'https://www.alphax.com/partner/GROON'"))
   check('초기 시드 버튼', sql.includes("'알파엑스 가입하기'"))
   check('초기 시드 pinned/show_banner/active true', /true,\s*true,\s*true,\s*'operator'/.test(sql))
   check('SQL — 알파엑스 코드 A97KvA', sql.includes('A97KvA'))
-  check('초기 시드 중복 방지(where not exists)', /where not exists \(/.test(sql) && /a\.title = '알파엑스\(AX\) 공식 가입 안내'/.test(sql) && /a\.link_url = 'https:\/\/www\.alphax\.com\/partner\/A97KvA'/.test(sql))
+  check('초기 시드 중복 방지(where not exists)', /where not exists \(/.test(sql) && /a\.title = '알파엑스\(AX\) 공식 가입 안내'/.test(sql) && /a\.link_url = 'https:\/\/www\.alphax\.com\/partner\/GROON'/.test(sql))
   check('초기 시드 — 블로핀 시드 잔재 없음', !/블로핀|blofin|추천코드 GROON/i.test(sql))
   check('멱등 — drop policy if exists', (sql.match(/drop policy if exists/g) ?? []).length >= 4)
   check('멱등 — create trigger drop if exists', /drop trigger if exists announcements_touch_updated_at/.test(sql))
@@ -140,7 +140,7 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
 /* ------------------------------------------------------------ 2. lib 순수 함수 */
 
 {
-  check('안전 링크 — https', isSafeAnnouncementLink('https://www.alphax.com/partner/A97KvA'))
+  check('안전 링크 — https', isSafeAnnouncementLink('https://www.alphax.com/partner/GROON'))
   check('안전 링크 — https 쿼리', isSafeAnnouncementLink('https://example.com/a?b=1#c'))
   check('안전 링크 — 루트 경로', isSafeAnnouncementLink('/events'))
   check('안전 링크 — 루트만', isSafeAnnouncementLink('/'))
@@ -180,7 +180,7 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
     id: '11111111-1111-1111-1111-111111111111',
     title: ' 제목 ',
     body: ' 본문 ',
-    link_url: 'https://www.alphax.com/partner/A97KvA',
+    link_url: 'https://www.alphax.com/partner/GROON',
     link_label: '알파엑스 가입하기',
     pinned: true,
     show_banner: true,
@@ -189,7 +189,7 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
     created_at: '2026-12-24T10:00:00.000Z',
     updated_at: '2026-12-24T10:00:00.000Z',
   })
-  check('rowToAnnouncement — 매핑', !!row && row.title === '제목' && row.body === '본문' && row.linkUrl === 'https://www.alphax.com/partner/A97KvA' && row.linkLabel === '알파엑스 가입하기' && row.pinned && row.showBanner && row.active && row.createdAt === Date.parse('2026-12-24T10:00:00.000Z'), row)
+  check('rowToAnnouncement — 매핑', !!row && row.title === '제목' && row.body === '본문' && row.linkUrl === 'https://www.alphax.com/partner/GROON' && row.linkLabel === '알파엑스 가입하기' && row.pinned && row.showBanner && row.active && row.createdAt === Date.parse('2026-12-24T10:00:00.000Z'), row)
   const unsafeRow = rowToAnnouncement({ id: 'x', title: 't', body: 'b', link_url: 'javascript:alert(1)' })
   check('rowToAnnouncement — 안전하지 않은 링크는 null', unsafeRow?.linkUrl === null)
   check('rowToAnnouncement — 잘못된 행 무시', rowToAnnouncement({ id: '', title: 't', body: 'b' }) === null && rowToAnnouncement({ id: 'x', title: '', body: 'b' }) === null)
@@ -252,7 +252,7 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
   )
   const userText = stripTags(userHtml)
   check('유저 시트 — 상세 제목·본문', userText.includes('알파엑스(AX) 공식 가입 안내') && userText.includes('입금·첫 거래 완료하시면'))
-  check('유저 시트 — 링크 CTA', userHtml.includes('data-announce-cta') && userHtml.includes('href="https://www.alphax.com/partner/A97KvA"') && userText.includes('알파엑스 가입하기'))
+  check('유저 시트 — 링크 CTA', userHtml.includes('data-announce-cta') && userHtml.includes('href="https://www.alphax.com/partner/GROON"') && userText.includes('알파엑스 가입하기'))
   check('유저 시트 — 외부 링크 새 탭 + noopener', userHtml.includes('target="_blank"') && userHtml.includes('rel="noopener noreferrer"'))
   check('유저 시트 — 전체 공지 목록', userHtml.includes('data-announce-row') && userText.includes('전체 공지 (2)') && userText.includes('두 번째 공지'))
   check('유저 시트 — 운영자 컨트롤 0', !userHtml.includes('data-announce-admin-controls') && !userHtml.includes('data-announce-create') && !userHtml.includes('data-announce-edit') && !userHtml.includes('data-announce-delete'))
@@ -361,7 +361,7 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
     ['chat', 'predict', 'chart', 'events', 'wallet', 'settings'],
   )
   check('기존 i18n 탭 라벨 유지', t('tab.feed', undefined, 'ko') === '피드' && t('tab.events', undefined, 'ko') === '이벤트' && t('tab.events', undefined, 'en') === 'Events')
-  check('v0.19.4 AlphaX 추천코드 유지', read('src/lib/alphax.ts').includes("'A97KvA'") && read('src/lib/alphax.ts').includes("'https://www.alphax.com/partner/A97KvA'"))
+  check('v0.19.5 AlphaX 추천코드 유지', read('src/lib/alphax.ts').includes("'A97KvA'") && read('src/lib/alphax.ts').includes("'https://www.alphax.com/partner/GROON'"))
   check('공지 시드 · 앱에 페이백 % 문구 없음', !/페이백|캐시백|\d+\s*%/.test(read('supabase/v192_announcements.sql') + read('src/lib/announcements.ts') + read('src/components/AnnouncementSheet.tsx')))
 }
 
@@ -370,36 +370,36 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
 {
   const css = read('src/styles/v192.css')
   const rowBlock = css.slice(css.indexOf('.feed-list > .chat-row'), css.indexOf('.feed-list > .signal-card,') + 200)
-  check('v0.19.4 CSS — 피드 행 구분선 제거 규칙', css.includes('.feed-list > .chat-row') && css.includes('.feed-list > .signal-card') && css.includes('.feed-list > .poll-card') && /border-bottom:\s*none;/.test(rowBlock))
-  check('v0.19.4 CSS — 채팅 행 여백 유지(가독성)', /\.feed-list > \.chat-row \{[^}]*padding-top:\s*13px[^}]*padding-bottom:\s*11px/s.test(css))
+  check('v0.19.5 CSS — 피드 행 구분선 제거 규칙', css.includes('.feed-list > .chat-row') && css.includes('.feed-list > .signal-card') && css.includes('.feed-list > .poll-card') && /border-bottom:\s*none;/.test(rowBlock))
+  check('v0.19.5 CSS — 채팅 행 여백 유지(가독성)', /\.feed-list > \.chat-row \{[^}]*padding-top:\s*13px[^}]*padding-bottom:\s*11px/s.test(css))
 }
 
 /* ------------------------------------------------------------ 7. 버전 · 빌드 */
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.4', pkg.version, '0.19.4')
+  eq('package.json 0.19.5', pkg.version, '0.19.5')
   check('test 체인에 test:v192 포함', pkg.scripts.test.includes('test:v192'))
   check('test:v192 스크립트', pkg.scripts['test:v192']?.includes('tests/v192-announcements.test.ts') ?? false)
-  check('index.html — groon-version 0.19.4', read('index.html').includes('<meta name="groon-version" content="0.19.4" />'))
-  check('public/sw.js — 캐시 groon-v0.19.4', read('public/sw.js').includes("const CACHE = 'groon-v0.19.4'"))
-  check('public/manifest.json — version 0.19.4', read('public/manifest.json').includes('"version": "0.19.4"'))
-  check('docs/index.html — 0.19.4', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.4"'))
-  check('docs/sw.js — groon-v0.19.4', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.4'"))
-  check('docs/manifest.json — version 0.19.4', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.4"'))
+  check('index.html — groon-version 0.19.5', read('index.html').includes('<meta name="groon-version" content="0.19.5" />'))
+  check('public/sw.js — 캐시 groon-v0.19.5', read('public/sw.js').includes("const CACHE = 'groon-v0.19.5'"))
+  check('public/manifest.json — version 0.19.5', read('public/manifest.json').includes('"version": "0.19.5"'))
+  check('docs/index.html — 0.19.5', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.5"'))
+  check('docs/sw.js — groon-v0.19.5', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.5'"))
+  check('docs/manifest.json — version 0.19.5', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.5"'))
 
   if (existsSync('docs/assets')) {
     const assets = readdirSync('docs/assets')
     const builtJs = assets.find((name) => name.startsWith('index-') && name.endsWith('.js'))
     const js = builtJs ? read(`docs/assets/${builtJs}`) : ''
-    check('빌드 JS — 공지 기능 포함', js.includes('announcement-banner') && js.includes('data-announce-detail') && js.includes('data-announce-create') && js.includes('https://www.alphax.com/partner/A97KvA'))
+    check('빌드 JS — 공지 기능 포함', js.includes('announcement-banner') && js.includes('data-announce-detail') && js.includes('data-announce-create') && js.includes('https://www.alphax.com/partner/GROON'))
   } else {
     check('docs/assets 존재', false)
   }
 }
 
 if (failures > 0) {
-  console.error(`\nv0.19.4 announcements: ${failures} of ${checks} checks FAILED`)
+  console.error(`\nv0.19.5 announcements: ${failures} of ${checks} checks FAILED`)
   process.exit(1)
 }
-console.log(`v0.19.4 announcements: ${checks} checks passed`)
+console.log(`v0.19.5 announcements: ${checks} checks passed`)

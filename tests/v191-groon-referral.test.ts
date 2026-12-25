@@ -1,10 +1,10 @@
-/* Groon v0.19.4 — 🪪 알파엑스(AX) 추천코드 A97KvA 단일 출처 (v0.19.1 GROON 통일 → AlphaX 전면 리뉴얼로 대체)
+/* Groon v0.19.5 — 🪪 알파엑스(AX) 추천코드 A97KvA 단일 출처 (v0.19.1 GROON 통일 → AlphaX 전면 리뉴얼로 대체)
  *
- *  ① 상수 — `A97KvA` · https://www.alphax.com/partner/A97KvA
+ *  ① 상수 — `A97KvA` · https://www.alphax.com/partner/GROON
  *  ② 앱 전체(지갑 카드·이벤트 탭·코드 복사·공지 시드)가 A97KvA / alphax 링크 한 곳만 사용
  *  ③ 이전 BloFin 추천코드(Anbdht · GROON · partner.blofin.com · blofin.cloud) 활성 UI 잔재 0
  *  ④ 페이백·캐시백·수수료 % 문구 0
- *  ⑤ 버전 0.19.4 · 테스트 체인
+ *  ⑤ 버전 0.19.5 · 테스트 체인
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -44,7 +44,7 @@ function walk(dir: string): string[] {
 {
   eq('추천코드 A97KvA', ALPHAX_CODE, 'A97KvA')
   eq('거래소 id alphax', ALPHAX_EXCHANGE, 'alphax')
-  eq('가입 링크', ALPHAX_SIGNUP_URL, 'https://www.alphax.com/partner/A97KvA')
+  eq('가입 링크', ALPHAX_SIGNUP_URL, 'https://www.alphax.com/partner/GROON')
   const src = read('src/lib/alphax.ts')
   check('alphax.ts — 페이백·% 문구 없음', !/25\s*%|70\s*%|페이백|캐시백|commission/i.test(src))
 }
@@ -70,7 +70,7 @@ function walk(dir: string): string[] {
   check('alphax 파트너 링크 하드코딩 0 (상수만 사용)', signupHits.length === 0, signupHits)
 
   const sql = read('supabase/v192_announcements.sql')
-  check('공지 시드 — A97KvA 가입 링크·코드', sql.includes("'https://www.alphax.com/partner/A97KvA'") && sql.includes('A97KvA'))
+  check('공지 시드 — A97KvA 가입 링크·코드', sql.includes("'https://www.alphax.com/partner/GROON'") && sql.includes('A97KvA'))
 
   // i18n 문구
   eq('alphax.signup ko', t('alphax.signup', undefined, 'ko'), '① AlphaX 가입하기')
@@ -108,20 +108,20 @@ function walk(dir: string): string[] {
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.4', pkg.version, '0.19.4')
+  eq('package.json 0.19.5', pkg.version, '0.19.5')
   check('test 체인에 test:v191 포함', pkg.scripts.test.includes('test:v191'))
   check('test:v191 스크립트', pkg.scripts['test:v191']?.includes('tests/v191-groon-referral.test.ts') ?? false)
-  check('index.html — 0.19.4', read('index.html').includes('content="0.19.4"'))
-  check('public/sw.js — groon-v0.19.4', read('public/sw.js').includes("const CACHE = 'groon-v0.19.4'"))
-  check('public/manifest.json — 0.19.4', read('public/manifest.json').includes('"version": "0.19.4"'))
-  check('docs/index.html — 0.19.4', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.4"'))
-  check('docs/sw.js — groon-v0.19.4', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.4'"))
-  check('docs/manifest.json — 0.19.4', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.4"'))
+  check('index.html — 0.19.5', read('index.html').includes('content="0.19.5"'))
+  check('public/sw.js — groon-v0.19.5', read('public/sw.js').includes("const CACHE = 'groon-v0.19.5'"))
+  check('public/manifest.json — 0.19.5', read('public/manifest.json').includes('"version": "0.19.5"'))
+  check('docs/index.html — 0.19.5', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.5"'))
+  check('docs/sw.js — groon-v0.19.5', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.5'"))
+  check('docs/manifest.json — 0.19.5', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.5"'))
   if (existsSync('docs/assets')) {
     const assets = readdirSync('docs/assets')
     const builtJs = assets.find((name) => name.startsWith('index-') && name.endsWith('.js'))
     const js = builtJs ? read(`docs/assets/${builtJs}`) : ''
-    check('빌드 JS — A97KvA · alphax 파트너 링크', js.includes('A97KvA') && js.includes('https://www.alphax.com/partner/A97KvA'))
+    check('빌드 JS — A97KvA · alphax 파트너 링크', js.includes('A97KvA') && js.includes('https://www.alphax.com/partner/GROON'))
     check('빌드 JS — Anbdht · blofin.cloud · partner.blofin.com 없음', !/Anbdht/i.test(js) && !js.includes('blofin.cloud') && !js.includes('partner.blofin.com'))
   } else {
     check('docs/assets 존재', false)
@@ -129,7 +129,7 @@ function walk(dir: string): string[] {
 }
 
 if (failures > 0) {
-  console.error(`\nv0.19.4 alphax referral: ${failures} of ${checks} checks FAILED`)
+  console.error(`\nv0.19.5 alphax referral: ${failures} of ${checks} checks FAILED`)
   process.exit(1)
 }
-console.log(`v0.19.4 alphax referral: ${checks} checks passed`)
+console.log(`v0.19.5 alphax referral: ${checks} checks passed`)

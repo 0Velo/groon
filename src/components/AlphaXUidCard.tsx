@@ -25,7 +25,7 @@ interface AlphaXUidCardProps {
 
 /**
  * Groon v0.18.0 — 지갑 탭 AlphaX UID 인증 카드 (흑백 고밀도 모노톤).
- *   ① AlphaX 가입하기 — https://www.alphax.com/partner/A97KvA (새 탭)
+ *   ① AlphaX 가입하기 — https://www.alphax.com/partner/GROON (새 탭)
  *   ② 내 AlphaX UID 입력 + [인증 신청] → uid_verifications(exchange='alphax') pending 행
  * 상태: 확인 대기 중(pending) → 인증 완료(verified) / 재확인 필요(rejected).
  * 검증은 예약 감시(5분)가 알파엑스 파트너 목록(매시 :15 갱신)을 1회 조회해 반영한다.

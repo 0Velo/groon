@@ -1,10 +1,10 @@
-/* Groon v0.19.4 — 🎨 차트 등락률 배지 슬림화 (Pro·Easy 공통)
+/* Groon v0.19.5 — 🎨 차트 등락률 배지 슬림화 (Pro·Easy 공통)
  *
  *  ① Pro 모드 검은 알약(.quote-change) — 15px/800 → 11px/600 · height 20px · padding 2px 7px · line-height 1.2
  *  ② Easy 모드 등락률 알약(.easy-change-badge) — 12.5px/800/24px → 11px/600/20px · padding 2px 7px
  *  ③ 세로 중앙 정렬(align-self: center) · 가격·24h 절대변동과의 간격 quote-line gap 8px
  *  ④ 하락·보합 배지도 동일 크기 유지 · 이전 버전 기능(프사 컬러·가로 넘침 가드) 불변
- *  ⑤ 버전: package.json 0.19.4 · index.html · sw.js groon-v0.19.4 · manifest 0.19.4 · docs/ 빌드
+ *  ⑤ 버전: package.json 0.19.5 · index.html · sw.js groon-v0.19.5 · manifest 0.19.5 · docs/ 빌드
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 
@@ -89,22 +89,22 @@ const html = read('index.html')
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.4', pkg.version, '0.19.4')
+  eq('package.json 0.19.5', pkg.version, '0.19.5')
   check('test 스크립트에 test:v172 포함', pkg.scripts.test.includes('test:v172'))
   check('test:v172 스크립트 등록', pkg.scripts['test:v172']?.includes('tests/v172-badge-slim.test.ts') ?? false)
-  check('public/sw.js — 캐시 groon-v0.19.4', read('public/sw.js').includes("const CACHE = 'groon-v0.19.4'"))
-  check('index.html — groon-version 0.19.4', html.includes('<meta name="groon-version" content="0.19.4" />'))
-  check('public/manifest.json — version 0.19.4', read('public/manifest.json').includes('"version": "0.19.4"'))
-  check('docs/sw.js — 캐시 groon-v0.19.4', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.4'"))
-  check('docs/index.html — groon-version 0.19.4', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.4"'))
-  check('docs/manifest.json — version 0.19.4', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.4"'))
+  check('public/sw.js — 캐시 groon-v0.19.5', read('public/sw.js').includes("const CACHE = 'groon-v0.19.5'"))
+  check('index.html — groon-version 0.19.5', html.includes('<meta name="groon-version" content="0.19.5" />'))
+  check('public/manifest.json — version 0.19.5', read('public/manifest.json').includes('"version": "0.19.5"'))
+  check('docs/sw.js — 캐시 groon-v0.19.5', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.5'"))
+  check('docs/index.html — groon-version 0.19.5', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.5"'))
+  check('docs/manifest.json — version 0.19.5', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.5"'))
   const assets = readdirSync('docs/assets')
   const builtCss = assets.find((name) => name.startsWith('index-') && name.endsWith('.css'))
   check('docs/assets — 빌드 CSS에 슬림 배지 규칙 반영', Boolean(builtCss) && read(`docs/assets/${builtCss}`).includes('height:20px') && read(`docs/assets/${builtCss}`).includes('font-size:11px'))
 }
 
 if (failures > 0) {
-  console.error(`\nv0.19.4 badge-slim: ${failures} of ${checks} checks FAILED`)
+  console.error(`\nv0.19.5 badge-slim: ${failures} of ${checks} checks FAILED`)
   process.exit(1)
 }
-console.log(`v0.19.4 badge-slim: ${checks} checks passed`)
+console.log(`v0.19.5 badge-slim: ${checks} checks passed`)

@@ -120,7 +120,7 @@ insert into public.announcements (
 select
   '알파엑스(AX) 공식 가입 안내',
   '그룬 공식 코드 A97KvA로 가입하고 입금·첫 거래 완료하시면 진행 중인 이벤트와 인증 혜택을 바로 받으실 수 있어요. 앱스토어에서 바로 설치 가능합니다.',
-  'https://www.alphax.com/partner/A97KvA',
+  'https://www.alphax.com/partner/GROON',
   '알파엑스 가입하기',
   true,
   true,
@@ -130,5 +130,5 @@ where not exists (
   select 1
     from public.announcements a
    where a.title = '알파엑스(AX) 공식 가입 안내'
-     and a.link_url = 'https://www.alphax.com/partner/A97KvA'
+     and a.link_url = 'https://www.alphax.com/partner/GROON'
 );

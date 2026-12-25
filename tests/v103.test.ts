@@ -387,7 +387,7 @@ function media(matches: boolean) {
   eq('styles.css 마지막 import 가 v170-monochrome.css', imports[imports.length - 1], 'v170-monochrome.css')
 
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.19.4', pkg.version, '0.19.4')
+  eq('package.json 버전 0.19.5', pkg.version, '0.19.5')
   check('test 스크립트에 test:v103 포함', pkg.scripts.test.includes('test:v103'))
   check('test:v103 스크립트 존재', Boolean(pkg.scripts['test:v103']))
 }

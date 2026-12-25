@@ -295,7 +295,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   const uid = readFileSync('src/components/UidVerificationSheet.tsx', 'utf8')
   check('UID 시트 — 레거시 파일 보존(BloFin 단독 안내)', uid.includes('UID_EXCHANGES') && !/알파엑스|alphax/i.test(uid))
   const alpha = readFileSync('src/lib/alphax.ts', 'utf8')
-  check('AlphaX 상수 — A97KvA 링크 · 페이백 % 문구 없음', alpha.includes('https://www.alphax.com/partner/A97KvA') && alpha.includes("A97KvA") && !alpha.includes('25%'))
+  check('AlphaX 상수 — A97KvA 링크 · 페이백 % 문구 없음', alpha.includes('https://www.alphax.com/partner/GROON') && alpha.includes("A97KvA") && !alpha.includes('25%'))
 }
 
 /* ------------------------------------------------------------ 8. CSS · 버전 */
@@ -329,7 +329,7 @@ function eq(name: string, actual: unknown, expected: unknown): void {
   eq('styles.css 마지막 import 가 v170-monochrome.css', imports[imports.length - 1], 'v170-monochrome.css')
 
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 버전 0.19.4', pkg.version, '0.19.4')
+  eq('package.json 버전 0.19.5', pkg.version, '0.19.5')
   check('test 스크립트에 test:v110 포함', pkg.scripts.test.includes('test:v110'))
   check('test:v110 스크립트 존재', Boolean(pkg.scripts['test:v110']))
 }
