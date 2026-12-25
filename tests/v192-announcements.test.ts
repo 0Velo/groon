@@ -1,4 +1,4 @@
-/* Groon v0.19.5 — 📢 관리자 전용 공지(Announcement) 기능
+/* Groon v0.19.6 — 📢 관리자 전용 공지(Announcement) 기능
  *
  *  ① DB — supabase/v192_announcements.sql (멱등 · RLS: active 공개 SELECT · is_operator() 쓰기 · 안전 링크 CHECK · 초기 시드 1건)
  *  ② lib — isSafeAnnouncementLink · validateAnnouncementDraft · rowToAnnouncement · 정렬/배너 선택
@@ -6,7 +6,7 @@
  *     · 일반 유저에게 작성·수정·삭제 컨트롤 절대 미노출
  *  ④ 어드민 — AdminPanel 공지 관리(작성/수정/고정/배너/활성/삭제) · App useAnnouncements(auth.isAdmin)
  *  ⑤ i18n ko/en 대칭 · CSS 무채색 · 하단 6탭 유지
- *  ⑥ 버전: package.json · index.html · sw.js groon-v0.19.5 · manifest 0.19.5 · docs/ 빌드 · test:v192 등록
+ *  ⑥ 버전: package.json · index.html · sw.js groon-v0.19.6 · manifest 0.19.6 · docs/ 빌드 · test:v192 등록
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createElement } from 'react'
@@ -361,7 +361,7 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
     ['chat', 'predict', 'chart', 'events', 'wallet', 'settings'],
   )
   check('기존 i18n 탭 라벨 유지', t('tab.feed', undefined, 'ko') === '피드' && t('tab.events', undefined, 'ko') === '이벤트' && t('tab.events', undefined, 'en') === 'Events')
-  check('v0.19.5 AlphaX 추천코드 유지', read('src/lib/alphax.ts').includes("'A97KvA'") && read('src/lib/alphax.ts').includes("'https://www.alphax.com/partner/GROON'"))
+  check('v0.19.6 AlphaX 추천코드 유지', read('src/lib/alphax.ts').includes("'A97KvA'") && read('src/lib/alphax.ts').includes("'https://www.alphax.com/partner/GROON'"))
   check('공지 시드 · 앱에 페이백 % 문구 없음', !/페이백|캐시백|\d+\s*%/.test(read('supabase/v192_announcements.sql') + read('src/lib/announcements.ts') + read('src/components/AnnouncementSheet.tsx')))
 }
 
@@ -370,23 +370,23 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
 {
   const css = read('src/styles/v192.css')
   const rowBlock = css.slice(css.indexOf('.feed-list > .chat-row'), css.indexOf('.feed-list > .signal-card,') + 200)
-  check('v0.19.5 CSS — 피드 행 구분선 제거 규칙', css.includes('.feed-list > .chat-row') && css.includes('.feed-list > .signal-card') && css.includes('.feed-list > .poll-card') && /border-bottom:\s*none;/.test(rowBlock))
-  check('v0.19.5 CSS — 채팅 행 여백 유지(가독성)', /\.feed-list > \.chat-row \{[^}]*padding-top:\s*13px[^}]*padding-bottom:\s*11px/s.test(css))
+  check('v0.19.6 CSS — 피드 행 구분선 제거 규칙', css.includes('.feed-list > .chat-row') && css.includes('.feed-list > .signal-card') && css.includes('.feed-list > .poll-card') && /border-bottom:\s*none;/.test(rowBlock))
+  check('v0.19.6 CSS — 채팅 행 여백 유지(가독성)', /\.feed-list > \.chat-row \{[^}]*padding-top:\s*13px[^}]*padding-bottom:\s*11px/s.test(css))
 }
 
 /* ------------------------------------------------------------ 7. 버전 · 빌드 */
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.5', pkg.version, '0.19.5')
+  eq('package.json 0.19.6', pkg.version, '0.19.6')
   check('test 체인에 test:v192 포함', pkg.scripts.test.includes('test:v192'))
   check('test:v192 스크립트', pkg.scripts['test:v192']?.includes('tests/v192-announcements.test.ts') ?? false)
-  check('index.html — groon-version 0.19.5', read('index.html').includes('<meta name="groon-version" content="0.19.5" />'))
-  check('public/sw.js — 캐시 groon-v0.19.5', read('public/sw.js').includes("const CACHE = 'groon-v0.19.5'"))
-  check('public/manifest.json — version 0.19.5', read('public/manifest.json').includes('"version": "0.19.5"'))
-  check('docs/index.html — 0.19.5', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.5"'))
-  check('docs/sw.js — groon-v0.19.5', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.5'"))
-  check('docs/manifest.json — version 0.19.5', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.5"'))
+  check('index.html — groon-version 0.19.6', read('index.html').includes('<meta name="groon-version" content="0.19.6" />'))
+  check('public/sw.js — 캐시 groon-v0.19.6', read('public/sw.js').includes("const CACHE = 'groon-v0.19.6'"))
+  check('public/manifest.json — version 0.19.6', read('public/manifest.json').includes('"version": "0.19.6"'))
+  check('docs/index.html — 0.19.6', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.6"'))
+  check('docs/sw.js — groon-v0.19.6', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.6'"))
+  check('docs/manifest.json — version 0.19.6', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.6"'))
 
   if (existsSync('docs/assets')) {
     const assets = readdirSync('docs/assets')
@@ -399,7 +399,7 @@ function makeState(items: Announcement[], patch: Partial<AnnouncementsState> = {
 }
 
 if (failures > 0) {
-  console.error(`\nv0.19.5 announcements: ${failures} of ${checks} checks FAILED`)
+  console.error(`\nv0.19.6 announcements: ${failures} of ${checks} checks FAILED`)
   process.exit(1)
 }
-console.log(`v0.19.5 announcements: ${checks} checks passed`)
+console.log(`v0.19.6 announcements: ${checks} checks passed`)

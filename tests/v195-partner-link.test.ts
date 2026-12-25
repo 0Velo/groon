@@ -1,10 +1,10 @@
-/* Groon v0.19.5 — 🔗 알파엑스 가입 링크 /partner/GROON 교체 (표시 추천코드 A97KvA 유지)
+/* Groon v0.19.6 — 🔗 알파엑스 가입 링크 /partner/GROON 교체 (표시 추천코드 A97KvA 유지)
  *
  *  ① 상수 — ALPHAX_CODE 'A97KvA' 유지 · ALPHAX_SIGNUP_URL 'https://www.alphax.com/partner/GROON'
  *  ② 앱 소스·i18n·SQL 시드에 구 링크(/partner/A97KvA) 0건
  *  ③ 공지 초기 시드·v195 마이그레이션 링크 GROON · 본문 코드 A97KvA 유지
  *  ④ 빌드 JS(docs) — GROON 링크 포함 · 구 링크 0건
- *  ⑤ 버전 0.19.5 · test:v195 체인 등록
+ *  ⑤ 버전 0.19.6 · test:v195 체인 등록
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -97,19 +97,19 @@ function walk(dir: string): string[] {
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.5', pkg.version, '0.19.5')
+  eq('package.json 0.19.6', pkg.version, '0.19.6')
   check('test 체인에 test:v195 포함', pkg.scripts.test.includes('test:v195'))
   check('test:v195 스크립트', pkg.scripts['test:v195']?.includes('tests/v195-partner-link.test.ts') ?? false)
-  check('index.html — 0.19.5', read('index.html').includes('content="0.19.5"'))
-  check('public/sw.js — groon-v0.19.5', read('public/sw.js').includes("const CACHE = 'groon-v0.19.5'"))
-  check('public/manifest.json — 0.19.5', read('public/manifest.json').includes('"version": "0.19.5"'))
-  check('docs/index.html — 0.19.5', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.5"'))
-  check('docs/sw.js — groon-v0.19.5', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.5'"))
-  check('docs/manifest.json — 0.19.5', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.5"'))
+  check('index.html — 0.19.6', read('index.html').includes('content="0.19.6"'))
+  check('public/sw.js — groon-v0.19.6', read('public/sw.js').includes("const CACHE = 'groon-v0.19.6'"))
+  check('public/manifest.json — 0.19.6', read('public/manifest.json').includes('"version": "0.19.6"'))
+  check('docs/index.html — 0.19.6', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.6"'))
+  check('docs/sw.js — groon-v0.19.6', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.6'"))
+  check('docs/manifest.json — 0.19.6', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.6"'))
 }
 
 if (failures > 0) {
-  console.error(`\nv0.19.5 partner link: ${failures} of ${checks} checks FAILED`)
+  console.error(`\nv0.19.6 partner link: ${failures} of ${checks} checks FAILED`)
   process.exit(1)
 }
-console.log(`v0.19.5 partner link: ${checks} checks passed`)
+console.log(`v0.19.6 partner link: ${checks} checks passed`)

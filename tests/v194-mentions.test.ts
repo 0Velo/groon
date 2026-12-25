@@ -1,4 +1,4 @@
-/* Groon v0.19.5 — 💬 @유저 멘션 (자동완성 · 강조 · 프로필 열기 · XSS 방어)
+/* Groon v0.19.6 — 💬 @유저 멘션 (자동완성 · 강조 · 프로필 열기 · XSS 방어)
  *
  *  ① lib/mentions.ts — 디렉터리(중복 제거·최근 활동순) · 안전한 닉네임 검증 · 질의 토큰 ·
  *     대소문자 무시 필터(최대 6) · `@닉네임 ` 삽입 · 본문 세그먼트 파싱(모르는 @단어는 텍스트)
@@ -9,7 +9,7 @@
  *     채팅/타점 메모/투표/댓글 본문 강조 · 멘션 탭 → 기존 ProfileDetailSheet(onOpenProfile)
  *  ⑤ 서버 스키마·Edge Function 변경 없음 · v0.19.2 구분선 제거 유지 ·
  *     v0.19.3 AlphaXTopBar·AlphaXVerifySheet·AdminPanel 훼손 없음 · 페이백/%/BloFin/GROON/Lighter 없음
- *  ⑥ CSS v194 무채색 모노크롬 · i18n ko/en 대칭 · 버전 0.19.5 · docs 빌드 · test:v194 등록
+ *  ⑥ CSS v194 무채색 모노크롬 · i18n ko/en 대칭 · 버전 0.19.6 · docs 빌드 · test:v194 등록
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createElement } from 'react'
@@ -388,15 +388,15 @@ const users: MentionUser[] = [
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.5', pkg.version, '0.19.5')
+  eq('package.json 0.19.6', pkg.version, '0.19.6')
   check('test 체인에 test:v194 포함', pkg.scripts.test.includes('test:v194'))
   check('test:v194 스크립트', pkg.scripts['test:v194']?.includes('tests/v194-mentions.test.ts') ?? false)
-  check('index.html — groon-version 0.19.5', read('index.html').includes('<meta name="groon-version" content="0.19.5" />'))
-  check('public/sw.js — 캐시 groon-v0.19.5', read('public/sw.js').includes("const CACHE = 'groon-v0.19.5'"))
-  check('public/manifest.json — version 0.19.5', read('public/manifest.json').includes('"version": "0.19.5"'))
-  check('docs/index.html — 0.19.5', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.5"'))
-  check('docs/sw.js — groon-v0.19.5', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.5'"))
-  check('docs/manifest.json — 0.19.5', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.5"'))
+  check('index.html — groon-version 0.19.6', read('index.html').includes('<meta name="groon-version" content="0.19.6" />'))
+  check('public/sw.js — 캐시 groon-v0.19.6', read('public/sw.js').includes("const CACHE = 'groon-v0.19.6'"))
+  check('public/manifest.json — version 0.19.6', read('public/manifest.json').includes('"version": "0.19.6"'))
+  check('docs/index.html — 0.19.6', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.6"'))
+  check('docs/sw.js — groon-v0.19.6', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.6'"))
+  check('docs/manifest.json — 0.19.6', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.6"'))
   if (existsSync('docs/assets')) {
     const assets = readdirSync('docs/assets')
     const builtJs = assets.find((name) => name.startsWith('index-') && name.endsWith('.js'))
@@ -404,7 +404,7 @@ const users: MentionUser[] = [
     const builtCss = assets.find((name) => name.startsWith('index-') && name.endsWith('.css'))
     const cssText = builtCss ? read(`docs/assets/${builtCss}`) : ''
     check('빌드 JS — 멘션 자동완성·강조 포함', js.includes('mention-pop') && js.includes('data-mention-item') && js.includes('data-mention-me'))
-    check('빌드 JS — 0.19.5 문자열', js.includes('0.19.5'))
+    check('빌드 JS — 0.19.6 문자열', js.includes('0.19.6'))
     check('빌드 CSS — .mention · .mention-pop', cssText.includes('.mention-pop') && cssText.includes('.mention.is-me'))
   } else {
     check('docs/assets 존재', false)
@@ -414,7 +414,7 @@ const users: MentionUser[] = [
 }
 
 if (failures > 0) {
-  console.error(`\nv0.19.5 mentions: ${failures} of ${checks} checks FAILED`)
+  console.error(`\nv0.19.6 mentions: ${failures} of ${checks} checks FAILED`)
   process.exit(1)
 }
-console.log(`v0.19.5 mentions: ${checks} checks passed`)
+console.log(`v0.19.6 mentions: ${checks} checks passed`)

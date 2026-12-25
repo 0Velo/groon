@@ -1,4 +1,4 @@
-/* Groon v0.19.5 — 🎁 첫 진입 이벤트 배너 모달 · 진행 중인 이벤트 시트
+/* Groon v0.19.6 — 🎁 첫 진입 이벤트 배너 모달 · 진행 중인 이벤트 시트
  *
  *  ① 배너 4종 — downloads 원본은 그대로 두고 public/events/*.webp (1200×675 · ~40KB) 로 압축 복사
  *  ② 첫 진입 모달 EventPromoModal — 16:9 배너 + 제목/설명 + 딥블랙 CTA + 하단 2등분 액션 바
@@ -11,7 +11,7 @@
  *  ⑥ i18n ko/en 대칭 — events.* 키 전부 번역
  *  ⑦ 회귀 없음 — v0.18.1 프사 컬러·빈 화면 모노, v0.18.0 AlphaX A97KvA, v0.17.3 알림 복귀,
  *     v0.17.2 등락률 배지, v0.16.7 i18n, v0.16.6 쉬운/프로 차트, v0.16.5 PWA 5,000P
- *  ⑧ 버전: package.json 0.19.5 · index.html · sw.js groon-v0.19.5 · manifest 0.19.5 · docs/ 빌드
+ *  ⑧ 버전: package.json 0.19.6 · index.html · sw.js groon-v0.19.6 · manifest 0.19.6 · docs/ 빌드
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createElement } from 'react'
@@ -189,7 +189,7 @@ const stylesEntry = read('src/styles.css')
   check('.promo-modal-backdrop — 딤드', /background:\s*rgba\(13,\s*13,\s*13/.test(backdrop), backdrop)
 }
 
-/* ------------------------------------------------------------ 4. 진행 중인 이벤트 화면 (v0.19.5 풀스크린) */
+/* ------------------------------------------------------------ 4. 진행 중인 이벤트 화면 (v0.19.6 풀스크린) */
 
 {
   const src = read('src/components/EventsScreen.tsx')
@@ -284,16 +284,16 @@ const stylesEntry = read('src/styles.css')
   check('.event-card-badge — 잉크 알약', badge.includes('background: #0d0d0d;') && badge.includes('border-radius: 999px;'), badge)
 }
 
-/* ------------------------------------------------------------ 5. v0.19.5 — 이벤트 탭 · 중복 진입점 정리 */
+/* ------------------------------------------------------------ 5. v0.19.6 — 이벤트 탭 · 중복 진입점 정리 */
 
 {
   const settings = read('src/components/SettingsScreen.tsx')
-  check('설정 — v0.19.5 에서 진행 중인 이벤트 행 제거', !settings.includes('data-events-entry') && !settings.includes('onOpenEvents'))
+  check('설정 — v0.19.6 에서 진행 중인 이벤트 행 제거', !settings.includes('data-events-entry') && !settings.includes('onOpenEvents'))
   check('설정 — Gift 아이콘 import 제거', !settings.includes('Gift'))
   check('설정 — 기존 행 유지(디스코드·설치 안내)', settings.includes('data-install-entry') && settings.includes('DISCORD_URL'))
 
   const topbar = read('src/components/TopBar.tsx')
-  check('피드 헤더 — v0.19.5 에서 Gift 아이콘 제거', !topbar.includes('data-feed-events-icon') && !topbar.includes('onOpenEvents') && !topbar.includes('Gift'))
+  check('피드 헤더 — v0.19.6 에서 Gift 아이콘 제거', !topbar.includes('data-feed-events-icon') && !topbar.includes('onOpenEvents') && !topbar.includes('Gift'))
   const feed = read('src/components/FeedScreen.tsx')
   check('FeedScreen — onOpenEvents 제거', !feed.includes('onOpenEvents'))
 
@@ -375,18 +375,18 @@ const stylesEntry = read('src/styles.css')
 
 {
   const pkg = JSON.parse(read('package.json')) as { version: string; scripts: Record<string, string> }
-  eq('package.json 0.19.5', pkg.version, '0.19.5')
+  eq('package.json 0.19.6', pkg.version, '0.19.6')
   check('test 스크립트에 test:v182 포함', pkg.scripts.test.includes('test:v182'))
   check('test:v182 스크립트 등록', pkg.scripts['test:v182']?.includes('tests/v182-events.test.ts') ?? false)
 
   const html = read('index.html')
-  check('index.html — groon-version 0.19.5', html.includes('<meta name="groon-version" content="0.19.5" />'))
-  check('public/sw.js — 캐시 groon-v0.19.5', read('public/sw.js').includes("const CACHE = 'groon-v0.19.5'"))
-  check('public/manifest.json — version 0.19.5', read('public/manifest.json').includes('"version": "0.19.5"'))
+  check('index.html — groon-version 0.19.6', html.includes('<meta name="groon-version" content="0.19.6" />'))
+  check('public/sw.js — 캐시 groon-v0.19.6', read('public/sw.js').includes("const CACHE = 'groon-v0.19.6'"))
+  check('public/manifest.json — version 0.19.6', read('public/manifest.json').includes('"version": "0.19.6"'))
 
-  check('docs/sw.js — 캐시 groon-v0.19.5', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.5'"))
-  check('docs/index.html — groon-version 0.19.5', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.5"'))
-  check('docs/manifest.json — version 0.19.5', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.5"'))
+  check('docs/sw.js — 캐시 groon-v0.19.6', existsSync('docs/sw.js') && read('docs/sw.js').includes("const CACHE = 'groon-v0.19.6'"))
+  check('docs/index.html — groon-version 0.19.6', existsSync('docs/index.html') && read('docs/index.html').includes('content="0.19.6"'))
+  check('docs/manifest.json — version 0.19.6', existsSync('docs/manifest.json') && read('docs/manifest.json').includes('"version": "0.19.6"'))
   for (const name of ['drop-05sol.webp', 'pwa-5000p.webp', 'alphax-uid.webp', 'predict-demo.webp']) {
     check(`docs/events/${name} — 빌드 번들 포함`, existsSync(`docs/events/${name}`) && readFileSync(`docs/events/${name}`).length > 10_000)
   }
@@ -406,7 +406,7 @@ const stylesEntry = read('src/styles.css')
 }
 
 if (failures > 0) {
-  console.error(`\nv0.19.5 events: ${failures} of ${checks} checks FAILED`)
+  console.error(`\nv0.19.6 events: ${failures} of ${checks} checks FAILED`)
   process.exit(1)
 }
-console.log(`v0.19.5 events: ${checks} checks passed`)
+console.log(`v0.19.6 events: ${checks} checks passed`)
